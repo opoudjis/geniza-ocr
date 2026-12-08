@@ -76,10 +76,13 @@ def main():
             total += 1
             if re.search(r"\{[^}]+\}", l.split(" · ")[1] if " · " in l else "") and re.search(r"reverkita 2026-10-20|tradukita el la angla 2026-10-20", l):
                 done += 1; parts += [f"**l. {ln}** jam farita: SAMA.", ""]; continue
-            src = f"{r[0]}" + (f": `{r[1]}`" if r[1] else "") + (f", {('PDF ' + r[2]) if r[2] and not r[2].startswith('l.') else r[2]}" if r[2] else "") + (f" — `{r[3]}`" if r[3] else "")
+            # the issue's date of the page (build debt r19, 2026-12-08: the readers looked it up themselves)
+            src = (f"{r[0]}" + (f": `{r[1]}`" if r[1] else "") + (f", {OL.label(r[2])}" if r[2] else "")
+                   + (f", la numero {r[5]}" if r[5] else "") + (f" — `{r[3]}`" if r[3] else ""))
             parts += [f"**l. {ln}** ({src})", "", f"`{l[2:]}`", ""]
             if r[0] in ("item", "old", "alias", "same", "file", "web"):
-                pt = OL.page_text(r[3], r[2] if r[2] and not r[2].startswith("l.") else "", who, width=10)
+                # cut at the cited line or the anchor, the heading above first (r19)
+                pt = OL.page_text(r[3], r[2], who, width=10, line=r[4], anchor=OL.anchor_of(l))
                 if pt:
                     pt = "\n".join(pt.split("\n")[:30])
                     parts += ["```", pt, "```", ""]

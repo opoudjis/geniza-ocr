@@ -35,21 +35,42 @@ saved, sys.argv = sys.argv, ["x"]
 _s = importlib.util.spec_from_file_location("name_ungarble", os.path.join(ROOT, "tools", "name-ungarble.py")); NG = importlib.util.module_from_spec(_s); _s.loader.exec_module(NG)
 _s = importlib.util.spec_from_file_location("harvest_facts", os.path.join(ROOT, "tools", "harvest-facts.py")); HF = importlib.util.module_from_spec(_s); _s.loader.exec_module(HF)
 sys.argv = saved
+sys.path.insert(0, os.path.join(ROOT, "tools")); import presence_only as PO
 HEAD = re.compile(r"- \$\$\$ (.+?) \$\$\$(?: \(([^)]*)\))?")
 STOP = set("membro prezidanto sekretario kasisto redaktoro esperanto esperantisto esperantista grupo societo klubo kongreso letero artikolo verko aliĝo adresaro numero "
            "universala internacia lingvo lingva unua dua tria nova kurso prelego prezidanto vicprezidanto".split()) | set("planita aperoj".split())
 TITLES = set("doktoro profesoro prof kapitano kolonelo generalo pastro abato kanoniko sinjoro sinjorino fraulino grafo barono juĝisto advokato inĝeniero leŭtenanto majoro mister sro dro mr mrs "
-             "la le de du van von kaj lau en pro al ke por ĉe kun el pri post antau dum sed ankau d s mlle mme mlles melle melles dlo herr frau fru fraulein hr miss monsieur madame".split())
+             "la le de du van von kaj lau en pro al ke por ĉe kun el pri post antau dum sed ankau d s mlle mme mlles melle melles dlo herr frau fru fraulein hr miss monsieur madame".split()) \
+       | set("herrn herren frl fraul messrs mm vors vorsitzender kassierer schriftfuhrer hauptmann kollege kollegen oberlehrer realschuloberlehrer lehrer pfarrer "
+             "generalstabsarzt ptro svo sroj sino sinoj".split())   # stray words read as given names (the fold table of 2026-11-27: Herrn 369, Vors 114, Messrs 101 …; Ezri 2026-11-28)
 def plain(s): return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(c))
+
+def line_given(name, fact):
+    """The given names a line sets before the surname of the head NAME in FACT (its fact and quotation), one a mention: the
+    capitalised word before the surname, a title, «S-ro» and an ordinary word left out (a function since 2026-12-08, for
+    tools/fold-by-line.py's «given» column, build debt r27)."""
+    seen, own = set(), {plain(q) for q in re.split(r"[\s\-]+", name)}     # a head's own word is no evidence (PEDRO, of PEDRO II)
+    for g in re.findall(r"((?:[A-ZÀ-ÝĈĜĤĴŜŬ][\w.'’-]*\.?\s+){1,4})(?i:" + re.escape(name.split()[-1]) + r")(?![^\W\d_])", fact):
+        for w in g.split():
+            w = w.strip(".").split(".")[0]     # M.L: M
+            if "-" in w and re.search(r"-(?:ro|ron|roj|rojn|ino|inon|inoj|inojn|rino|ano|ra|oj|on|r|alo|lino|ino)?$", w, re.I): continue     # S-ro, D-ro, F-ino, F-inoj; S-oj, S-on, D-r, G-alo, F-lino, a cut «J-» (2026-11-28)
+            if re.search(r"['’\d]", w) or (w.isupper() and len(w) > 2) or re.search(r"-[A-Za-z]?[oa]$|(?:ujo|lando)$", w): continue     # S'o, D'o, S0, Al-So; XVINA, a numeral or a name in a list; Rusujo
+            if w == "M": continue     # M.: Monsieur, far oftener than an initial, so it proves nothing
+            if plain(w) not in TITLES and plain(w) not in own: seen.add(w); break     # the first name of the line's mention, not «Ivanoviĉ»
+    return seen
 
 def read_heads():
     """slug -> a dict of the head's forms, lines, years, given names and object words."""
     H = collections.defaultdict(lambda: dict(forms=collections.Counter(), n=0, years=[], given=collections.Counter(), words=collections.Counter(), files=set(), names=set()))
     low = collections.Counter()     # words our facts write in small letters: an ordinary word, no given name (Kiam, Sed, Ankaŭ at a sentence's head)
+    place = collections.Counter()   # words our facts write after «en» or «el»: a place (r27, below)
     for f in glob.glob(os.path.join(G, "profiles", "by-source", "*-dowse.md")):
         for l in open(f, encoding="utf-8", errors="replace"):
             m = HEAD.match(l)
             if not m or m.group(2): continue
+            # a line of a less reliable reading (PRESENCE ONLY, tools/presence_only.py; agreed by the editor 2026-11-16): a head or
+            # spelling seen only on such lines is no fold candidate, and such a line is no evidence for one
+            if PO.marked(l): continue
             name = m.group(1).strip(); s = HF.slug(HF.canon(name))
             h = H[s]; h["forms"][name] += 1; h["n"] += 1; h["files"].add(os.path.basename(f))
             ps = l.rstrip("\n").split(" · ")
@@ -59,20 +80,27 @@ def read_heads():
                 if w not in STOP: h["words"][w] += 1
             fact = " · ".join(ps[2:4] if k else ps[1:3])     # the fact and its quotation
             low.update(plain(w) for w in re.findall(r"(?<![^\W\d_])[a-zà-ÿĉĝĥĵŝŭ]{2,}", fact))
-            seen, own = set(), {plain(q) for q in re.split(r"[\s\-]+", name)}     # a head's own word is no evidence (PEDRO, of PEDRO II)
-            for g in re.findall(r"((?:[A-ZÀ-ÝĈĜĤĴŜŬ][\w.'’-]*\.?\s+){1,4})(?i:" + re.escape(name.split()[-1]) + r")(?![^\W\d_])", fact):
-                for w in g.split():
-                    w = w.strip(".").split(".")[0]     # M.L: M
-                    if "-" in w and re.search(r"-(?:ro|ron|roj|rojn|ino|inon|inoj|inojn|rino|ano|ra)$", w, re.I): continue     # S-ro, D-ro, F-ino, F-inoj
-                    if re.search(r"['’\d]", w) or (w.isupper() and len(w) > 2) or re.search(r"-[A-Za-z]?[oa]$|(?:ujo|lando)$", w): continue     # S'o, D'o, S0, Al-So; XVINA, a numeral or a name in a list; Rusujo
-                    if w == "M": continue     # M.: Monsieur, far oftener than an initial, so it proves nothing
-                    if plain(w) not in TITLES and plain(w) not in own: seen.add(w); break     # the first name of the line's mention, not «Ivanoviĉ»
-            for w in seen: h["given"][w] += 1     # lines, not mentions
+            place.update(plain(w) for w in re.findall(r"\b(?:en|el)\s+([A-ZÀ-ÝĈĜĤĴŜŬ][\w'’-]+)", fact))
+            for w in line_given(name, fact): h["given"][w] += 1     # lines, not mentions
             # who the line's kind names besides its head: both spellings in one line are two people
             h["names"] |= {x.strip() for x in re.findall(r"[A-ZÀ-ÝĈĜĤĴŜŬ][A-ZÀ-ÝĈĜĤĴŜŬ'’\- ]{3,}", k)}
+    # STRAY WORDS AS GIVEN NAMES, PLACES AND GARBLES (2026-12-08, Miles; build debt r27, the dress runbook's «Not built yet (two
+    # spellings)»: «stray words read as given names (places, garble) still inflate «several»»): a word our facts write after «en»
+    # or «el» three times or more, and oftener so than as a given name over all heads (Krakovo, Debreczen, Firenze, Plovdiv,
+    # Sorbonne beside GRAZZINI's Corrado), is a place; a word of four letters or more, seen as a given name on one line only,
+    # that the phonotactic tests refuse (RunoLx, Toldtkaj, Férvaxn) is a garble. Measured on FOLD-CANDIDATES-LATEST of
+    # 2026-12-08: 179 places and 10 garbles among the targets' other «people», 49 of the 2,475 «several» verdicts one person
+    # without them
+    gall = collections.Counter()
+    for h in H.values():
+        for w, v in h["given"].items(): gall[plain(w)] += v
     for h in H.values():
         for w in list(h["given"]):
-            if low[plain(w)] >= 3 or plain(w) in H and H[plain(w)]["n"] >= 50: del h["given"][w]     # an ordinary word; another big head
+            p = plain(w)
+            if low[p] >= 3 or p in H and H[p]["n"] >= 50: del h["given"][w]     # an ordinary word; another big head
+            elif len(p) > 2 and place[p] >= 3 and place[p] > gall[p]: del h["given"][w]     # a place
+            # a garble: one line in all, four letters or more, and refused (not «Chr.», «Andrzej», «Berndt», seen more often)
+            elif len(p) > 3 and gall[p] == 1 and NG.implausible(w.upper()): del h["given"][w]
     return H
 
 # THE SECOND SCORE (the editor, 2026-11-05, on the same acts
@@ -173,7 +201,8 @@ def main():
     # the same acts (tools/same_act.py): for the second score, beside the spelling's and never added to it (the editor, 2026-11-05)
     _s = importlib.util.spec_from_file_location("same_act", os.path.join(ROOT, "tools", "same_act.py")); SA = importlib.util.module_from_spec(_s); _s.loader.exec_module(SA)
     acts = collections.defaultdict(list)
-    for q in SA.pairs(HF, NG): acts[frozenset((q["a"], q["b"]))].append(q)
+    for q in SA.pairs(HF, NG):
+        if not (q["ma"] or q["mb"]): acts[frozenset((q["a"], q["b"]))].append(q)     # a marked line is no evidence (2026-11-16)
     rows = []
     for p in pairs:
         x, y = sorted(p, key=lambda s: (H[s]["n"], rank(form[s], attest)))      # x the smaller, the name as read

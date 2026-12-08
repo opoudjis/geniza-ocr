@@ -83,6 +83,27 @@ def build(stem, tag):
     rows.sort(key=lambda r: (-r[0], -r[1], r[2]))
     return d, head, lines, (lo, hi), rows[:20], len(rows)
 
+def pending(stem, tag):
+    """The throughlines a biography still lacks (build debt m4, 2026-12-08: the compressed route's biographies of batches 5
+    to 10 went to the abstract and the gist without them, said they had been omitted in error): the number this tool would list, where
+    S4-RETURN-<tag>-pt.md is not filed and the biography's section «Rilatoj tra la jaroj» is not in S4-RETURN-<tag>.md;
+    0 otherwise. Read by smelt-periods.py --s4-summary and --s4-gist, and smelt-s2-prep.py --gist, which refuse while it
+    is not 0, unless --without-throughlines."""
+    d = os.path.join(G, "smelt", stem)
+    if os.path.exists(os.path.join(d, f"S4-RETURN-{tag}-pt.md")): return 0
+    rp = os.path.join(d, f"S4-RETURN-{tag}.md")
+    if os.path.exists(rp) and "Rilatoj tra la jaroj" in open(rp, encoding="utf-8").read(): return 0
+    if not os.path.exists(os.path.join(d, f"PROFILE-FROZEN-{tag}.md")): return 0
+    return len(build(stem, tag)[4])
+
+def refuse_without(stem, tag, flag):
+    """The route's guard (build debt m4): exit while throughlines are pending, unless the caller's --without-throughlines."""
+    n = pending(stem, tag)
+    if n and not flag:
+        sys.exit(f"refusing: {stem} has {n} throughlines and no S4-RETURN-{tag}-pt.md: first tools/smelt-throughlines.py "
+                 f"{stem} {tag} (one legilo), then --insert; or --without-throughlines to go on without them")
+    if n: print(f"(going on without {n} throughlines: --without-throughlines)")
+
 def spread(ls, k):
     if len(ls) <= k: return ls
     step = len(ls) / k
@@ -132,7 +153,13 @@ def write_list(stem, tag):
         items.append(name)
     mode = "w" if "--replace" in sys.argv else "x"    # --replace: remake this tool's own two files
     open(os.path.join(d, f"THROUGHLINES-{tag}.md"), mode, encoding="utf-8").write("\n".join(out) + "\n")
-    name = re.match(r"# La biografio de (.*) \(smelt S4", open(os.path.join(d, f"S4-RETURN-{tag}.md"), encoding="utf-8").readline())
+    # the name from the joined return, else from a part's S4 brief: on the periods route the list now comes before the
+    # abstract, so before --s4-join (build debt m4, 2026-12-08); else the head
+    name = None
+    for f in [f"S4-RETURN-{tag}.md"] + sorted(x for x in os.listdir(d) if re.fullmatch(rf"S4-BRIEF-{re.escape(tag)}-p\d+\.md", x)):
+        if os.path.exists(os.path.join(d, f)):
+            name = re.match(r"# La biografio de (.*) \(smelt S4", open(os.path.join(d, f), encoding="utf-8").readline())
+            if name: break
     name = name.group(1) if name else head
     brief = [f"# La rilatoj tra la jaroj de {name} (smelt S4, {tag}, la parto t)", "",
              f"`[tools/smelt-throughlines.py: THROUGHLINES-{tag}.md, {len(rows)} throughlines.]`", "", "## La briefo", "",

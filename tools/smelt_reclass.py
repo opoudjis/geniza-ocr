@@ -12,6 +12,10 @@ which the harvest reads: the next harvest writes those copies with the new kind,
     tools/smelt_reclass.py brief <stem> <tag>   smelt/<stem>/RECLASS-BRIEF-<tag>.md (in pieces where long) and
                                                RECLASS-LIST-<tag>.tsv (create-only): the profile's copies made by
                                                naming, not yet in KIND-RECLASS.tsv; prints the reader's launch line
+    tools/smelt_reclass.py brief <stem> <tag> --live
+                                               the same from the live profile, profiles/<stem>.md, BEFORE the freeze
+                                               (build debt m8, 2026-12-08): apply, then the harvest, then the freeze, so
+                                               the frozen profile already has the copies' own kinds
     tools/smelt_reclass.py apply <stem> <tag>  RECLASS-RETURN-<tag>.md checked (each kind on the list, an object) and
                                                its rows added to profiles/build/KIND-RECLASS.tsv; prints the refused
 
@@ -21,6 +25,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FL
 import smelt_inputs as SI
+import kind_de   # «de NOMO»: of him, by him (build debt m8, 2026-12-08)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 TABLE = os.path.join(G, "profiles", "build", "KIND-RECLASS.tsv")
@@ -71,7 +76,7 @@ def copies(prof):
 
 BRIEF = """# La specoj de la kopioj ĉe {name}, de ties flanko ({tag})
 
-`[Ezri, per tools/smelt_reclass.py brief {stem} {tag}: {n} kopioj el PROFILE-FROZEN-{tag}.md, kiujn la ilo faris, ĉar la speca kampo de alies linio nomas {name}.]`
+`[Ezri, per tools/smelt_reclass.py brief {stem} {tag}: {n} kopioj el {src}, kiujn la ilo faris, ĉar la speca kampo de alies linio nomas {name}.]`
 
 ## La briefo
 
@@ -80,6 +85,8 @@ La ilo de La Genizo kopias linion al ĉiu persono, kiun ĝia speca kampo nomas p
 Via tasko: doni al ĉiu kopio la specon **de la flanko de {name}**, el la listo sube, kun objekto: kio la fakto estas por {name}. Ekzemple: nekrologo pri li `juĝo: nekrologo, Lingvo Internacia`; letero al li aŭ respondo al li `renkonto: EKLAND, letero`; artikolo kontraŭ li `konflikto: EKLAND, artikolo kontraŭ li`; dediĉo al li `honoro: dediĉo de la traduko`; lia portreto presita `aperoj: portreto` aŭ `atestaĵo: portreto`; citaĵo de lia verko `influo: …`. Kie la origina speco jam estas ĝusta de lia flanko (ekz. ankaŭ li kunverkis), skribu `=`.
 
 Vi ne ŝanĝas faktojn, ankrojn nek nomojn. La ilo aldonas «far: X» mem; tial en la objekto neniam «de X» por la aŭtoro aŭ la aganto (`juĝo: nekrologo, La Belga Sonorilo`, ne `juĝo: nekrologo de Verbanck`): «de» povas legiĝi ankaŭ kiel «pri» (la redaktoro, 2026-10-30).
+
+Kie la speco nomas {name} post «de», la ilo montras sian legon en ⟨…⟩ («pri li», «lia», «rilato al li»): nur helpo, ne decido; la fakto kaj la ankro decidas.
 
 ## La listo de specoj
 
@@ -101,13 +108,17 @@ Via fina mesaĝo estas unu linio: `<N> kopioj, <M> «=»`.
 """
 
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] not in ("brief", "apply"): sys.exit(__doc__)
-    cmd, stem, tag = sys.argv[1:]
+    live = "--live" in sys.argv
+    argv = [x for x in sys.argv if x != "--live"]
+    if len(argv) != 4 or argv[1] not in ("brief", "apply"): sys.exit(__doc__)
+    cmd, stem, tag = argv[1:]
     d = os.path.join(G, "smelt", stem)
     bp, lp, rp = (os.path.join(d, f"RECLASS-{x}-{tag}.{e}") for x, e in (("BRIEF", "md"), ("LIST", "tsv"), ("RETURN", "md")))
     rows, kinds = kinds_table()
     if cmd == "brief":
-        prof = open(os.path.join(d, f"PROFILE-FROZEN-{tag}.md"), encoding="utf-8").read().split("\n")
+        src = os.path.join(G, "profiles", f"{stem}.md") if live else os.path.join(d, f"PROFILE-FROZEN-{tag}.md")
+        if live: os.makedirs(d, exist_ok=True)
+        prof = open(src, encoding="utf-8").read().split("\n")
         done = table()
         cs = [c for c in copies(prof) if (SI.fold(c[1]), c[2], c[3], c[4]) not in done]
         if not cs: print(f"{stem}: no copies by naming left to reclassify"); return
@@ -116,8 +127,11 @@ def main():
         name = cs[0][1]
         open(lp, "x", encoding="utf-8").write("n\tL\tperson\tfile\tlocator\tkind\tfrom\n"
                                               + "".join(f"{i}\t{c[0]}\t{c[1]}\t{c[2]}\t{c[3]}\t{c[4]}\t{c[7]}\n" for i, c in enumerate(cs, 1)))
-        items = "\n".join(f"{i}. `{{{c[4]}}}` · far: {c[7]} · {c[5]} · «{c[6]}»" for i, c in enumerate(cs, 1))
-        open(bp, "x", encoding="utf-8").write(BRIEF.format(name=name, tag=tag, stem=stem, n=len(cs), ret=rp, kinds="\n".join(rows), items=items))
+        # the «de NOMO» rule's reading of the person's name in the kind, as a hint (build debt m8; tools/kind_de.py)
+        HINT = {"of": " · ⟨«de» = pri li⟩", "by": " · ⟨«de» = lia, li verkis aŭ faris⟩", "body": "", "rel": " · ⟨«de» = rilato al li⟩"}
+        hint = lambda c: HINT.get(kind_de.sense(c[4], re.sub(r"\s*\(.*$", "", c[1]).strip()), "")
+        items = "\n".join(f"{i}. `{{{c[4]}}}` · far: {c[7]} · {c[5]} · «{c[6]}»{hint(c)}" for i, c in enumerate(cs, 1))
+        open(bp, "x", encoding="utf-8").write(BRIEF.format(name=name, tag=tag, stem=stem, n=len(cs), src=os.path.relpath(src, G), ret=rp, kinds="\n".join(rows), items=items))
         parts = SI.for_reader(bp)
         print(f"wrote {os.path.relpath(bp, G)} ({os.path.getsize(bp):,} bytes, {len(parts)} piece{'s' if len(parts) > 1 else ''}) "
               f"and {os.path.basename(lp)}: {len(cs)} copies by naming")

@@ -21,15 +21,19 @@ import os, re, sys
 
 MARK = "## Kiel skribi la raporton: en pecoj"
 # the tool lines of the S3 and S4 templates (smelt-s2-prep.py), each replaced by its Read-and-Write form
+# and each file is to be read only one time (2026-11-17, the editor: a writer of Beauchemin's read the register twice,
+# 9% more of its first reading, and the quota counts each reading of a file as new)
 TOOLS = [("Uzu nur la ilon Read. Rulu neniujn ŝelajn komandojn, faru neniujn retajn serĉojn, skribu neniujn dosierojn. Via "
           "fina mesaĝo estas via raporto.",
           "Uzu nur la ilojn Read kaj Write. Rulu neniujn ŝelajn komandojn, faru neniujn retajn serĉojn, kaj skribu neniujn "
           "dosierojn krom la pecoj de via raporto (vidu «Kiel skribi la raporton», fine). Via raporto estas en tiuj pecoj; via "
-          "fina mesaĝo estas nur ĝia lasta linio."),
+          "fina mesaĝo estas nur ĝia lasta linio. Legu ĉiun dosieron nur unufoje, kaj ne relegu ĝin "
+          "(ĉiu relego kostas kiel nova legado)."),
          ("Ne rulu ŝelajn komandojn, ne faru retajn serĉojn, ne skribu dosierojn. Via fina mesaĝo estas via raporto.",
           "Uzu nur la ilojn Read kaj Write. Ne rulu ŝelajn komandojn, ne faru retajn serĉojn, kaj skribu neniujn dosierojn "
           "krom la pecoj de via raporto (vidu «Kiel skribi la raporton», fine). Via raporto estas en tiuj pecoj; via fina "
-          "mesaĝo estas nur ĝia lasta linio.")]
+          "mesaĝo estas nur ĝia lasta linio. Legu ĉiun dosieron nur unufoje, kaj ne relegu ĝin "
+          "(ĉiu relego kostas kiel nova legado).")]
 PIECE = re.compile(r"\.piece-(\d\d)\.md$")
 
 

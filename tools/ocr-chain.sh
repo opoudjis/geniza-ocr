@@ -54,7 +54,13 @@ done
 # Run outputs go to geniza/ocr/runs/; backups and logs to geniza/sources/ocr-work/ (the folder move of 2026-10-04,
 # an internal record, not published). The searched folders themselves stay in geniza/sources/.
 RUNS=$G/ocr/runs; W=$G/sources/ocr-work
-V=${VOPT:-$RUNS/OCR-PSM-VERDICTS-2026-09-30-merged.json}   # --verdicts: cupel passes the 30 Sep verdicts + the batch's
+# --verdicts: cupel passes the 30 Sep verdicts + the batch's. THE DEFAULT IS THE NEWEST MERGED FILE (2026-11-28, Miles; failure
+# map R150): it was the 30 Sep file, and chain 2026-11-28-vr, run without --verdicts, rebuilt only the items in it (61 items
+# added since left untouched, their notices void; 54 older items rebuilt with their old winners), mended by -vr-2. Each batch's
+# merged file holds every verdict before it, and the dated names sort in time
+V=${VOPT:-$(ls "$RUNS"/OCR-PSM-VERDICTS-*-merged.json | tail -n 1)}
+[ -f "$V" ] || { echo "no verdicts file (none named OCR-PSM-VERDICTS-*-merged.json in $RUNS)"; exit 2; }
+echo "verdicts: $V"
 G1=$RUNS/OCR-GATE-G1-$SUF.md; GATE=$RUNS/OCR-GATE-$SUF-segregated.md; LED=$RUNS/OCR-ABSENCE-LEDGER-$SUF
 RUS=$G/sources/ocr-rendersearch-rus; ALL=$G/sources/ocr-rendersearch-all
 RUSBAK=$W/ocr-rendersearch-rus.bak-$SUF; ALLBAK=$W/ocr-rendersearch-all.bak-$SUF

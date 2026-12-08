@@ -40,6 +40,57 @@ def _mod(n, p):
     a = sys.argv; sys.argv = [a[0]]; s.loader.exec_module(m); sys.argv = a; return m
 
 RULED = {   # item → (year or None, kind or None, the ruling)
+    # 2026-11-15, cupel24a C10, dates fixed (Miles; the kind left to the date rule): a number at the head of the file name
+    # read as the year (1880, 1881, 1996), and items with no year parsed, each year read from its masthead or imprint
+    # (scratch c10-years.py: the years printed on the first three pages)
+    "1880_Nova_sento_1910_n.009": (1910, None, "Nova sento, Bilbao, no. 9, March 1910 (the masthead); «1880» the file's number"),
+    "1881_Nova_sento_1910_n.017": (1910, None, "Nova sento, Bilbao, no. 17, 1910 (the masthead); «1881» the file's number"),
+    "1996_Moderna_Humoro_1911_n.01": (1911, None, "Moderna Humoro no. 1, 1911 (the masthead); «1996» the file's number"),
+    "6144_BarcelonaStelo01": (1912, None, "Bulteno de Barcelona Stelo, Jaro 1, no. 1, June 1912 (the masthead)"),
+    "6145_BarcelonaStelo02": (1912, None, "Bulteno de Barcelona Stelo, Jaro 1, July 1912 (the masthead)"),
+    "6147_BarcelonaStelo04": (1912, None, "Bulteno de Barcelona Stelo, October 1912, no. 4 (the masthead)"),
+    "6148_BarcelonaStelo05": (1912, None, "Bulteno de Barcelona Stelo, November 1912, no. 5 (the masthead)"),
+    "6149_BarcelonaStelo06": (1912, None, "Bulteno de Barcelona Stelo, December 1912, no. 6 (the masthead)"),
+    "6150_BarcelonaStelo07": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, January 1913, no. 7 (the masthead)"),
+    "6151_BarcelonaStelo08": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, February 1913, no. 8 (the masthead, its year not read: Jaro II = 1913)"),
+    "6152_BarcelonaStelo09": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, no. 9 (Jaro II = 1913)"),
+    "6153_BarcelonaStelo10": (1913, None, "Bulteno de Barcelona Stelo, March 1913, no. 10 (the masthead)"),
+    "6154_BarcelonaStelo11": (1913, None, "Bulteno de Barcelona Stelo, June–July 1913, no. 11 (the masthead)"),
+    "6155_BarcelonaStelo12": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, no. 12, 1913 (the masthead)"),
+    "6156_BarcelonaStelo13": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, no. 13, 1913 (the masthead)"),
+    "6157_BarcelonaStelo14": (1913, None, "Bulteno de Barcelona Stelo, Jaro II, no. 14, 1913 (the masthead)"),
+    "6166_BarcelonaStelo15": (1914, None, "Bulteno de Barcelona Stelo, Jaro III, no. 15 (Jaro III = 1914)"),
+    "6167_BarcelonaStelo17": (1914, None, "Bulteno de Barcelona Stelo, Jaro III, no. 17, 1914 (the masthead)"),
+    "item-1321": (1903, None, "L'Esperantista (Itala Societo), Jaro 2, October–November 1903, no. 1 (the masthead)"),
+    "item-1323": (1904, None, "L'Esperantista (Itala Societo), 1904 (the masthead)"),
+    "item-1325": (1904, None, "L'Esperantista (Itala Societo), 1904 (its pages)"),
+    "item-1327": (1904, None, "L'Esperantista (Itala Societo), Jaro 2, June–July 1904 (the masthead)"),
+    "item-1344": (1911, None, "Itala Esperantisto, Anno II, December («1811», misread) 1911, no. 8 (9) (the masthead)"),
+    "item-1345": (1911, None, "the VI-a Jaro, October 1911, no. 10-a (60-a) (the masthead)"),
+    "item-1354": (1913, None, "Itala Esperantisto, Anno III, January–February 1913, no. 1-2 (19-20) (the masthead)"),
+    "item-1357": (1913, None, "Itala Esperantisto, August–November 1913, no. 8-9 (26-27) (the masthead, partly misread)"),
+    "item-1360": (1914, None, "Itala Esperantisto, March 1914 (the masthead)"),
+    "item-1361": (1914, None, "Itala Esperantisto, Jaro IV, April–May 1914, no. 4-5 (the masthead)"),
+    "item-1363": (1914, None, "Itala Esperantisto, July 1914, no. 7 (36) (the masthead)"),
+    "item-1375": (1909, None, "Notizie esperantiste, February 1909, no. 3 (the masthead)"),
+    "item-1376": (1909, None, "Notizie esperantiste, April 1909, no. 4 (the masthead)"),
+    # 2026-11-15, cupel24a C10: four Bitoteko items with no legible year, each inside a 1903–1914 run: PRIMARY ruled (the
+    # editor 15:3x, on ocr/runs/CUPEL-BATCH-24a-SCOPE-PROPOSAL-2026-11-15.md § 5.1)
+    # The four below: no legible year on the scan, PRIMARY ruled (the editor 2026-11-15 15:3x); the year
+    # added 2026-11-15 20:5x from the Bitoteko item page saved with each PDF (sources/web-2026-11-11-bitoteko/<folder>/item-NNNN.html)
+    "item-1322": (1903, "PRIMARY", "L'Esperantista (Itala Societo), Jaro 2, no. 2, December 1903 (the Bitoteko record); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
+    "item-1356": (1913, "PRIMARY", "Itala Esperantisto, anno 3, no. 4 (the Bitoteko record; anno 3 is 1913, as item-1354, anno 3 nos. 1–2, ruled 1913); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
+    "item-1364": (1914, "PRIMARY", "Itala Esperantisto, anno 4, no. 8 (the Bitoteko record; anno 4 is 1914, as items 1360, 1361, 1363, ruled 1914); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
+    "item-1374": (1908, "PRIMARY", "Notizie esperantiste, no. 1, December 1908 (the Bitoteko record; BPEAPE 10208: Dec 1908–Nov 1909); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
+    "item-1349": (1912, None, "Itala Esperantisto, Anno II, February–March («1977», misread) no. 5-6 (11-12): Anno II no. 8 is December 1911"),
+    "item-1365": (1915, None, "Itala Esperantisto, Jaro V, April (the masthead; Jaro IV = 1914)"),
+    "Por Francujo, per Esperanto": (1915, None, "Pour la France, par l'Espéranto / Por Francujo, per Esperanto, the war-time issue: 1915 on its pages"),
+    "japanchristian30unknuoft": (1932, None, "The Japan Christian Year-Book, its 30th volume (1932)"),
+    # 2026-11-15 23:3x, born-digital (signed by the editor 22:5x): Internet Archive's OCR text of the book
+    "vocabularyofmala00gerrrich": (1905, None, "P. N. Gerrard, A Vocabulary of Malay Medical Terms, Singapore: Kelly & Walsh, 1905 (the title page and the colophon)"),
+    "Japan_Times_Weekly_Edition.part": (1913, None, "The Japan Times, Saturday 1 February 1913 (the running head)"),
+    "The_Gospel_in_All_Lands.part": (1890, None, "The Gospel in All Lands, 1890 (its pages)"),
+    "bolak.part": (1901, None, "Léon Bollack, Méthode et vocabulaire de la langue bleue (Paris, 1901), the list of adherents bound in it: the imprint 1901 (PDF 377 of the Google Books copy yr-bTnHwOB8C); the ÖNB record https://search.onb.ac.at/primo-explore/fulldisplay?docid=ONB_alma21362792040003338&context=L&vid=ONB&lang=de_DE (the editor 2026-11-15 15:1x)"),
     # 2026-11-11, dates fixed (Miles): the text heading read a member's number as a year (1806, 1943); the bulletin's year
     # by the pages' own dates, as its signed siglum ICAEA records («∴ 1898»; the Frau Schäffer entry, «bis 1. December 1898»)
     "icaea-p185": (1898, None, "Icaea p. 185: the pages' dates (SIGLA.tsv ICAEA, «∴ 1898»)"),
@@ -74,9 +125,12 @@ RULED = {   # item → (year or None, kind or None, the ruling)
     # 2026-10-24, cupel18a C10 (the editor 11:3x, on the date rule: Koresteno 1932, Ido after 1931, SECONDARY):
     # 2026-10-24 (the editor 20:4x): the tool read «1900» from a citation («Teubner 1900 ff.»)
     "rund_um_die_welt_haupenthal_nachwort": (2000, "SECONDARY", "2000: Haupenthal's «Nachwort zum Neudruck» to the reprint «Rund um die Welt. Eine Zeitschrift für Volapükisten und solche, die es werden wollen. 1.-4. Jahrgang April 1888 bis inclusive März 1892», Hildesheim, Zürich, New York: Georg Olms 2000, ISBN 3487101521 (the editor 2026-10-24 20:5x, from https://www.abebooks.com/Rund-Welt-Zeitschrift-Volap%C3%BCkisten-solche-wollen/30922580886/bd); no earlier printing of this afterword, which cites works of 2000 («HAUPENTHAL 2000», «Edition Iltis 2000»)"),
+    "Internacia_oficejo_por_tradukoj_en_esper numero 3": (1907, "PRIMARY", "the wrapper's imprint (PDF 2: «TRIESMA BULTENO (N 3)» … «IMPRIMERIE CHAIX» … «1907»), not the «1997» the page rule read; Harold Tarry's Internacia Oficejo por Tradukoj en Esperanto kaj Ida Lingvo, Paris; PRIMARY as signed 2026-11-22 16:1x (cupel27a; Miles 2026-11-22 16:3x, a misread year mended from the item's own page)"),
+    # 2026-11-22, cupel27b C13 (Miles): the table read «1887» from the title's span «Poemoj 1887-1981»
+    "Esperanta Antologio, Poemoj 1887-1981 -- William Auld -- 1984 -- Universala Esperanto-Asocio -- b67575efb7d655f194ba516f16d447c6 -- Anna’s Archive.part": (1984, "SECONDARY", "1984: William Auld, Esperanta Antologio, Poemoj 1887-1981, Universala Esperanto-Asocio 1984, as cut at cupel27b's C1 (its poems left out), not the «1887» of the title's span; SECONDARY as signed 2026-11-22 22:2x (cupel27b; Miles 2026-11-22 22:3x, a misread year mended from the item's own title)"),
     "schrey_federn_koresteno.part": (1932, "SECONDARY", "Schrey's Koresteno, 1932 (the editor's four pages); Ido after the 1931 cutoff; cupel18a C10, the editor 2026-10-24 11:3x"),
     # 2026-10-17, cupel14 C10 (the editor 13:0x, to the three dates put to him):
-    "ANNO_e0g_19220012": (1972, "SECONDARY", "not a 1922 issue but a typed plan of the run «Plan de aparition de Kosmoglott 1922–1926 e Cosmoglotta 1927–1972», c. 1972, signed F.L. (C1 look 2026-10-16); the editor 2026-10-16 21:5x, kept as its own item, SECONDARY by date; confirmed 2026-10-17"),
+    "ANNO_e0g_19220012": (1972, "SECONDARY", "not a 1922 issue but a typed plan of the run «Plan de aparition de Kosmoglott 1922–1926 e Cosmoglotta 1927–1972», c. 1972, signed F.L. (C1 look 2026-10-16); the editor 2026-10-16 21:5x, kept as its own item, SECONDARY by date; 2026-10-17 approved"),
     "wilson.third.esperanto.congress": (1907, "PRIMARY", "Wilson's pamphlet on the Third Esperanto Congress, Cambridge 1907, undated in the tool's reading; the editor 2026-10-17 13:0x"),
     "samuel.interhelpo": (1935, "SECONDARY", "the imprint (Moscow, «Дер Эмес», 1935; C1 look 2026-10-16), not the «1926» of a citation on PDF p. 4 that the tool read; the editor 2026-10-17 13:0x"),
     "devjatnin-malhimno-postcard": (1921, "SECONDARY", "the editor 2026-10-17 00:0x; c. 1921 by its "
@@ -161,7 +215,110 @@ RULED = {   # item → (year or None, kind or None, the ruling)
     "dietterle-1929-ov-leteroj-wikisource": (1888, "PRIMARY", "Zamenhof's letters of 1888–1916 in Dietterle's Originala "
         "Verkaro (1929), part V, those the Tekstaro lacks (born-digital, eo.wikisource): dated by the first letter, as "
         "the Tekstaro's OV by its first work; the editor 2026-11-04 14:3x, on: "
-        "an anthology of primary material is primary, except its editorial content"),
+        "the editor ruled that an anthology of primary material counts as primary, apart from its editorial content"),
+    # 2026-11-13, the miresperanto.com items and Saĥarov's memoir (born-digital, Miles): the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md
+    'miresperanto-artikoloj-antiesperanto': (None, 'SECONDARY', "a reader's letter to the site's keeper («Посетил Вашу страничку»): of the web era; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-eminentuloj-chahotin': (2001, 'SECONDARY', '«Вестник» N2(261), 16 January 2001, Aleksandr Kharkovskij; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-eminentuloj-diesel': (None, 'SECONDARY', "Vladimir Mendelev (Dortmund), «Слава и смерть Рудольфа Дизеля», under an epigraph of Diesel's words on Esperanto; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-eminentuloj-jules-verne-eo': (None, 'SECONDARY', '«Jules Verne kaj Esperanto» (esperanto-panorama.net): it names 1993; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-eminentuloj-komissar': (None, 'SECONDARY', "A. Sh. Sagajdak-Usmanova's memoir, «Комиссар»: it names 1935; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-eminentuloj-lebrun': (None, 'SECONDARY', 'Aleksandr Kharkovskij (New York), on Victor Lebrun: it names 1982; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-eminentuloj-piligrim': (None, 'SECONDARY', 'K. Ivanov, «Слепой пилигрим»: «уходящего столетия», so the late 1990s; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-eminentuloj-taneev': (None, 'SECONDARY', 'a biography, Taneev 1856-1915; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-eminentuloj-vallenberg': (None, 'SECONDARY', 'E. S. Zajdman, «В тени Валленберга» (the Lanle family): it names 1944; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-esperantologio-boduen': (1918, 'SECONDARY', "Baudouin de Courtenay's speech, Petrograd, 14 April 1918, from «Petrograda Biblioteko» 1918 no. 2, with a modern introduction and notes: after 1914; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-esperantologio-dulichenko-istorija': (None, 'SECONDARY', 'A. D. Duličenko, «Из истории интерлингвистической мысли в России (1900-1917)»; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-esperantologio-goninaz': (None, 'SECONDARY', 'Michel Duc Goninaz (Esperanto), «La socia statuso de Esperanto»: it names 1971; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-esperantologio-grigorjev': (None, 'SECONDARY', 'V. P. Grigorjev, «Искусственные вспомогательные международные языки как интерлингвистическая проблема»: it cites 1973; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-esperantologio-interlingv-mysl': (None, 'SECONDARY', 'A. D. Duličenko, «Интерлингвистика и лингвопроектирование в России»: it names 1970; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-esperantologio-zhelazny': (None, 'SECONDARY', 'Walter Żelazny (Esperanto), «Tezoj pri la esploraj postuloj»; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-1918': (None, 'SECONDARY', "pieces of 1918-1919 (Nekrasov's «Организационная работа юных эсперантистов»): after 1914; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-historio-chulkov-1898': (1898, 'PRIMARY', 'the speech at the opening of the Arkhangelsk branch of «Espero», 21 November 1898; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-delo-102': (1913, 'PRIMARY', "police file no. 102 (TsGAOR, fond 102), «О группе эсперантистов»: its documents, of the 1913 Kiev congress, published by G. A. Bugaeva with brief notes; PRIMARY as an edition of primary material, by the editor's ruling of 2026-11-04 (the editor ruled that an anthology of primary material counts as primary, apart from its editorial content); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-historio-drezen-1928': (1928, 'SECONDARY', 'E. Drezen, in «Известия Ц. К. СЭСР» no. 1-2, 1928; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-grameniskij': (None, 'SECONDARY', "S. Gramenickij's memoir «Kiel mi esperantistiĝis» (Esperanto): it names 1959 and 1983; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-historio-innokentij-jhukov': (None, 'SECONDARY', '«Новое об Иннокентии Жукове»: it names 2002; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-kaketoby': (None, 'SECONDARY', '«Как это было?», on 1938: it names 1993; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-lisichnik': (1968, 'SECONDARY', '«Antaŭen», I. S. Lisichnik (comp.), Kutaisi 1968; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-nomoj-kaj-lokoj': (None, 'SECONDARY', '«La unua periodo de la historio de Esperanto-movado en Moskvo (1879-1917)» (Esperanto), a Soviet-era history; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-ostrovskij': (None, 'SECONDARY', 'a modern article on the site (Russian), no year of writing given (the first Russian centres); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-pered-sudom-nauki': (1926, 'SECONDARY', 'A. Iodko, in E. K. Drezen (ed.), «На путях к международному языку», 1926; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-poltavskij-1918': (1918, 'SECONDARY', 'a 1918 propaganda text, «Международный язык Эсперанто»: after 1914; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-seryshev-1918': (1918, 'SECONDARY', '«Libera torento» no. 3, Saratov-Kamyshin 1918, Innokentij Seryshev: after 1914; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-spiridovich-1926': (1926, 'SECONDARY', 'E. Spiridovich and G. Demidjuk, in E. K. Drezen (ed.), «На путях к международному языку», 1926; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-tajna-romansov-ru': (2003, 'SECONDARY', 'after an article in «Rusia Esperanto-Gazeto» 2003/4 (in Russian); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-tolstoj': (1987, 'SECONDARY', 'Anatolij Glazunov, «Лев Толстой, великое единение народов и международный язык», Leningrad 1987; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-historio-tri-brilaj-paroj': (None, 'SECONDARY', '«Tri brilaj paroj» (Esperanto): it names 2003; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-bitner': (None, 'SECONDARY', 'Anatolij Glazunov, «Феномен фон Битнера» (a fragment); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-deshkin': (None, 'SECONDARY', 'a biography, Deŝkin 1891-1963(?); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-devjatnin': (None, 'SECONDARY', 'a biography, Devjatnin 1862-1938 (life dates, not the year of writing); the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-drezen': (None, 'SECONDARY', 'a biography, Drezen 1892-1937: it cites 1997; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-ekspedicija': (None, 'SECONDARY', 'on V. A. Obruchev (1863-1956): it names 1964; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-grabowski': (None, 'SECONDARY', 'a biography, Grabowski 1857-1921: it names 1994; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-jeroshenko': (None, 'SECONDARY', 'Aleksandr Kharkovskij (New York), Jeroŝenko and Agnes Alexander in Tokyo; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-kabe': (None, 'SECONDARY', 'a biography, Kabe 1872-1959: it names 1995; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-kalocsay': (None, 'SECONDARY', 'a biography, Kalocsay 1891-1976; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-lanti': (None, 'SECONDARY', 'Igor Simonov (Esperanto), on Lanti: it names 1995; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-nekrasov': (None, 'SECONDARY', 'a biography, Nekrasov 1900-1938; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-nikolaj-borovko': (None, 'SECONDARY', 'E. S. Zajdman (Yalta), on Borovko and the «Russian» period 1887-1900: it cites 1979; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-postnikov': (1997, 'SECONDARY', '«к 125-летию со дня рождения» of F. A. Postnikov, born 1872: so 1997; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-privat': (None, 'SECONDARY', 'a biography, Privat 1889-1962; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-s-v-obruchev': (None, 'SECONDARY', 'a biography, S. V. Obruchev 1891-1965: it names 1997; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-seryshev': (2002, 'SECONDARY', 'nature.ru, «24.06.2002 21:37»; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-slepoj-skazochnik': (2004, 'SECONDARY', 'Jurij Solomonov, «Дата публикации 12 …» 2004; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-uvidevshij-mir': (1978, 'SECONDARY', 'A. S. Kharkovskij, «Человек, увидевший мир», Nauka: the latest year named, 1978; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-pri-esperantistoj-valienne': (None, 'SECONDARY', 'a biography, Vallienne 1854-1908: it names 1997; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    'miresperanto-saharov-centprocenta-ru': (None, 'SECONDARY', "Aleksandr Saĥarov's memoir, written after 1943 (its preface names «второй мировой 1941-43 гг.»), «Rememoroj de centprocenta esperantisto», Moscow: Impeto 1993; this an abridged Russian translation; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md"),
+    'miresperanto-zamenhof-enigmoj': (None, 'SECONDARY', 'Boris Kolker, «Enigmoj de Ludoviko Zamenhof» parts 1-2: it names 1998 and 1999; the editor assented 2026-11-13 23:3x to ocr/method/MIRESPERANTO-ITEM-DATES-2026-11-13-PROPOSED.md'),
+    # 2026-11-29 (Miles), the four SEU bulletins: the table had the ÖNB cover sheet's range («Jahr: 1922-1932») for two of
+    # them; Ezri read the issues' heads (16:4x, ruled by the editor); a span: its first
+    # year, as for REU's catalogue spans. All after 1914: SECONDARY, unchanged.
+    'Bulteno de Sovetlanda Esperantista Unio': (1926, 'SECONDARY', "the issues' heads 1926–1928 (Ezri, 2026-11-29); the ÖNB cover sheet's «Jahr: 1926-1928» agrees; a span: its first year"),
+    'Bulteno de Centra Komitato de Sovetrespublikara Esperantista Unio 1': (1929, 'SECONDARY', "the issues' heads January–September 1929 (Ezri, 2026-11-29); the ÖNB shelfmark ends «.1929»; not the cover sheet's series range «Jahr: 1922-1932»"),
+    'Bulteno de Centra Komitato de Sovetrespublikara Esperantista Unio 2': (1929, 'SECONDARY', "the issues' heads November 1929–1930 (Ezri, 2026-11-29); the ÖNB shelfmark «700067-B.1929/1930» agrees; a span: its first year"),
+    'Bulteno de Centra Komitato de Sovetrespublikara Esperantista Unio 3': (1931, 'SECONDARY', "the issues' heads 1931–1932 (Ezri, 2026-11-29); not the cover sheet's series range «Jahr: 1922-1932»; a span: its first year"),
+    # Five Informilo por Interlingvistoj issues the dates reader called undated («none on masthead»): their mastheads print
+    # «n-ro N (q/YYYY)» after all (Ezri 2026-11-29 12:4x read the years; Miles checked each masthead 2026-12-01 10:4x, the
+    # editor 10:3x pasting the item as a go). Kind unchanged.
+    'IpI_102-Final': (2017, 'SECONDARY', "the masthead «26-a jaro (tria serio) | n-ro 102 (3/2017)» (PDF 1; Ezri 2026-11-29)"),
+    'IpI_103_final': (2018, 'SECONDARY', "the masthead «27-a jaro (tria serio) | n-ro 103 (1/2018)» (PDF 1; Ezri 2026-11-29)"),
+    'IpI_106_Final': (2019, 'SECONDARY', "the masthead «28-a jaro (tria serio) | n-ro 106 (1/2019)» (PDF 1; Ezri 2026-11-29); its news of late 2018"),
+    'IPI_107_Final': (2019, 'SECONDARY', "the masthead «28-a jaro (tria serio) | n-ro 107 (2/2019)» (PDF 1; Ezri 2026-11-29)"),
+    'IpI_109_Final': (2019, 'SECONDARY', "the masthead «28-a jaro (tria serio) | n-ro 109 (4/2019)» (PDF 1; Ezri 2026-11-29)"),
+    # cupel26b (signed 2026-12-04 01:12, Miles at C13): Morozov's Volapük files whose names carry no year: the year
+    # Morozov's site gives (dowse/CUPEL29-MOROZOV-TRIAGE-2026-11-30.md), as C10 recorded it, and C10's rulings for the
+    # undated; kind by the date rule (Volapük from 1887 PRIMARY), the signed lines' kind ruling the table where they differ
+    '159-5pVq_NtkWdDK7r': (1889, 'PRIMARY', 'page 1: «[Reprinted from the BANBURY GUARDIAN of Dec. 5th, 1889.]»; the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)'),
+    'Album mit Volapuqkisten-Portraits': (None, 'PRIMARY', 'the portrait album, undated; PRIMARY; the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)'),
+    'Balif_mekom': (1892, 'PRIMARY', "Morozov's site: 1892 (a club's statutes (officers, founders); «Statuds Vpakluba valemik Nedänik (1892) Haastert, E. F. L.; Hartog, L. den 1892»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Colling_Vortrag_BSB': (1899, 'PRIMARY', "Morozov's site: 1899 (Colling's jubilee lecture 1899; «Spikäd fa ‚Colling’ pötü yubid teldegyelik Volapüka Colling, A. 1899»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Ein_Wort_zur_Aufklaqrung': (1888, 'PRIMARY', "Morozov's site: 1888 (the Munich academic club on the German movement 1888; «Plän stada in Volapükanef Deutänik de Vpaklub kadämik di ‚München’ (1888)»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Finasek_vpakluba_Graz': (None, 'PRIMARY', "the Graz club's circular, undated: the Styrian central club, founded 1892 by its own report of 1893; PRIMARY by subject; the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Haastert_Vpabled': (1884, 'SECONDARY', "Morozov's site: 1884 (Haastert's journal 1884; «Yelod balid ä lätik gaseda redakamü ‚Haastert’ Haastert»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Hoja_Certificada_Iparraguirre': (1889, 'PRIMARY', "Morozov's site: 1889 (a certificate for Iparraguirre 1889; «Doküm dö 'Iparraguirre' (1889) 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Intern_Weltsprache-Mission': (1889, 'PRIMARY', "Morozov's site: 1889 (the Internationale Weltsprache-Mission (Herbst), 1889-91: an organisation; «Pämod dö lesed bevünetik Volapüka Herbst, E. 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Iparraguirre_Lasam_in_Muqnchen': (1887, 'PRIMARY', "Iparraguirre's motions to the second congress, Munich 1887, from its text; the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Leipziger_Vpaklub_B': (1888, 'PRIMARY', "Morozov's site: 1888 (the Leipzig club's report on its exhibition 1888; «Nunod dö dajonäd Vpaliteratura fa Vpaklub di ‚Leipzig’ pejenüköl (1888)»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'NAAPV_Report_of_the_Proceedings': (1890, 'PRIMARY', "Morozov's site: 1890 (N.A.A.P.V. (North American) proceedings 1890; «Nunod dö kobikam yelik balid Volapükanas Nolüda-Meropik (1890) N.A.A.P.V. 1890»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Nunod_vpakluba_Muqnchen_86-87': (1887, 'PRIMARY', "the Munich club's report for 1886-87, written 1887, after the year it reports (the site's 1886 the year it began); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Pasilingua_Vp_Lingva_internacia': (1889, 'PRIMARY', "Morozov's site: 1889 (Pasilingua, Volapük and «La lingvo internacia» compared (1889): names Esperanto; «Volapükasits kil: 'Pasilingua', Volapük, 'La lingvo internacia' Steiner-Darmstadt, P. 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Satzungen_Vpaklub_Muqnchen': (1888, 'PRIMARY', "Morozov's site: 1888 (a club's statutes (officers, founders); «Statuds Volapükakluba di ‚München’: zänaklub Bayäna (1888, Deutänapüko)»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Schleyer_Statuten': (1900, 'PRIMARY', "Morozov's site: 1900 (a club's statutes (officers, founders); «Statuds Volapükakluba valemik Deutäna 1900 (in citation)»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Spielmann_Almanach-89': (1889, 'PRIMARY', "Morozov's site: 1889 (Spielmann's almanac 1889; «Yelod telid kaleda Volapükik fa 'Spielmann' Spielmann, Sigmund 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuds_Urach': (1889, 'PRIMARY', "Morozov's site: 1889 (a club's statutes (officers, founders); «Statuds Volapükakluba in 'Urach' (1889) 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuds_ela_Concordia': (None, 'PRIMARY', "Concordia's statutes, undated: a society of Volapük postcard collectors, after 1887 by its subject; PRIMARY by subject; the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuds_kluba_in_Leitmeritz': (1891, 'PRIMARY', "Morozov's site: 1891 (a club's statutes (officers, founders); «Statuds Vpakluba in ‚Leitmeritz’ (1891) 1891»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuten-Mannheim': (1886, 'SECONDARY', "Morozov's site: 1886 (a club's statutes (officers, founders); «Statuds Volapükakluba di ‚Mannheim’ 1886»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuten_Graz': (1891, 'PRIMARY', "Morozov's site: 1891 (a club's statutes (officers, founders); «Statuds Volapükakluba zänodik pro Stirän in ‚Graz’ 1891»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuten_Muqnchen': (1886, 'SECONDARY', "Morozov's site: 1886 (a club's statutes (officers, founders); «Statuds Volapükakluba di ‚München’ 1886»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Statuten_des_wissenschaftlichen': (1887, 'PRIMARY', "Morozov's site: 1887 (a club's statutes (officers, founders); «Statuds Volapükakluba nolavik in ‚Wien’ (1887)»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Volapuqktour': (1898, 'PRIMARY', "Morozov's site: 1898 (a Volapük tour 1898; «Volapükatäv (Deutänapüko, 1898) Cz. [Karl Zetter?] 1898»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vp_Nogan_Pakamakluba_zenodik (Milano)_Anno_III_1-3': (1889, 'PRIMARY', "Morozov's site: 1889 (the Milan Pakamaklub's Nogan 1889, nos. 1-3; «Yelod kilid (1889). Nüms: 1 jü 3 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vp_Rivista_Milano_Anno_II_35-49': (1888, 'PRIMARY', "Morozov's site: 1888 (the Milan «Volapük» rivista 1888: lists of collaborators (not Turin's Volapükabled tälik, which we hold); «Yelod telid (1888). Nüms: 35 jü 49 1888»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vp_nolik_e_nepaletik_13-20': (1890, 'PRIMARY', "Morozov's site: 1890 (Volapükan nolik e nepaletik, year 2 (we hold year 1 only); «El „Volapükan nolik e nepaletik”, yelod telid, nüms: 13 jüesa 20»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vpagased_Obhlidal_88': (1888, 'PRIMARY', "Morozov's site: 1888 (Obhlidal's Volapükagased (not in the corpus); «Yelod telid (yel: 1888) 1888»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vpagased_Obhlidal_89': (1889, 'PRIMARY', "Morozov's site: 1889 (Obhlidal's Volapükagased (not in the corpus); «Yelod kilid (yel: 1889) 1889»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
+    'Vpagased_Obhlidal_90-2': (1890, 'PRIMARY', "Morozov's site: 1890 (Obhlidal's Volapükagased (not in the corpus); «Vpagased fa el Obhlidal. Yelod folid (yel: 1890), nüm: 2 1890»); the editor ruled C10 2026-12-04 00:4x (the editor ruled that the portrait album remains a primary source and approved the rest; sources/cupel-batch-26b/C10-PROPOSAL.md)"),
 }
 # Years from archive.org's own item records (on the editor's decision of 2026-10-09, 17:0x, to try these items again
 # there), fetched 2026-10-09; taken only where the record is the same work and its «date» is not
@@ -292,6 +449,65 @@ TEXT_READ = {
     "bhs-internacia-muzeo": (1910, "¶ 3 «— 1910 —», the brochure of the Brussels exhibition of 1910"),
     "bhs-deligny-mia-esperantista-vivo": (1943, "¶ 2 «Mia Esperantista Vivo (1900-1943)»: written 1943 or later"),
 }
+# THE TYPED OCCIDENTAL ISSUES (Miles, 2026-11-18, the first dresses of the Occidental journals): German Occidentalist
+# and Cosmoglotta-ru print their year where the first line does not read («№ 1. 1933.» then the Mitteilungsblatt
+# line; «ORGAN OFICIAL DEL INTERLINGUE-UNION»); the year of each issue's heading, as profiles/ISSUE-DATES.tsv
+# dates the issue (its rows of 2026-11-18, scratch typed-dates.py)
+TEXT_READ.update({
+    "german-occidentalist-01": (1933, "the typed heading «№ 1. 1933.»"),
+    "german-occidentalist-02": (1933, "the typed heading «№ 2. 1933.»"),
+    "german-occidentalist-03": (1933, "the typed heading «№ 3. 1933.»"),
+    "german-occidentalist-05": (1933, "the typed heading «Mitteilungsblatt des Deutschen Occidental-Bundes, Berlin-Bernau. – Mai 1933.»"),
+    "german-occidentalist-06": (1933, "the typed heading «Mitteilungsblatt des Deutschen Occidental-Bundes, Berlin-Bernau. – Juni 1933.»"),
+    "german-occidentalist-07": (1933, "the typed heading «Mitteilungsblatt des Deutschen Occidental-Bundes in Berlin-Bernau. – Juli 1933.»"),
+    "german-occidentalist-08": (1933, "the typed heading «№ 8. 1933.»"),
+    "german-occidentalist-09": (1933, "the typed heading «№ 9. 1933.»"),
+    "german-occidentalist-13": (1934, "the typed heading «2. Jahrgang № 1 (13). 15. Januar 1934.»"),
+    "german-occidentalist-14": (1934, "the typed heading «2. Jahrgang № 2 (14). 15. März 1934.»"),
+    "german-occidentalist-15": (1934, "the typed heading «2. Jahrgang № 3 (15). 15. Mai 1934.»"),
+    "german-occidentalist-16": (1934, "the typed heading «2. Jahrgang № 4 (16). 15. Juni 1934.»"),
+    "german-occidentalist-17": (1934, "the typed heading «2. Jahrgang № 5 (17). 1. Sept. 1934.»"),
+    "german-occidentalist-18": (1934, "the typed heading «2. Jahrgang № 6 (18). 15. Sept. 1934.»"),
+    "german-occidentalist-19": (1934, "the typed heading «2. Jahrgang No. 7 (19). 1. Oktober 1934»"),
+    "german-occidentalist-20": (1934, "the typed heading «2. Jahrgang № 8 (20). 15. Okt. 1934.»"),
+    "german-occidentalist-21": (1934, "the typed heading «2. Jahrgang № 9 (21) — 1. November 1934»"),
+    "german-occidentalist-22": (1934, "the typed heading «2. Jahrgang № 10 (22) — 15. November 1934»"),
+    "german-occidentalist-23": (1934, "the typed heading «2. Jahrgang № 11 (23) — 1. Dezember 1934»"),
+    "german-occidentalist-24": (1934, "the typed heading «2. Jahrgang № 12 (24) — 15. Dezemb. 1934.»"),
+    "german-occidentalist-25": (1935, "the typed heading «3. Jahr № 1 (25) — 1. Januar 1935.»"),
+    "german-occidentalist-26": (1935, "the typed heading «3. Jahrgang — 15. Januar 1935 — № 2 (26)»"),
+    "german-occidentalist-27": (1935, "the typed heading «3. Jahrgang — 1. Februar 1935 — Nr. 3 (27)»"),
+    "german-occidentalist-28": (1935, "the typed heading «3. Jahrgang — 15. Februar 1935 — Nr. 4 (28)»"),
+    "german-occidentalist-29": (1935, "the typed heading «3. Jahrgang — 1. März 1935 — Nr. 5 (29)»"),
+    "german-occidentalist-30": (1935, "the typed heading «3. Jahrgang — 15. März 1935 — Nr. 6 (30)»"),
+    "german-occidentalist-31": (1935, "the typed heading «3. Jahrgang — 1. April 1935 — Nr. 7 (31)»"),
+    "german-occidentalist-32": (1935, "the typed heading «3. Jahrgang — Am 1. Mai 1935 — № 8 (32)»"),
+    "german-occidentalist-33": (1935, "the typed heading «3. Jahrgang — Am 15. Mai 1935 — № 9 (33)»"),
+    "german-occidentalist-34": (1935, "the typed heading «3. Jahrgang — Am 1. Juni 1935 — № 10 (34)»"),
+    "german-occidentalist-35": (1935, "the typed heading «3. Jahrgang — Am 15. Juni 1935 — № 11 (35)»"),
+    "german-occidentalist-36": (1935, "the typed heading «3. Jahrgang — Am 1. Juli 1935 — № 12 (36)»"),
+    "cosmoglotta-ru-cg289-cg289": (2000, "the typed heading «Estive 2000»"),
+    "cosmoglotta-ru-cg290-cg290": (2000, "the typed heading «Autun 2000»"),
+    "cosmoglotta-ru-cg292-cg292": (2001, "the typed heading «April - Junio 2001»"),
+    "cosmoglotta-ru-cg298-cg298": (2003, "the typed heading «Januar - marte2003»"),
+    "cosmoglotta-ru-cg299-cg299": (2003, "the typed heading «April - junio 2003»"),
+    "cosmoglotta-ru-cg300-cg300": (2003, "the typed heading «Juli - Decembre 2003»"),
+    "cosmoglotta-ru-cg301-cg301": (2004, "the typed heading «Januar - April 2004»"),
+    "cosmoglotta-ru-cg302-cg302": (2004, "the typed heading «May - August 2004»"),
+    "cosmoglotta-ru-cg302a-cg302a": (2004, "the typed heading «May - August 2004»"),
+})
+# THE TEMEROV LISTS (Miles, 2026-11-28, the item-table input of Ezri's signed born-digital lines
+# ocr/lines/BORN-DIGITAL-LINES-2026-11-28-SIGNED-temerov-lists.txt): the six lists of volapuk.temerov.org's «Volapükanef»
+# (diplomas, examiners, clubs) open on a year heading of the list («Yel 1891id», «Yel 1882id»), not a year of writing; the
+# site, a modern compilation, prints no date of its own (the spider's pages of 2026-11-24 searched). No year; the kind
+# SECONDARY by WEB below
+TEMEROV_LISTS = ("temerov-lised-julanas", "temerov-lised-tidanas", "temerov-lised-tidalas", "temerov-lised-profasoranas",
+                 "temerov-lised-xamanas", "temerov-lised-klubas")
+TEXT_READ.update({it: (None, "the first line «Yel NNNNid» is the list's year heading, not its writing; the site prints no date")
+                  for it in TEMEROV_LISTS})
+WEB.update({it: (None, "SECONDARY", "volapuk.temerov.org's «Volapükanef» list, a modern compilation of the diplomas, examiners "
+                 "and clubs (1881–1931), saved by Miles's spider 2026-11-24; no date on the site, so SECONDARY")
+            for it in TEMEROV_LISTS})
 # Kongresa libro (ÖNB 701635-B): the file number is the Universal Congress's number (.03 prints «TRIA UNIVERSALA
 # KONGRESO», .07 «Sepa Universala Kongreso», checked 2026-10-09 17:1x); the cover sheet's «Jahr: 1905» is the series'
 # first year, not the book's. Congress years: 1–10 = 1905–1914, 11 = 1915, 12 = 1920, 13 = 1921, 14 = 1922.
@@ -345,8 +561,9 @@ def first_year(s):
 # THE OCCIDENTAL CUTOFF (the editor ruled on 2026-10-10, 17:3x, that the Idist rule, up to 1931, apply to Occidental as
 # well): Occidental items too are PRIMARY if written before 1931.
 # Born-digital Occidental texts are not in the language table, so they are named: Cosmoglotta and Kosmoglott.
-OCC_BD = re.compile(r"^(cosmoglotta|kosmoglott)-")
-# NOVIAL too (the editor confirmed on 2026-10-10, 17:5x, that the 1931 rule applies to Novial too): Novial items are PRIMARY
+# (German Occidentalist, 2026-11-18, Miles: an Occidental bulletin, typed texts)
+OCC_BD = re.compile(r"^(cosmoglotta|kosmoglott|german-occidentalist)-")
+# NOVIAL too (the editor 2026-10-10 17:5x, to): Novial items are PRIMARY
 # if written before 1931. The language table records Novial for Mondo 1930–31, Mondo 1932 and Novialiste (its RULED,
 # «occidental» → «novial», approved by the editor: the gate has no Novial model and reported Occidental).
 NOVIAL = set()

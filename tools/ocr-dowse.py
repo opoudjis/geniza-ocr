@@ -54,6 +54,23 @@ the silent counts at the exact-only and up-to-confusion cutoffs are given beside
 import argparse, collections, datetime, fnmatch, glob, importlib.util, os, random, re, resource, subprocess, sys, unicodedata
 from multiprocessing import Pool
 
+# THE PYTHON WITH RAPIDFUZZ (2026-11-27, Ezri; the editor). Since about 2026-11-25 the shell's
+# python3 is 3.15, which has no rapidfuzz or numpy, so a search started as «python3 ocr-dowse.py» (redowse-pages.py, the
+# chains) ran without the index's prefilter (ocr_index.py «THE PRE-FILTER»): the same hits, by the slow path (the Informilo's
+# pooled search of 2026-11-25, 3.5 hours). Run as a script by a python without rapidfuzz, the tool runs itself again under
+# PY_RAPIDFUZZ, and says so; once only (the environment marks it), and not when imported. The workers then spawn under it.
+PY_RAPIDFUZZ = "/opt/homebrew/bin/python3.14"
+if __name__ == "__main__":
+    try:
+        import rapidfuzz  # noqa: F401
+    except ImportError:
+        if os.path.exists(PY_RAPIDFUZZ) and os.environ.get("OCR_DOWSE_REEXEC") != "1":
+            print(f"ocr-dowse.py: {sys.executable} has no rapidfuzz; running again under {PY_RAPIDFUZZ}", file=sys.stderr, flush=True)
+            os.environ["OCR_DOWSE_REEXEC"] = "1"
+            os.execv(PY_RAPIDFUZZ, [PY_RAPIDFUZZ] + sys.argv)
+        print(f"ocr-dowse.py: WARNING: {sys.executable} has no rapidfuzz, and {PY_RAPIDFUZZ} cannot be used: the slow path (the same hits)",
+              file=sys.stderr, flush=True)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 G = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza")
 sys.path.insert(0, HERE)
@@ -394,85 +411,111 @@ COPIES = [
      "copies": [("dyer-problem-ido-1923", None, "born-digital, the typed web edition (61,103 words)"),
                 ("Problem Of An International Auxiliary Language, The - Luther H. Dyer", None, "scan (66,448 words of OCR)")],
      "whole_in": "dyer-problem-ido-1923", "triangulated": "",
-     "note": "paired 2026-10-10 18:3x, as decided by the editor (both copies dated 1922–23, PRIMARY by the topic ruling)"},
-    {"work": "The Esperantist, vol. 1 no. 1", "same_text": [['theesperantist-pg-1903-v1n01', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n01", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (11, 29), "scan, PDF pages 11–29")],
-     "whole_in": "theesperantist-pg-1903-v1n01", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 2", "same_text": [['theesperantist-pg-1903-v1n02', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n02", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (31, 48), "scan, PDF pages 31–48")],
-     "whole_in": "theesperantist-pg-1903-v1n02", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 3", "same_text": [['theesperantist-pg-1903-v1n03', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n03", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (49, 66), "scan, PDF pages 49–66")],
-     "whole_in": "theesperantist-pg-1903-v1n03", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 4", "same_text": [['theesperantist-pg-1903-v1n04', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n04", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (67, 84), "scan, PDF pages 67–84")],
-     "whole_in": "theesperantist-pg-1903-v1n04", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 5", "same_text": [['theesperantist-pg-1903-v1n05', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n05", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (86, 108), "scan, PDF pages 86–108")],
-     "whole_in": "theesperantist-pg-1903-v1n05", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 6", "same_text": [['theesperantist-pg-1903-v1n06', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n06", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (109, 126), "scan, PDF pages 109–126")],
-     "whole_in": "theesperantist-pg-1903-v1n06", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 7", "same_text": [['theesperantist-pg-1903-v1n07', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n07", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (127, 144), "scan, PDF pages 127–144")],
-     "whole_in": "theesperantist-pg-1903-v1n07", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 8", "same_text": [['theesperantist-pg-1903-v1n08', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n08", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (145, 162), "scan, PDF pages 145–162")],
-     "whole_in": "theesperantist-pg-1903-v1n08", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 9", "same_text": [['theesperantist-pg-1903-v1n09', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n09", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (163, 180), "scan, PDF pages 163–180")],
-     "whole_in": "theesperantist-pg-1903-v1n09", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 10", "same_text": [['theesperantist-pg-1903-v1n10', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n10", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (181, 198), "scan, PDF pages 181–198")],
-     "whole_in": "theesperantist-pg-1903-v1n10", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 11", "same_text": [['theesperantist-pg-1903-v1n11', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n11", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (199, 216), "scan, PDF pages 199–216")],
-     "whole_in": "theesperantist-pg-1903-v1n11", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 12", "same_text": [['theesperantist-pg-1903-v1n12', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n12", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (217, 231), "scan, PDF pages 217–231")],
-     "whole_in": "theesperantist-pg-1903-v1n12", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 13", "same_text": [['theesperantist-pg-1903-v1n13', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n13", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (233, 249), "scan, PDF pages 233–249")],
-     "whole_in": "theesperantist-pg-1903-v1n13", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 1 no. 14", "same_text": [['theesperantist-pg-1903-v1n14', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1903-v1n14", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (251, 268), "scan, PDF pages 251–268")],
-     "whole_in": "theesperantist-pg-1903-v1n14", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 1", "same_text": [['theesperantist-pg-1905-v2n01', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n01", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (271, 290), "scan, PDF pages 271–290")],
-     "whole_in": "theesperantist-pg-1905-v2n01", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 2", "same_text": [['theesperantist-pg-1905-v2n02', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n02", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (291, 308), "scan, PDF pages 291–308")],
-     "whole_in": "theesperantist-pg-1905-v2n02", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 3", "same_text": [['theesperantist-pg-1905-v2n03', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n03", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (309, 325), "scan, PDF pages 309–325")],
-     "whole_in": "theesperantist-pg-1905-v2n03", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 4", "same_text": [['theesperantist-pg-1905-v2n04', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n04", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (327, 350), "scan, PDF pages 327–350")],
-     "whole_in": "theesperantist-pg-1905-v2n04", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 5", "same_text": [['theesperantist-pg-1905-v2n05', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n05", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (351, 368), "scan, PDF pages 351–368")],
-     "whole_in": "theesperantist-pg-1905-v2n05", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 6", "same_text": [['theesperantist-pg-1905-v2n06', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n06", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (369, 386), "scan, PDF pages 369–386")],
-     "whole_in": "theesperantist-pg-1905-v2n06", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 7", "same_text": [['theesperantist-pg-1905-v2n07', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n07", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (387, 404), "scan, PDF pages 387–404")],
-     "whole_in": "theesperantist-pg-1905-v2n07", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 8", "same_text": [['theesperantist-pg-1905-v2n08', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n08", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (405, 422), "scan, PDF pages 405–422")],
-     "whole_in": "theesperantist-pg-1905-v2n08", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 9", "same_text": [['theesperantist-pg-1905-v2n09', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n09", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (423, 440), "scan, PDF pages 423–440")],
-     "whole_in": "theesperantist-pg-1905-v2n09", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 10", "same_text": [['theesperantist-pg-1905-v2n10', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n10", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (441, 458), "scan, PDF pages 441–458")],
-     "whole_in": "theesperantist-pg-1905-v2n10", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 11", "same_text": [['theesperantist-pg-1905-v2n11', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n11", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (459, 476), "scan, PDF pages 459–476")],
-     "whole_in": "theesperantist-pg-1905-v2n11", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
-    {"work": "The Esperantist, vol. 2 no. 12", "same_text": [['theesperantist-pg-1905-v2n12', 'TheEsperantist.1903-1904.v1']],
-     "copies": [("theesperantist-pg-1905-v2n12", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (477, 493), "scan, PDF pages 477–493")],
-     "whole_in": "theesperantist-pg-1905-v2n12", "triangulated": "", "note": "decided by the editor, 2026-10-10: the Gutenberg e-books enter as copies of the scan; page ranges from the page maps"},
+     "note": "paired 2026-10-10 18:3x, on the editor's (both copies dated 1922–23, PRIMARY by the topic ruling)"},
+    {"work": "The Esperantist, vol. 1 no. 1", "same_text": [['theesperantist-pg-1903-v1n01', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19030011']],
+     "copies": [("theesperantist-pg-1903-v1n01", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (11, 29), "scan, PDF pages 11–29"),
+                ("ANNO_e2a_19030011", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n01", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19030011 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 2", "same_text": [['theesperantist-pg-1903-v1n02', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19030012']],
+     "copies": [("theesperantist-pg-1903-v1n02", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (31, 48), "scan, PDF pages 31–48"),
+                ("ANNO_e2a_19030012", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n02", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19030012 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 3", "same_text": [['theesperantist-pg-1903-v1n03', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040001']],
+     "copies": [("theesperantist-pg-1903-v1n03", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (49, 66), "scan, PDF pages 49–66"),
+                ("ANNO_e2a_19040001", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n03", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040001 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 4", "same_text": [['theesperantist-pg-1903-v1n04', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040002']],
+     "copies": [("theesperantist-pg-1903-v1n04", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (67, 84), "scan, PDF pages 67–84"),
+                ("ANNO_e2a_19040002", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n04", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040002 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 5", "same_text": [['theesperantist-pg-1903-v1n05', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040003']],
+     "copies": [("theesperantist-pg-1903-v1n05", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (86, 108), "scan, PDF pages 86–108"),
+                ("ANNO_e2a_19040003", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n05", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040003 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 6", "same_text": [['theesperantist-pg-1903-v1n06', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040004']],
+     "copies": [("theesperantist-pg-1903-v1n06", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (109, 126), "scan, PDF pages 109–126"),
+                ("ANNO_e2a_19040004", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n06", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040004 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 7", "same_text": [['theesperantist-pg-1903-v1n07', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040005']],
+     "copies": [("theesperantist-pg-1903-v1n07", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (127, 144), "scan, PDF pages 127–144"),
+                ("ANNO_e2a_19040005", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n07", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040005 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 8", "same_text": [['theesperantist-pg-1903-v1n08', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040006']],
+     "copies": [("theesperantist-pg-1903-v1n08", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (145, 162), "scan, PDF pages 145–162"),
+                ("ANNO_e2a_19040006", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n08", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040006 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 9", "same_text": [['theesperantist-pg-1903-v1n09', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040007']],
+     "copies": [("theesperantist-pg-1903-v1n09", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (163, 180), "scan, PDF pages 163–180"),
+                ("ANNO_e2a_19040007", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n09", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040007 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 10", "same_text": [['theesperantist-pg-1903-v1n10', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040008']],
+     "copies": [("theesperantist-pg-1903-v1n10", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (181, 198), "scan, PDF pages 181–198"),
+                ("ANNO_e2a_19040008", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n10", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040008 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 11", "same_text": [['theesperantist-pg-1903-v1n11', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040009']],
+     "copies": [("theesperantist-pg-1903-v1n11", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (199, 216), "scan, PDF pages 199–216"),
+                ("ANNO_e2a_19040009", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n11", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040009 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 12", "same_text": [['theesperantist-pg-1903-v1n12', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040010']],
+     "copies": [("theesperantist-pg-1903-v1n12", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (217, 231), "scan, PDF pages 217–231"),
+                ("ANNO_e2a_19040010", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n12", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040010 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 13", "same_text": [['theesperantist-pg-1903-v1n13', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040011']],
+     "copies": [("theesperantist-pg-1903-v1n13", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (233, 249), "scan, PDF pages 233–249"),
+                ("ANNO_e2a_19040011", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n13", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040011 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 1 no. 14", "same_text": [['theesperantist-pg-1903-v1n14', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19040012']],
+     "copies": [("theesperantist-pg-1903-v1n14", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (251, 268), "scan, PDF pages 251–268"),
+                ("ANNO_e2a_19040012", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1903-v1n14", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19040012 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 1", "same_text": [['theesperantist-pg-1905-v2n01', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050001']],
+     "copies": [("theesperantist-pg-1905-v2n01", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (271, 290), "scan, PDF pages 271–290"),
+                ("ANNO_e2a_19050001", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n01", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050001 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 2", "same_text": [['theesperantist-pg-1905-v2n02', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050002']],
+     "copies": [("theesperantist-pg-1905-v2n02", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (291, 308), "scan, PDF pages 291–308"),
+                ("ANNO_e2a_19050002", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n02", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050002 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 3", "same_text": [['theesperantist-pg-1905-v2n03', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050003']],
+     "copies": [("theesperantist-pg-1905-v2n03", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (309, 325), "scan, PDF pages 309–325"),
+                ("ANNO_e2a_19050003", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n03", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050003 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 4", "same_text": [['theesperantist-pg-1905-v2n04', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050004']],
+     "copies": [("theesperantist-pg-1905-v2n04", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (327, 350), "scan, PDF pages 327–350"),
+                ("ANNO_e2a_19050004", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n04", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050004 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 5", "same_text": [['theesperantist-pg-1905-v2n05', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050005']],
+     "copies": [("theesperantist-pg-1905-v2n05", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (351, 368), "scan, PDF pages 351–368"),
+                ("ANNO_e2a_19050005", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n05", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050005 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 6", "same_text": [['theesperantist-pg-1905-v2n06', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050006']],
+     "copies": [("theesperantist-pg-1905-v2n06", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (369, 386), "scan, PDF pages 369–386"),
+                ("ANNO_e2a_19050006", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n06", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050006 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 7", "same_text": [['theesperantist-pg-1905-v2n07', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050007']],
+     "copies": [("theesperantist-pg-1905-v2n07", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (387, 404), "scan, PDF pages 387–404"),
+                ("ANNO_e2a_19050007", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n07", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050007 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 8", "same_text": [['theesperantist-pg-1905-v2n08', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050008']],
+     "copies": [("theesperantist-pg-1905-v2n08", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (405, 422), "scan, PDF pages 405–422"),
+                ("ANNO_e2a_19050008", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n08", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050008 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 9", "same_text": [['theesperantist-pg-1905-v2n09', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050009']],
+     "copies": [("theesperantist-pg-1905-v2n09", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (423, 440), "scan, PDF pages 423–440"),
+                ("ANNO_e2a_19050009", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n09", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050009 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 10", "same_text": [['theesperantist-pg-1905-v2n10', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050010']],
+     "copies": [("theesperantist-pg-1905-v2n10", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (441, 458), "scan, PDF pages 441–458"),
+                ("ANNO_e2a_19050010", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n10", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050010 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 11", "same_text": [['theesperantist-pg-1905-v2n11', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050011']],
+     "copies": [("theesperantist-pg-1905-v2n11", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (459, 476), "scan, PDF pages 459–476"),
+                ("ANNO_e2a_19050011", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n11", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050011 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
+    {"work": "The Esperantist, vol. 2 no. 12", "same_text": [['theesperantist-pg-1905-v2n12', 'TheEsperantist.1903-1904.v1', 'ANNO_e2a_19050012']],
+     "copies": [("theesperantist-pg-1905-v2n12", None, "typed, Project Gutenberg e-book"), ("TheEsperantist.1903-1904.v1", (477, 493), "scan, PDF pages 477–493"),
+                ("ANNO_e2a_19050012", None, "scan, the ÖNB's issue (ANNO e2a)")],
+     "whole_in": "theesperantist-pg-1905-v2n12", "triangulated": "", "note": "the editor 2026-10-10 21:09,: the Gutenberg e-books enter as copies of the scan; page ranges from Ezri's page maps (22:00); the ÖNB's issue ANNO_e2a_19050012 added whole as a copy: Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page); its pages fall in the scan's stretch above, wrappers apart"},
     {"work": "Couturat, Jespersen, Lorenz, Ostwald, Pfaundler, Weltsprache und Wissenschaft (1909)", "same_text": [],
      "copies": [("Weltsprache und Wissenschaft", None, "scan, the German original, Jena 1909"),
                 ("reu-internacia_lingvo_kaj_scienco_1910", None, "typed, the Russian translation by Chakhotin, Odessa 1910, with his preface")],
@@ -522,8 +565,12 @@ COPIES = [
      "triangulated": "decided by the editor, 2026-10-20: triangulated over the agreeing shared pages ONLY (87 at the ruling; 85 since 18:0x, when the alignment's new «page paired twice» flag took out archive.org PDF 17 and PDF 89, each paired under several printed numbers) (BOTH, no quality flag, both copies at absence quality, ocr/runs/OCR-COPY-ALIGN-2026-10-20-volaspodel.tsv), listed in «triangulated_pages» as (archive.org item, PDF, temerov item, PDF); NOT the 18 flagged shared pages, the pages only temerov's scans hold, or the unpaired 1888–89 volumes",
      "pairing_errors": [("volaspodelamont00unkngoog", 17, "paired under printed 8, 20 and 140 (the alignment rerun 18:0x with the «page paired twice» flag): one page, several temerov partners sharing a recurring block; taken out of triangulated_pages"), ("volaspodelamont00unkngoog", 89, "paired under printed 16, 48 and 56: as PDF 17; taken out of triangulated_pages"), ("volaspodelamont00unkngoog", 73, "printed «60» in OCR-COPY-ALIGN-2026-10-20-volaspodel.tsv is a misread number: this page is printed 168 (paired there with volaspodel_y3_1892-93 PDF 172; the rerun shows it paired under printed 60, 92, 108, 124, 156 and 168 in all); its «60» partner, temerov's PDF 64, is a back page of advertisements sharing only the Huebsch advertisement block; no page of its own (checked 2026-10-20 18:0x; the editor)"), ("volaspodelamont00unkngoog", 52, "printed «71»: no text shared with any page of temerov's yelüp 3; an archive.org-only page"), ("volaspodelamont00unkngoog", 53, "printed «72»: as «71»")],
      "triangulated_pages": [('volaspodelamont00unkngoog', 10, 'volaspodel_y3_1892-93', 5), ('volaspodelamont00unkngoog', 11, 'volaspodel_y3_1892-93', 6), ('volaspodelamont00unkngoog', 12, 'volaspodel_y3_1892-93', 7), ('volaspodelamont00unkngoog', 13, 'volaspodel_y3_1892-93', 8), ('volaspodelamont00unkngoog', 14, 'volaspodel_y3_1892-93', 9), ('volaspodelamont00unkngoog', 15, 'volaspodel_y3_1892-93', 10), ('volaspodelamont00unkngoog', 16, 'volaspodel_y3_1892-93', 11), ('volaspodelamont00unkngoog', 18, 'volaspodel_y3_1892-93', 25), ('volaspodelamont00unkngoog', 19, 'volaspodel_y3_1892-93', 26), ('volaspodelamont00unkngoog', 20, 'volaspodel_y3_1892-93', 27), ('volaspodelamont00unkngoog', 21, 'volaspodel_y3_1892-93', 28), ('volaspodelamont00unkngoog', 22, 'volaspodel_y3_1892-93', 29), ('volaspodelamont00unkngoog', 23, 'volaspodel_y3_1892-93', 30), ('volaspodelamont00unkngoog', 24, 'volaspodel_y3_1892-93', 31), ('volaspodelamont00unkngoog', 25, 'volaspodel_y3_1892-93', 32), ('volaspodelamont00unkngoog', 26, 'volaspodel_y3_1892-93', 33), ('volaspodelamont00unkngoog', 27, 'volaspodel_y3_1892-93', 34), ('volaspodelamont00unkngoog', 28, 'volaspodel_y3_1892-93', 35), ('volaspodelamont00unkngoog', 29, 'volaspodel_y3_1892-93', 36), ('volaspodelamont00unkngoog', 30, 'volaspodel_y3_1892-93', 37), ('volaspodelamont00unkngoog', 31, 'volaspodel_y3_1892-93', 38), ('volaspodelamont00unkngoog', 32, 'volaspodel_y3_1892-93', 39), ('volaspodelamont00unkngoog', 33, 'volaspodel_y3_1892-93', 40), ('volaspodelamont00unkngoog', 34, 'volaspodel_y3_1892-93', 41), ('volaspodelamont00unkngoog', 35, 'volaspodel_y3_1892-93', 42), ('volaspodelamont00unkngoog', 36, 'volaspodel_y3_1892-93', 43), ('volaspodelamont00unkngoog', 37, 'volaspodel_y3_1892-93', 44), ('volaspodelamont00unkngoog', 38, 'volaspodel_y3_1892-93', 45), ('volaspodelamont00unkngoog', 39, 'volaspodel_y3_1892-93', 46), ('volaspodelamont00unkngoog', 40, 'volaspodel_y3_1892-93', 47), ('volaspodelamont00unkngoog', 41, 'volaspodel_y3_1892-93', 48), ('volaspodelamont00unkngoog', 42, 'volaspodel_y3_1892-93', 65), ('volaspodelamont00unkngoog', 43, 'volaspodel_y3_1892-93', 66), ('volaspodelamont00unkngoog', 44, 'volaspodel_y3_1892-93', 67), ('volaspodelamont00unkngoog', 45, 'volaspodel_y3_1892-93', 68), ('volaspodelamont00unkngoog', 46, 'volaspodel_y3_1892-93', 69), ('volaspodelamont00unkngoog', 49, 'volaspodel_y3_1892-93', 72), ('volaspodelamont00unkngoog', 50, 'volaspodel_y3_1892-93', 73), ('volaspodelamont00unkngoog', 51, 'volaspodel_y3_1892-93', 74), ('volaspodelamont00unkngoog', 54, 'volaspodel_y3_1892-93', 77), ('volaspodelamont00unkngoog', 55, 'volaspodel_y3_1892-93', 78), ('volaspodelamont00unkngoog', 56, 'volaspodel_y3_1892-93', 79), ('volaspodelamont00unkngoog', 57, 'volaspodel_y3_1892-93', 80), ('volaspodelamont00unkngoog', 58, 'volaspodel_y3_1892-93', 81), ('volaspodelamont00unkngoog', 59, 'volaspodel_y3_1892-93', 82), ('volaspodelamont00unkngoog', 60, 'volaspodel_y3_1892-93', 83), ('volaspodelamont00unkngoog', 61, 'volaspodel_y3_1892-93', 84), ('volaspodelamont00unkngoog', 62, 'volaspodel_y3_1892-93', 85), ('volaspodelamont00unkngoog', 63, 'volaspodel_y3_1892-93', 86), ('volaspodelamont00unkngoog', 64, 'volaspodel_y3_1892-93', 87), ('volaspodelamont00unkngoog', 65, 'volaspodel_y3_1892-93', 88), ('volaspodelamont00unkngoog', 66, 'volaspodel_y3_1892-93', 89), ('volaspodelamont00unkngoog', 67, 'volaspodel_y3_1892-93', 90), ('volaspodelamont00unkngoog', 68, 'volaspodel_y3_1892-93', 91), ('volaspodelamont00unkngoog', 69, 'volaspodel_y3_1892-93', 92), ('volaspodelamont00unkngoog', 70, 'volaspodel_y3_1892-93', 93), ('volaspodelamont00unkngoog', 71, 'volaspodel_y3_1892-93', 94), ('volaspodelamont00unkngoog', 72, 'volaspodel_y3_1892-93', 95), ('volaspodelamont00unkngoog', 90, 'volaspodel_y4_1893-94', 18), ('volaspodelamont00unkngoog', 91, 'volaspodel_y4_1893-94', 19), ('volaspodelamont00unkngoog', 92, 'volaspodel_y4_1893-94', 20), ('volaspodelamont00unkngoog', 93, 'volaspodel_y4_1893-94', 21), ('volaspodelamont00unkngoog', 94, 'volaspodel_y4_1893-94', 22), ('volaspodelamont00unkngoog', 95, 'volaspodel_y4_1893-94', 23), ('volaspodelamont00unkngoog', 96, 'volaspodel_y4_1893-94', 24), ('volaspodelamont00unkngoog', 97, 'volaspodel_y4_1893-94', 25), ('volaspodelamont00unkngoog', 98, 'volaspodel_y4_1893-94', 26), ('volaspodelamont00unkngoog', 99, 'volaspodel_y4_1893-94', 27), ('volaspodelamont00unkngoog', 100, 'volaspodel_y4_1893-94', 28), ('volaspodelamont00unkngoog', 101, 'volaspodel_y4_1893-94', 29), ('volaspodelamont00unkngoog', 102, 'volaspodel_y4_1893-94', 30), ('volaspodelamont00unkngoog', 103, 'volaspodel_y4_1893-94', 31), ('volaspodelamont00unkngoog', 105, 'volaspodel_y4_1893-94', 33), ('volaspodelamont00unkngoog', 75, 'volaspodel_y4_1893-94', 35), ('volaspodelamont00unkngoog', 76, 'volaspodel_y4_1893-94', 36), ('volaspodelamont00unkngoog', 77, 'volaspodel_y4_1893-94', 37), ('volaspodelamont00unkngoog', 78, 'volaspodel_y4_1893-94', 38), ('volaspodelamont00unkngoog', 79, 'volaspodel_y4_1893-94', 39), ('volaspodelamont00unkngoog', 80, 'volaspodel_y4_1893-94', 40), ('volaspodelamont00unkngoog', 81, 'volaspodel_y4_1893-94', 41), ('volaspodelamont00unkngoog', 83, 'volaspodel_y4_1893-94', 43), ('volaspodelamont00unkngoog', 84, 'volaspodel_y4_1893-94', 44), ('volaspodelamont00unkngoog', 85, 'volaspodel_y4_1893-94', 45), ('volaspodelamont00unkngoog', 86, 'volaspodel_y4_1893-94', 46), ('volaspodelamont00unkngoog', 87, 'volaspodel_y4_1893-94', 47)],
-     "note": "decided by the editor, 2026-10-20 (cupel16 C13, rule 15: ocr/runs/CUPEL16-RULE15-SECOND-COPIES-2026-10-20.md; both copies kept, each holding pages the other lacks); temerov's yelüp 3 fills archive.org's three lacunae"},
-    {"work": 'Enciklopedio de Esperanto (Budapest 1933)', "same_text": [['ENCIKLOPEDIO_DE_ESPERANTO_1933_', 'ede-1933-eventoj-1', 'ede-1933-eventoj-a', 'ede-1933-eventoj-aldon', 'ede-1933-eventoj-b', 'ede-1933-eventoj-c', 'ede-1933-eventoj-cx', 'ede-1933-eventoj-d', 'ede-1933-eventoj-e', 'ede-1933-eventoj-f', 'ede-1933-eventoj-g', 'ede-1933-eventoj-h', 'ede-1933-eventoj-i', 'ede-1933-eventoj-j', 'ede-1933-eventoj-k', 'ede-1933-eventoj-l', 'ede-1933-eventoj-m', 'ede-1933-eventoj-n', 'ede-1933-eventoj-o', 'ede-1933-eventoj-p', 'ede-1933-eventoj-q', 'ede-1933-eventoj-r', 'ede-1933-eventoj-s', 'ede-1933-eventoj-sx', 'ede-1933-eventoj-t', 'ede-1933-eventoj-u', 'ede-1933-eventoj-v', 'ede-1933-eventoj-w', 'ede-1933-eventoj-y', 'ede-1933-eventoj-z']], "texts_checked": "checked 2026-10-20 16:5x: one text, the 1933 edition transcribed; the name test (tools/ocr-copy-name-test.py, ocr/runs/OCR-COPY-NAME-TEST-2026-10-20-ede-1933.md) finds every one of the scan's 1,062 roster names in eventoj.hu; the scan's preferred reading 350,712 words, eventoj.hu 347,978",
+     "note": "the editor 2026-10-20 14:4x (cupel16 C13, rule 15: ocr/runs/CUPEL16-RULE15-SECOND-COPIES-2026-10-20.md; both copies kept, each holding pages the other lacks); temerov's yelüp 3 fills archive.org's three lacunae"},
+    {"work": 'Libera Penso, 1912, n-ri 1–2', "same_text": [['liberapenso.1912.part', 'libera_penso_1912n1-2']],
+     "copies": [('liberapenso.1912.part', (7, 14), "the 1912 file, n-ri 1–2 at PDF 7–14 (n-ri 1–12 in all)"),
+                ('libera_penso_1912n1-2', None, "the Flemish Esperanto wiki's scan (vikiflandrio, cupel24a), reading about a quarter more words a page")],
+     "triangulated": "", "note": "the editor 2026-11-14 15:1x (cupel24a C6.4.1, rule 15: the older copy holds every text page of the new, scratch rh-xdup2.py; the new reads better, 378 distinct words a page against 301); not triangulated"},
+    {"work": 'Enciklopedio de Esperanto (Budapest 1933)', "same_text": [['ENCIKLOPEDIO_DE_ESPERANTO_1933_', 'ede-1933-eventoj-1', 'ede-1933-eventoj-a', 'ede-1933-eventoj-aldon', 'ede-1933-eventoj-b', 'ede-1933-eventoj-c', 'ede-1933-eventoj-cx', 'ede-1933-eventoj-d', 'ede-1933-eventoj-e', 'ede-1933-eventoj-f', 'ede-1933-eventoj-g', 'ede-1933-eventoj-h', 'ede-1933-eventoj-i', 'ede-1933-eventoj-j', 'ede-1933-eventoj-k', 'ede-1933-eventoj-l', 'ede-1933-eventoj-m', 'ede-1933-eventoj-n', 'ede-1933-eventoj-o', 'ede-1933-eventoj-p', 'ede-1933-eventoj-q', 'ede-1933-eventoj-r', 'ede-1933-eventoj-s', 'ede-1933-eventoj-sx', 'ede-1933-eventoj-t', 'ede-1933-eventoj-u', 'ede-1933-eventoj-v', 'ede-1933-eventoj-w', 'ede-1933-eventoj-y', 'ede-1933-eventoj-z']], "texts_checked": "checked 2026-10-20 16:5x (Miles): one text, the 1933 edition transcribed; the name test (tools/ocr-copy-name-test.py, ocr/runs/OCR-COPY-NAME-TEST-2026-10-20-ede-1933.md) finds every one of the scan's 1,062 roster names in eventoj.hu; the scan's preferred reading 350,712 words, eventoj.hu 347,978",
      "copies": [('ENCIKLOPEDIO_DE_ESPERANTO_1933_', None, 'scan, the 1933 edition (lacks the Do–Dz signature, PDF 185/186)'),
                 ('ede-1933-eventoj-1', None, 'typed, the eventoj.hu HTML edition (M. Malovec 2004), one letter'),
                 ('ede-1933-eventoj-a', None, 'typed, the eventoj.hu HTML edition (M. Malovec 2004), one letter'),
@@ -755,6 +802,229 @@ COPIES = [
      "copies": [('EsperantoRuslando.1905.1-2', None, "the better copy: 600 ppi, no text layer; the gate's Esperanto side 84.4, Russian side 70.7 (25 pp)"),
                 ('EsperantoRuslando.1905.sennumera', None, "133-ppi JPX with a noise text layer (ScanSoft OmniPage 16); Esperanto 72.4, Russian 54.8 (23 pp); its name «sennumera» is the file's, its masthead reads N-ro 1–2")],
      "triangulated": "", "note": "one issue, the same printing as far as the pages show: same mastheads, same pages in the same order, the same lines on the same printed pages; printed 1–26 paired, every page in BOTH; the alignment's word shares DISAGREE (< 0.80) on 24 of 26 pages, which is OCR noise in the Cyrillic; the alignment's «other copy better on the cover» was a mispairing (failure map R58): PDF n against PDF n, …1905.1-2 is better on every page, Esperanto and Russian. WITHDRAWN: the editor 2026-10-24 01:17 (ocr/lines/OCR-ACCEPTANCE-LINES-2026-10-24-SIGNED-withdraw-esperanto-ruslando-sennumera.txt); Ezri re-pinned her 243 lines to …1905.1-2 (relayed 2026-10-24 03:0x); …sennumera\'s readings deleted 03:05, off sources/OCR-PDF-LIST-2026-10-24-cupel18a-b.txt; the scan kept."},
+    # Pola Esperantisto 1906–1912, the Jagiellonian Library's issues (jbc.bj.uj.edu.pl) and the ÖNB's run (ANNO e1c, bound by the
+    # year: …0004 the issues' bodies; the wrappers and advertisements in …0001 and …0008, left out here, their recurring ads
+    # matching many issues at once). Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page). 1907 no. 9 left out: only 3 of its 28 pages found in the ÖNB's run.
+    {"work": "Pola Esperantisto, 1906/1907–002 (the Jagiellonian Library's issue 43693_1906_1907_002)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_002', 'ANNO_e1c_19060004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_002", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19060004", (17, 32), "scan, the ÖNB's yearly run (PDF 17–32)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1906/1907–003 (the Jagiellonian Library's issue 43693_1906_1907_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_003', 'ANNO_e1c_19060004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_003", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19060004", (33, 48), "scan, the ÖNB's yearly run (PDF 33–48)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1906/1907–004 (the Jagiellonian Library's issue 43693_1906_1907_004)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_004', 'ANNO_e1c_19060004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_004", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19060004", (49, 64), "scan, the ÖNB's yearly run (PDF 49–64)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1906/1907–005–006 (the Jagiellonian Library's issue 43693_1906_1907_005_006)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_005_006', 'ANNO_e1c_19060004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1906_1907_005_006", (3, 34), "scan, the Jagiellonian Library's issue, its body (PDF 3–34)"), ("ANNO_e1c_19060004", (65, 94), "scan, the ÖNB's yearly run (PDF 65–94)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1907/007–008 (the Jagiellonian Library's issue 43693_1907_007_008)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1907_007_008', 'ANNO_e1c_19070004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1907_007_008", (3, 50), "scan, the Jagiellonian Library's issue, its body (PDF 3–50)"), ("ANNO_e1c_19070004", (1, 48), "scan, the ÖNB's yearly run (PDF 1–48)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/000 (the Jagiellonian Library's issue 43693_1910_000)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_000', 'ANNO_e1c_19100002']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_000", (3, 4), "scan, the Jagiellonian Library's issue, its body (PDF 3–4)"), ("ANNO_e1c_19100002", (1, 2), "scan, the ÖNB's yearly run (PDF 1–2)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/001–002 (the Jagiellonian Library's issue 43693_1910_001_002)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_001_002', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_001_002", (3, 30), "scan, the Jagiellonian Library's issue, its body (PDF 3–30)"), ("ANNO_e1c_19100004", (1, 28), "scan, the ÖNB's yearly run (PDF 1–28)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/003 (the Jagiellonian Library's issue 43693_1910_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_003', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_003", (3, 14), "scan, the Jagiellonian Library's issue, its body (PDF 3–14)"), ("ANNO_e1c_19100004", (29, 40), "scan, the ÖNB's yearly run (PDF 29–40)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/004–005 (the Jagiellonian Library's issue 43693_1910_004_005)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_004_005', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_004_005", (1, 28), "scan, the Jagiellonian Library's issue, its body (PDF 1–28)"), ("ANNO_e1c_19100004", (41, 68), "scan, the ÖNB's yearly run (PDF 41–68)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/008 (the Jagiellonian Library's issue 43693_1910_008)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_008', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_008", (1, 12), "scan, the Jagiellonian Library's issue, its body (PDF 1–12)"), ("ANNO_e1c_19100004", (97, 108), "scan, the ÖNB's yearly run (PDF 97–108)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/009–010 (the Jagiellonian Library's issue 43693_1910_009_010)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_009_010', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_009_010", (3, 30), "scan, the Jagiellonian Library's issue, its body (PDF 3–30)"), ("ANNO_e1c_19100004", (109, 136), "scan, the ÖNB's yearly run (PDF 109–136)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1910/011–012 (the Jagiellonian Library's issue 43693_1910_011_012)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_011_012', 'ANNO_e1c_19100004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1910_011_012", (1, 24), "scan, the Jagiellonian Library's issue, its body (PDF 1–24)"), ("ANNO_e1c_19100004", (137, 160), "scan, the ÖNB's yearly run (PDF 137–160)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/000 (the Jagiellonian Library's issue 43693_1911_000)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_000', 'ANNO_e1c_19110002']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_000", (2, 4), "scan, the Jagiellonian Library's issue, its body (PDF 2–4)"), ("ANNO_e1c_19110002", (1, 3), "scan, the ÖNB's yearly run (PDF 1–3)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/001–002 (the Jagiellonian Library's issue 43693_1911_001_002)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_001_002', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_001_002", (1, 32), "scan, the Jagiellonian Library's issue, its body (PDF 1–32)"), ("ANNO_e1c_19110004", (1, 32), "scan, the ÖNB's yearly run (PDF 1–32)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/003 (the Jagiellonian Library's issue 43693_1911_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_003', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_003", (2, 26), "scan, the Jagiellonian Library's issue, its body (PDF 2–26)"), ("ANNO_e1c_19110004", (33, 56), "scan, the ÖNB's yearly run (PDF 33–56)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/004 (the Jagiellonian Library's issue 43693_1911_004)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_004', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_004", (1, 16), "scan, the Jagiellonian Library's issue, its body (PDF 1–16)"), ("ANNO_e1c_19110004", (57, 72), "scan, the ÖNB's yearly run (PDF 57–72)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/005 (the Jagiellonian Library's issue 43693_1911_005)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_005', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_005", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19110004", (73, 92), "scan, the ÖNB's yearly run (PDF 73–92)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/006 (the Jagiellonian Library's issue 43693_1911_006)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_006', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_006", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19110004", (93, 108), "scan, the ÖNB's yearly run (PDF 93–108)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/007–008 (the Jagiellonian Library's issue 43693_1911_007_008)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_007_008', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_007_008", (4, 28), "scan, the Jagiellonian Library's issue, its body (PDF 4–28)"), ("ANNO_e1c_19110004", (109, 132), "scan, the ÖNB's yearly run (PDF 109–132)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/009 (the Jagiellonian Library's issue 43693_1911_009)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_009', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_009", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19110004", (133, 148), "scan, the ÖNB's yearly run (PDF 133–148)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/010 (the Jagiellonian Library's issue 43693_1911_010)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_010', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_010", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19110004", (149, 164), "scan, the ÖNB's yearly run (PDF 149–164)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/011 (the Jagiellonian Library's issue 43693_1911_011)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_011', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_011", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19110004", (165, 180), "scan, the ÖNB's yearly run (PDF 165–180)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1911/012 (the Jagiellonian Library's issue 43693_1911_012)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_012', 'ANNO_e1c_19110004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1911_012", (5, 30), "scan, the Jagiellonian Library's issue, its body (PDF 5–30)"), ("ANNO_e1c_19110004", (181, 204), "scan, the ÖNB's yearly run (PDF 181–204)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/001 (the Jagiellonian Library's issue 43693_1912_001)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_001', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_001", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (1, 20), "scan, the ÖNB's yearly run (PDF 1–20)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/002 (the Jagiellonian Library's issue 43693_1912_002)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_002', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_002", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (21, 40), "scan, the ÖNB's yearly run (PDF 21–40)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/003 (the Jagiellonian Library's issue 43693_1912_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_003', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_003", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19120004", (41, 56), "scan, the ÖNB's yearly run (PDF 41–56)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/004 (the Jagiellonian Library's issue 43693_1912_004)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_004', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_004", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (57, 76), "scan, the ÖNB's yearly run (PDF 57–76)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/005 (the Jagiellonian Library's issue 43693_1912_005)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_005', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_005", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (77, 96), "scan, the ÖNB's yearly run (PDF 77–96)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/007 (the Jagiellonian Library's issue 43693_1912_007)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_007', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_007", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (117, 136), "scan, the ÖNB's yearly run (PDF 117–136)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/008 (the Jagiellonian Library's issue 43693_1912_008)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_008', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_008", (5, 32), "scan, the Jagiellonian Library's issue, its body (PDF 5–32)"), ("ANNO_e1c_19120004", (138, 165), "scan, the ÖNB's yearly run (PDF 138–165)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1912/012 (the Jagiellonian Library's issue 43693_1912_012)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_012', 'ANNO_e1c_19120004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043693_1912_012", (5, 24), "scan, the Jagiellonian Library's issue, its body (PDF 5–24)"), ("ANNO_e1c_19120004", (217, 236), "scan, the ÖNB's yearly run (PDF 217–236)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/001 (the Jagiellonian Library's issue 43884_1908_001)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_001', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_001", (3, 22), "scan, the Jagiellonian Library's issue, its body (PDF 3–22)"), ("ANNO_e1c_19080004", (1, 20), "scan, the ÖNB's yearly run (PDF 1–20)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/002 (the Jagiellonian Library's issue 43884_1908_002)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_002', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_002", (3, 20), "scan, the Jagiellonian Library's issue, its body (PDF 3–20)"), ("ANNO_e1c_19080004", (21, 38), "scan, the ÖNB's yearly run (PDF 21–38)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/003 (the Jagiellonian Library's issue 43884_1908_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_003', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_003", (6, 22), "scan, the Jagiellonian Library's issue, its body (PDF 6–22)"), ("ANNO_e1c_19080004", (40, 56), "scan, the ÖNB's yearly run (PDF 40–56)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/004 (the Jagiellonian Library's issue 43884_1908_004)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_004', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_004", (9, 24), "scan, the Jagiellonian Library's issue, its body (PDF 9–24)"), ("ANNO_e1c_19080004", (57, 72), "scan, the ÖNB's yearly run (PDF 57–72)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/005 (the Jagiellonian Library's issue 43884_1908_005)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_005', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_005", (7, 22), "scan, the Jagiellonian Library's issue, its body (PDF 7–22)"), ("ANNO_e1c_19080004", (73, 88), "scan, the ÖNB's yearly run (PDF 73–88)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/006–007 (the Jagiellonian Library's issue 43884_1908_006_007)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_006_007', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_006_007", (7, 38), "scan, the Jagiellonian Library's issue, its body (PDF 7–38)"), ("ANNO_e1c_19080004", (89, 120), "scan, the ÖNB's yearly run (PDF 89–120)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/008–009 (the Jagiellonian Library's issue 43884_1908_008_009)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_008_009', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_008_009", (7, 37), "scan, the Jagiellonian Library's issue, its body (PDF 7–37)"), ("ANNO_e1c_19080004", (121, 151), "scan, the ÖNB's yearly run (PDF 121–151)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/010 (the Jagiellonian Library's issue 43884_1908_010)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_010', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_010", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19080004", (153, 168), "scan, the ÖNB's yearly run (PDF 153–168)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/011 (the Jagiellonian Library's issue 43884_1908_011)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_011', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_011", (7, 22), "scan, the Jagiellonian Library's issue, its body (PDF 7–22)"), ("ANNO_e1c_19080004", (169, 184), "scan, the ÖNB's yearly run (PDF 169–184)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1908/012 (the Jagiellonian Library's issue 43884_1908_012)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_012', 'ANNO_e1c_19080004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1908_012", (9, 24), "scan, the Jagiellonian Library's issue, its body (PDF 9–24)"), ("ANNO_e1c_19080004", (185, 200), "scan, the ÖNB's yearly run (PDF 185–200)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/001 (the Jagiellonian Library's issue 43884_1909_001)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_001', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_001", (7, 30), "scan, the Jagiellonian Library's issue, its body (PDF 7–30)"), ("ANNO_e1c_19090004", (1, 24), "scan, the ÖNB's yearly run (PDF 1–24)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/002–003 (the Jagiellonian Library's issue 43884_1909_002_003)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_002_003', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_002_003", (5, 36), "scan, the Jagiellonian Library's issue, its body (PDF 5–36)"), ("ANNO_e1c_19090004", (25, 56), "scan, the ÖNB's yearly run (PDF 25–56)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/004 (the Jagiellonian Library's issue 43884_1909_004)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_004', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_004", (5, 20), "scan, the Jagiellonian Library's issue, its body (PDF 5–20)"), ("ANNO_e1c_19090004", (57, 72), "scan, the ÖNB's yearly run (PDF 57–72)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/005 (the Jagiellonian Library's issue 43884_1909_005)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_005', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_005", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19090004", (73, 88), "scan, the ÖNB's yearly run (PDF 73–88)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/006 (the Jagiellonian Library's issue 43884_1909_006)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_006', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_006", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19090004", (89, 104), "scan, the ÖNB's yearly run (PDF 89–104)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/007–008 (the Jagiellonian Library's issue 43884_1909_007_008)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_007_008', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_007_008", (3, 26), "scan, the Jagiellonian Library's issue, its body (PDF 3–26)"), ("ANNO_e1c_19090004", (105, 128), "scan, the ÖNB's yearly run (PDF 105–128)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/009–010 (the Jagiellonian Library's issue 43884_1909_009_010)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_009_010', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_009_010", (3, 34), "scan, the Jagiellonian Library's issue, its body (PDF 3–34)"), ("ANNO_e1c_19090004", (129, 160), "scan, the ÖNB's yearly run (PDF 129–160)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/011 (the Jagiellonian Library's issue 43884_1909_011)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_011', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_011", (3, 18), "scan, the Jagiellonian Library's issue, its body (PDF 3–18)"), ("ANNO_e1c_19090004", (161, 176), "scan, the ÖNB's yearly run (PDF 161–176)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    {"work": "Pola Esperantisto, 1909/012 (the Jagiellonian Library's issue 43884_1909_012)", "same_text": [['jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_012', 'ANNO_e1c_19090004']],
+     "copies": [("jbc.bj.uj.edu.pl.NDIGCZAS043884_1909_012", (3, 20), "scan, the Jagiellonian Library's issue, its body (PDF 3–20)"), ("ANNO_e1c_19090004", (177, 194), "scan, the ÖNB's yearly run (PDF 177–194)")],
+     "triangulated": "", "note": "Ezri's S5 relay 2026-11-17 12:4x, the editor; matched by content 2026-11-17 (Miles, scratch copies-match.py: word 5-grams page to page)"},
+    # Amerika Esperantisto: the issues kept in both copies (Esperanto-USA's and Bitarkivo's), cupel26a C13, rule 15(a); the 1908
+    # patchworks by stretch (ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md)
+    {"work": 'Amerika Esperantisto (Chicago), 1908 April (vol. 3 no. 3)', "same_text": [],
+     "copies": [('AmerikaEsperantisto_1908_v03_n03_apr', None, "Bitarkivo's scan, the only copy of April's text"),
+                ('AE_1908_apr_24', (1, 2), "Esperanto-USA's scan, April's cover"),
+                ('AE_1908_apr_24', (43, 51), "Esperanto-USA's scan, the standing introduction and grammar April's cover lists (Bitarkivo's PDF 4-9)")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; the Esperanto-USA file named for April holds June's issue and July pages besides (see the June and July works; ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md); its tail, PDF 52-68, standing pages and advertisements of unknown issue, dated April by its cover, left out here; 22 of Bitarkivo's 36 pages match nothing in the Esperanto-USA file (ocr/runs/AE-LOOK-2026-12-01.md); not checked as one text: kind 0"},
+    {"work": 'Amerika Esperantisto (Chicago), 1908 June (vol. 3 no. 5)', "same_text": [['AE_1908_apr_24', 'AE_1908_jul_27', 'AmerikaEsperantisto_1908_v03_n05_jun', 'AmerikaEsperantisto_1908_v03_n06_jul']],
+     "copies": [('AmerikaEsperantisto_1908_v03_n05_jun', None, "Bitarkivo's scan, June's own file (29 pp), with June's first page"),
+                ('AE_1908_apr_24', (3, 31), "Esperanto-USA's scan, inside the file named for April"),
+                ('AE_1908_jul_27', (12, 41), "Esperanto-USA's scan, inside the file named for July"),
+                ('AmerikaEsperantisto_1908_v03_n06_jul', (12, 32), "Bitarkivo's scan, inside the file named for July"),
+                ('AmerikaEsperantisto_1908_v03_n06_jul', (37, 45), "Bitarkivo's scan, inside the file named for July, after the insert")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; one printing, matched page for page by long-word share (ocr/runs/AE-LOOK-2026-12-01.md; ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md); dated by page in profiles/ISSUE-DATES.tsv; Bitarkivo's July PDF 33-36, inside June, are a promotional insert of unknown month (in the July work)"},
+    {"work": 'Amerika Esperantisto (Chicago), 1908 July (vol. 3 no. 6)', "same_text": [['AE_1908_apr_24', 'AE_1908_jul_27', 'AmerikaEsperantisto_1908_v03_n06_jul']],
+     "copies": [('AmerikaEsperantisto_1908_v03_n06_jul', (1, 11), "Bitarkivo's scan, before June's pages"),
+                ('AmerikaEsperantisto_1908_v03_n06_jul', (33, 36), "Bitarkivo's scan, the promotional insert (month not known; keeps July's date)"),
+                ('AmerikaEsperantisto_1908_v03_n06_jul', (46, 60), "Bitarkivo's scan, after June's pages"),
+                ('AE_1908_jul_27', (1, 11), "Esperanto-USA's scan, before June's pages"),
+                ('AE_1908_jul_27', (42, 58), "Esperanto-USA's scan, after June's pages (53-56 the insert)"),
+                ('AE_1908_apr_24', (32, 42), "Esperanto-USA's scan, a July section inside the file named for April")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; matched by long-word share (ocr/runs/AE-LOOK-2026-12-01.md; ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md); the insert is also in the April file's PDF 63-66, left out with its tail"},
+    {"work": 'Amerika Esperantisto (Chicago), 1908 November (vol. 4 no. 4)', "same_text": [['AE_1908_nov_31', 'AmerikaEsperantisto_1908_v04_n04_nov']],
+     "copies": [('AmerikaEsperantisto_1908_v04_n04_nov', None, "Bitarkivo's scan (the run linked)"),
+                ('AE_1908_nov_31', None, "Esperanto-USA's scan, kept for the 1 page Bitarkivo's reads weakly")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; KEEP BOTH in ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv (the editor); paired by month in ocr/runs/COPY-ALIGN-2026-12-01-cupel26a-ae.md; the two-copy check (ocr/runs/TWO-COPY-CHECK-2026-12-01.md) flags no page'},
+    {"work": 'Amerika Esperantisto (Chicago), 1909 January (vol. 4 no. 6)', "same_text": [['AE_1909_jan_11', 'AmerikaEsperantisto_1909_v04_n06_jan']],
+     "copies": [('AmerikaEsperantisto_1909_v04_n06_jan', None, "Bitarkivo's scan (the run linked)"),
+                ('AE_1909_jan_11', None, "Esperanto-USA's scan, kept for the 3 pages Bitarkivo's reads weakly")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; KEEP BOTH in ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv (the editor); paired by month in ocr/runs/COPY-ALIGN-2026-12-01-cupel26a-ae.md; the two-copy check (ocr/runs/TWO-COPY-CHECK-2026-12-01.md) flags no page'},
+    {"work": 'Amerika Esperantisto (Chicago), 1909 February (vol. 5 no. 1)', "same_text": [['AE_1909_feb_12', 'AmerikaEsperantisto_1909_v05_n01_feb']],
+     "copies": [('AmerikaEsperantisto_1909_v05_n01_feb', None, "Bitarkivo's scan (the run linked)"),
+                ('AE_1909_feb_12', None, "Esperanto-USA's scan, kept for the 1 page Bitarkivo's reads weakly")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; KEEP BOTH in ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv (the editor); paired by month in ocr/runs/COPY-ALIGN-2026-12-01-cupel26a-ae.md; the two-copy check (ocr/runs/TWO-COPY-CHECK-2026-12-01.md) flags no page'},
+    {"work": 'Amerika Esperantisto (Chicago), 1909 March (vol. 5 no. 2)', "same_text": [['AE_1909_mar_13', 'AmerikaEsperantisto_1909_v05_n02_mar']],
+     "copies": [('AmerikaEsperantisto_1909_v05_n02_mar', None, "Bitarkivo's scan (the run linked)"),
+                ('AE_1909_mar_13', None, "Esperanto-USA's scan, kept for the 2 pages Bitarkivo's reads weakly")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; KEEP BOTH in ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv (the editor); paired by month in ocr/runs/COPY-ALIGN-2026-12-01-cupel26a-ae.md; the two-copy check (ocr/runs/TWO-COPY-CHECK-2026-12-01.md) flags no page'},
+    {"work": 'Amerika Esperantisto (Chicago), 1909 June (vol. 5 no. 5)', "same_text": [['AE_1909_jun_16', 'AmerikaEsperantisto_1909_v05_n05_jun']],
+     "copies": [('AmerikaEsperantisto_1909_v05_n05_jun', None, "Bitarkivo's scan (the run linked)"),
+                ('AE_1909_jun_16', None, "Esperanto-USA's scan, kept for the 1 page Bitarkivo's reads weakly")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; KEEP BOTH in ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv (the editor); paired by month in ocr/runs/COPY-ALIGN-2026-12-01-cupel26a-ae.md; the two-copy check (ocr/runs/TWO-COPY-CHECK-2026-12-01.md) flags no page'},
+    {"work": 'Amerika Esperantisto (Chicago), 1909 April (vol. 5 no. 3)', "same_text": [['AE_1909_apr_14', 'AmerikaEsperantisto_1909_v05_n03_apr']],
+     "copies": [('AmerikaEsperantisto_1909_v05_n03_apr', None, "Bitarkivo's scan (52 pp; only it holds PDF 1-8 and 45-52)"),
+                ('AE_1909_apr_14', None, "Esperanto-USA's scan (38 pp; its PDF 3-38 are Bitarkivo's 9-44)")],
+     "triangulated": "", "note": 'Miles 2026-12-01 22:3x, rule 15(a) of the run sheet (keep both, as one work in COPIES); cupel26a C13; kept by the look of ocr/runs/AE-LOOK-2026-12-01.md (cupel26a C13); the two-copy check flags no page'},
+    # Amerika Esperantisto 1907 Sep-Dec and 1908 Jan: the 1907 pages inside AE_1908_jan_21, and the issues held in both copies
+    # for their coverage gaps (Miles 2026-12-01 22:4x, the editor)
+    {"work": 'Amerika Esperantisto (Chicago), 1907 September (vol. 2 no. 2)', "same_text": [['AE_1908_jan_21', 'AmerikaEsperantisto_1907_v02_n02_sep']],
+     "copies": [('AmerikaEsperantisto_1907_v02_n02_sep', None, "Bitarkivo's scan (Esperanto-USA's own September withdrawn 2026-12-01)"),
+                ('AE_1908_jan_21', (19, 22), "Esperanto-USA's scan, inside the file named for January 1908 (AE_1908_jan_21): the American Esperanto Association's constitution and by-laws")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; AE_1908_jan_21 PDF 19-22 are Bitarkivo's PDF 17-20, shares 0.98-0.99 (ocr/runs/TWO-COPY-CHECK-2026-12-01.md); dated 1907-09 by register row"},
+    {"work": 'Amerika Esperantisto (Chicago), 1907 October (vol. 2 no. 3)', "same_text": [['AE_1907_okt_30', 'AE_1908_jan_21', 'AmerikaEsperantisto_1907_v02_n03_okt']],
+     "copies": [('AmerikaEsperantisto_1907_v02_n03_okt', None, "Bitarkivo's scan"),
+                ('AE_1907_okt_30', None, "Esperanto-USA's scan, October's own file (re-lined 2026-12-01)"),
+                ('AE_1908_jan_21', (23, 26), "Esperanto-USA's scan, inside the file named for January 1908 (AE_1908_jan_21): «Remarks»")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; the two October files kept for coverage (ocr/runs/AE-COPIES-PER-ISSUE-2026-12-01.tsv: 0.91 of Esperanto-USA's words in Bitarkivo's, 0.75 the other way); AE_1908_jan_21 PDF 23-26 are Bitarkivo's PDF 25-28, shares 0.91-0.98 (ocr/runs/TWO-COPY-CHECK-2026-12-01.md); dated 1907-10 by register row"},
+    {"work": 'Amerika Esperantisto (Chicago), 1907 November (vol. 2 no. 4)', "same_text": [['AE_1908_jan_21', 'AmerikaEsperantisto_1907_v02_n04_nov']],
+     "copies": [('AmerikaEsperantisto_1907_v02_n04_nov', None, "Bitarkivo's scan (Esperanto-USA's own November withdrawn 2026-12-01)"),
+                ('AE_1908_jan_21', (27, 28), "Esperanto-USA's scan, inside the file named for January 1908 (AE_1908_jan_21)")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; AE_1908_jan_21 PDF 27-28 are Bitarkivo's PDF 17-18, shares 0.98 (ocr/runs/TWO-COPY-CHECK-2026-12-01.md); dated 1907-11 by register row. The same two pages are also AE_1907_dec_32 PDF 3-4 (shares 0.98-0.99), so they may be standing pages printed in several issues; AE_1907_dec_32 is left whole in the December work"},
+    {"work": 'Amerika Esperantisto (Chicago), 1907 December (vol. 2 no. 5)', "same_text": [['AE_1907_dec_32', 'AE_1908_jan_21', 'AmerikaEsperantisto_1907_v02_n05_dec']],
+     "copies": [('AmerikaEsperantisto_1907_v02_n05_dec', None, "Bitarkivo's scan (14 pp)"),
+                ('AE_1907_dec_32', None, "Esperanto-USA's scan, December's own file (20 pp; its PDF 3-4 match Bitarkivo's November PDF 17-18)"),
+                ('AE_1908_jan_21', (29, 32), "Esperanto-USA's scan, inside the file named for January 1908 (AE_1908_jan_21)")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; the two December files kept for coverage (ocr/runs/AE-COPIES-PER-ISSUE-2026-12-01.tsv: 0.64 of Esperanto-USA's words in Bitarkivo's, 0.87 the other way); AE_1908_jan_21 PDF 29-30 are Bitarkivo's PDF 13-14 (ocr/runs/TWO-COPY-CHECK-2026-12-01.md), 31-32 dated with them by register row"},
+    {"work": 'Amerika Esperantisto (Chicago), 1908 January (vol. 2 no. 6)', "same_text": [['AE_1908_jan_21', 'AmerikaEsperantisto_1908_v02_n06_jan']],
+     "copies": [('AmerikaEsperantisto_1908_v02_n06_jan', None, "Bitarkivo's scan (18 pp; only it holds PDF 17-18)"),
+                ('AE_1908_jan_21', (1, 18), "Esperanto-USA's scan, January's cover and issue (PDF 3-18 are Bitarkivo's 1-16); its PDF 19-32 are 1907 pages (the 1907 works)")],
+     "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; kept for coverage (ocr/runs/AE-COPIES-PER-ISSUE-2026-12-01.tsv: 0.42 of Esperanto-USA's words in Bitarkivo's, the 1907 pages; 0.76 the other way); dated 1908-01 by register row; the finding: ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md"},
 ]
 WITNESSES = COPIES   # the old name, kept for anything that imports it
 
@@ -910,13 +1180,22 @@ def search_item(job):
     size = [0, 0]  # pages, words searched (for the record's timing line)
     for f in files:
         text = read_text(f)
+        # --pages on the per-item path too (2026-11-27, Ezri; the editor 11:0x: a one-item search, Katsoyannou's
+        # 4 pages of a 344-page book, took this path, which ignored --pages, and searched the whole book for over 40 minutes)
+        if _PAGES is not None: text = only_pages(text, _PAGES.get(item, ()))
         rel = os.path.relpath(f, S)
         size[0] += len(IX.pages(text)); size[1] += len(text.split())
         if stem:
             for label, forms in people:
                 out[label] += [(rel, p, how, r) for p, how, r in stem_match([NS.fold(x) for x in forms], text)]
             continue
-        idx = IX.build(text, words_only=strong)
+        idx = IX.build(text, words_only=strong, caps_under=_CAPS)
+        if strong and _inverse_ok(idx):            # THE INVERSE SEARCH (tools/ocr_index.py): the text's forms against the roster
+            M = IX.inverse_words(_roster(people), idx)
+            for label, forms in people:
+                for fm in forms:
+                    out[label] += strong_hits([(rel, p, how, r) for p, how, r in IX.inverse_hits(fm, idx, M)], forms)
+            continue
         for label, forms in people:
             for fm in forms:
                 hs = [(rel, p, how, r) for p, how, r in IX.match(fm, idx)]
@@ -1009,6 +1288,28 @@ def strong_hits(hs, forms):
 # ONLY THE NOTICE PAGES (2026-11-07; the editor, on a search of 18,328 pages for 1,803 notice pages): --pages
 # FILE, «item TAB page» a line, written by redowse-pages.py search: each text is cut to those pages before it is indexed.
 _PAGES = None
+_CAPS = 0       # the caps prefilter's threshold in words (--caps-under; tools/ocr_index.py, «THE CAPS PREFILTER»), 0 off
+# THE INVERSE SEARCH (2026-11-27; the editor; tools/ocr_index.py): for the strong search of a text under the caps
+# prefilter, its loose forms compared with the whole roster's spellings at once, the roster's spellings made once a roster and
+# kept; the same hits as match(). Only when the index has a caps prefilter and at most INVERSE_MAX loose forms (a small text);
+# otherwise, or with --no-inverse (read in each worker from the environment), the search name by name as before.
+_INVERSE = os.environ.get("OCR_DOWSE_NO_INVERSE") != "1"
+INVERSE_MAX = 20000
+_ROSTER = {}
+
+
+def _inverse_ok(idx):
+    return _INVERSE and _RP_OK and idx.loose is not None and len(idx.loose["w"]) <= INVERSE_MAX
+
+
+def _roster(people):
+    fs = list(dict.fromkeys(f for _, forms in people for fm in forms for f in NS.forms(fm)))
+    k = hash(tuple(fs))
+    if k not in _ROSTER: _ROSTER.clear(); _ROSTER[k] = IX.roster_for(fs)
+    return _ROSTER[k]
+
+
+_RP_OK = IX._RP is not None
 
 
 def only_pages(text, keep):
@@ -1018,12 +1319,16 @@ def only_pages(text, keep):
 def build_union(ujobs):
     U = IX.Index()
     base = 0
+    loose, any_caps = {"w": set(), "p": set(), "j": set()}, False   # the caps prefilter: each text's loose forms, or all of a text's
     for item, files, strong in ujobs:
         for f in files:
             text = read_text(f)
             if _PAGES is not None: text = only_pages(text, _PAGES.get(item, ()))
             rel = os.path.relpath(f, S)
-            idx = IX.build(text, words_only=strong)
+            idx = IX.build(text, words_only=strong, caps_under=_CAPS)
+            any_caps |= idx.loose is not None
+            for kind, d in (("w", idx.words), ("p", idx.parts), ("j", idx.pairs)):
+                loose[kind] |= set(d) if idx.loose is None else idx.loose[kind]
             for form, lst in idx.words.items():
                 U.words[form] += [((item, rel, p), r) for p, r in lst]
             for form, lst in idx.pairs.items():
@@ -1032,12 +1337,13 @@ def build_union(ujobs):
                 U.parts[form] += [((item, rel, p), occ + base, k, t, r) for p, occ, k, t, r in lst]
             U.splits += [((item, rel, p), t, r, nxt) for p, t, r, nxt in idx.splits]
             base += 10 ** 9                       # occurrence numbers stay unique across the texts
+    if any_caps: U.loose = loose
     return U.bucket()
 
 
-def _union_init(ujobs, pages=None):
-    global _UNION, _STRONG, _PAGES
-    _PAGES = pages                                # passed in: a macOS worker starts afresh and sees no global of main's
+def _union_init(ujobs, pages=None, caps=0):
+    global _UNION, _STRONG, _PAGES, _CAPS
+    _PAGES, _CAPS = pages, caps                                # passed in: a macOS worker starts afresh and sees no global of main's
     _UNION = build_union(ujobs)
     _STRONG = any(strong for _it, _f, strong in ujobs)
 
@@ -1052,6 +1358,11 @@ def search_people(chunk):
 def search_people_slotted(chunk):
     with CW.slot():
         return search_people(chunk)
+
+
+def _pages_init(pages=None, caps=0):
+    global _PAGES, _CAPS
+    _PAGES, _CAPS = pages, caps
 
 
 def search_item_slotted(job):
@@ -1227,7 +1538,13 @@ def main():
     ap.add_argument("--where-max", type=int, default=None,
                     help="list the places of a form with at most this many hits (default: all with --items, else 10)")
     ap.add_argument("--jobs", type=int, default=8)
-    ap.add_argument("--pages", default=None, help="a file of «item TAB page» lines: search only those pages (the union search only)")
+    ap.add_argument("--caps-under", type=int, default=IX.CAPS_UNDER, metavar="WORDS",
+                    help="the caps prefilter (2026-11-27): in a text of at most WORDS words (after --pages), only capitalised forms "
+                         "go into the loose comparison, every form still found exactly; 0 turns it off (a writer who capitalises no one)")
+    ap.add_argument("--no-inverse", action="store_true",
+                    help="the strong search name by name even for a small text (the inverse search, 2026-11-27, is otherwise used "
+                         "when the caps prefilter applies)")
+    ap.add_argument("--pages", default=None, help="a file of «item TAB page» lines: search only those pages (both the union and the per-item search, since 2026-11-27)")
     ap.add_argument("--mode", choices=("solo", "shared"), default=None,
                     help="the worker count by the editor's two modes (2026-10-14: 40%% of cores when running alongside "
                          "a parallelised cupel, 80%% of cores when running solo), from tools/cupel_workers.py; overrides --jobs")
@@ -1255,6 +1572,8 @@ def main():
         if not a.strong_only: sys.exit("--translit-strict refines the strong search: give --strong-only")
         if a.stored: sys.exit("--translit-strict: the store caches the strong tiers' look-ups only; search without --stored")
         os.environ["OCR_DOWSE_TRANSLIT_STRICT"] = "1"; globals()["_TRANSLIT_STRICT"] = True
+    globals()["_CAPS"] = a.caps_under
+    if a.no_inverse: os.environ["OCR_DOWSE_NO_INVERSE"] = "1"; globals()["_INVERSE"] = False
     if a.pages:
         wanted = collections.defaultdict(set)
         for l in open(a.pages, encoding="utf-8"):
@@ -1378,10 +1697,20 @@ def main():
                     if label in found:
                         for (it, rel, p), how, r in strong_hits(found[label], forms):
                             res[it][label].append((rel, p, how, r))
+            if a.strong_only and _INVERSE and rest:    # THE INVERSE SEARCH, in this process, when the union is small
+                U = build_union(ujobs)
+                if _inverse_ok(U):
+                    M = IX.inverse_words(_roster(rest), U, a.jobs)
+                    for label, forms in rest:
+                        for (it, rel, p), how, r in strong_hits([h for fm in forms for h in IX.inverse_hits(fm, U, M)], forms):
+                            res[it][label].append((rel, p, how, r))
+                    print(f"the inverse search: {len(rest):,} people, {len(U.loose['w']):,} loose forms", file=sys.stderr)
+                    rest = []
+                del U
             n = max(1, min(len(rest), a.jobs * 8))  # shares of the roster, small enough to keep every worker busy
             chunks = [rest[i::n] for i in range(n)]
             if rest:
-                with Pool(a.jobs, initializer=_union_init, initargs=(ujobs, _PAGES)) as pool:
+                with Pool(a.jobs, initializer=_union_init, initargs=(ujobs, _PAGES, _CAPS)) as pool:
                     for k, part in enumerate(pool.imap_unordered(search_people_slotted, chunks), 1):
                         for label, hs in part.items():
                             for (it, rel, p), how, r in hs:
@@ -1398,7 +1727,7 @@ def main():
                 res[it]["\0size"] = size
         else:
             res = {}
-            with Pool(a.jobs) as pool:
+            with Pool(a.jobs, initializer=_pages_init, initargs=(_PAGES, _CAPS)) as pool:   # a macOS worker starts afresh: --pages passed in
                 for k, (it, r) in enumerate(pool.imap_unordered(search_item_slotted, jobs, chunksize=1), 1):
                     res[it] = r
                     progress(k, len(jobs), "items", t0)

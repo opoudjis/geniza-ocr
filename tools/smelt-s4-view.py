@@ -370,11 +370,18 @@ def main():
     from importlib import util as ilu   # (main imports importlib.util further down, which makes «importlib» local to it)
     spec = ilu.spec_from_file_location("smelt_portraits", os.path.join(ROOT, "tools", "smelt-portraits.py"))
     sp = ilu.module_from_spec(spec); spec.loader.exec_module(sp)
-    pics = sp.heading(stem, d)
+    pics = sp.heading(stem, d, "top")
     t1 = re.search(r"^# La biografio de .*$", out, re.M)
     if pics and t1:
         out = out[:t1.end()] + "\n\n" + pics + out[t1.end():]
         title_note += f"; {pics.count('<img ')} pictures"
+    # the other photos at the end of part 1, before «## 2.» (fact-labels.py puts «Referencoj» there, after them) (the editor,
+    # 2026-12-07: ruled that in the full biographies the secondary photos go at the end)
+    more = sp.heading(stem, d, "end")
+    c2 = out.find("\n## 2. ")
+    if more and c2 > 0:
+        out = out[:c2].rstrip("\n") + "\n\n" + more + out[c2:]
+        title_note += f"; {more.count('<img ')} more at the end"
     out = fold(out)
     # THE REPAIR PASS (tools/smelt-repair.py; the editor, 2026-11-11): its readers'
     # replacements, S4-REPAIR-<tag>.tsv (old sentence, new sentence, the candidate, the verdict), applied to the reading copy
@@ -397,6 +404,16 @@ def main():
           f"{cn['name']} full names shortened; "
           f"{max(0, len(wk) - 5)} works ({len(splits)} splits and {len(sure)} merges by the reader, {len(unsure)} uncertain, {len(bad)} refused); the death {dy or 'not in the profile'}; "
           f"parts: {', '.join(l[4:] for l in out.split(chr(10)) if re.match(r'^### [IV]+\. ', l))}{sam_note}{title_note}" + (f"; {pn} place names set (LOKNOMOJ.tsv)" if pn else ""))
+    # the namesakes' check (2026-12-08, Georgi Atanasov's «Neniuj samnomuloj» with Sterio's profile beside it): said at once here;
+    # prosopography-pdf.py refuses the biography until it is mended or checked (tools/smelt_samesurname.py)
+    import smelt_samesurname as SS
+    sw = SS.refuse_reason(stem, out)
+    if sw: print("  NAMESAKES UNCHECKED: " + sw)
+    # the sentences on opinion lines alone in the text (build debt m26, the smelt runbook l. 124): counted, for the S5 reader;
+    # the writer may keep one an episode turns on, so never a refusal (tools/smelt_opinions.py STEM TAG lists them)
+    import smelt_opinions
+    op = smelt_opinions.opinion_only(d, tag)
+    if op: print(f"  {len(op)} sentences on opinion lines alone in the text, not in a note (tools/smelt_opinions.py {stem} {tag})")
     # the gaps and conjectures, smelt by smelt (2026-10-22, the editor)
     import importlib.util
     spec = importlib.util.spec_from_file_location("smelt_marks", os.path.join(ROOT, "tools", "smelt-marks.py"))

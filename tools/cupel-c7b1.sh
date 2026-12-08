@@ -6,7 +6,8 @@
 #   python3 tools/cupel-detach.py --log <batch-dir>/C7B1.out --pid <batch-dir>/C7B1.pid -- \
 #       bash tools/cupel-c7b1.sh <batch-dir> <gate .md.json> <merged verdicts> <full PDF list> [<lang>=<stem>[,<stem>…] …]
 #
-# Each extra argument is a --main pass: <lang> the Tesseract model (fra, deu, ita, pol, …; «ita+lsf» for a Latino sine
+# Names in a list are joined with «,» or, where a name holds a comma, with «|» (2026-11-14, cupel24a: «Por Francujo, per
+# Esperanto»; the names are passed quoted, as several hold spaces). Each extra argument is a --main pass: <lang> the Tesseract model (fra, deu, ita, pol, …; «ita+lsf» for a Latino sine
 # flexione item, read with ita and merged against its own list). The pending languages come from the gate's g2_pending
 # for the stems in <batch-dir>/ITEMS.txt, written to <batch-dir>/G2-<language>-<gate suffix>.stems (refused if it
 # exists, so a rerun on the same gate keeps its list; a later chain's gate, C7b.3's new G2-pending items, gets its own:
@@ -31,7 +32,8 @@ for r in json.load(open(gate)):
 for lang, st in sorted(pend.items()):
     p = os.path.join(B, f"G2-{lang}-{tag}.stems")
     if not os.path.exists(p):
-        open(p, "x").write(",".join(sorted(st)))
+        # «|» between the names (2026-11-14, cupel24a): a name may hold a comma («Por Francujo, per Esperanto»)
+        open(p, "x").write("|".join(sorted(st)))
     print(lang, len(st))' "$B" "$GATE" "$TAG"
 code() { case $1 in french) echo fra;; german) echo deu;; spanish) echo spa;; portuguese) echo por;; italian) echo ita;;
   english) echo eng;; catalan) echo cat;; polish) echo pol;; czech) echo ces;; dutch) echo nld;; swedish) echo swe;;
@@ -41,7 +43,7 @@ for f in $B/G2-*-$TAG.stems; do
   lang=$(basename "$f" -$TAG.stems); lang=${lang#G2-}; m=$(code $lang)
   [ -n "$m" ] || { echo "=== $lang: no model named here, skipped (for the editor)"; continue; }
   echo "=== $lang ($m) $(date '+%F %T')"
-  python3 tools/ocr-second-model.py --gate $GATE --verdicts $V --pdfs $L --root $R --lang $m --corpus =$(cat "$f") \
+  python3 tools/ocr-second-model.py --gate $GATE --verdicts $V --pdfs $L --root $R --lang $m --corpus "=$(cat "$f")" \
     --files 4 --jobs 3 --progress $B/PROGRESS-$m.txt >> $B/G2-$m.log 2>&1
   tail -1 $B/G2-$m.log
 done
@@ -49,7 +51,7 @@ for a in "$@"; do
   m=${a%%=*}; st=${a#*=}; P=""
   case $m in ita+lsf) m=ita; P="--primary latino-sine-flexione";; esac
   echo "=== --main $m $(date '+%F %T'): $st"
-  python3 tools/ocr-second-model.py --gate $GATE --verdicts $V --pdfs $L --root $R --main $P --lang $m --corpus =$st \
+  python3 tools/ocr-second-model.py --gate $GATE --verdicts $V --pdfs $L --root $R --main $P --lang $m --corpus "=$st" \
     --files 2 --progress $B/PROGRESS-main-$m.txt >> $B/G2-main-$m.log 2>&1
   tail -1 $B/G2-main-$m.log
 done

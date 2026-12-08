@@ -27,6 +27,8 @@ import argparse, csv, glob, os, re, shutil, subprocess, sys, tempfile, urllib.pa
 
 from PIL import Image, ImageDraw
 from pypdf import PdfReader
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import smelt_s5_gate; smelt_s5_gate.gate("prosopography-pdf.py")   # no release PDF while a smelt's S5 is open (2026-11-13)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 G = os.path.normpath(os.path.join(HERE, "..", "published", "heterophony-resources", "geniza"))
@@ -120,7 +122,7 @@ def charset(p):
 # with tools/bingo-visual.py's own code, and adds the other spellings from profiles/NAMES-REGISTER.tsv.
 SITE = "https://genizo.opoudjis.net"
 FOOTER = f"{SHORT_IT} · versio VERSION · CC BY-SA 4.0 · genizo.opoudjis.net"
-CARD_ALIAS = {"thisell": "cederblad"}   # the smelt's stem where the card has another (else the stem's last word: anselmo-morin → morin)
+CARD_ALIAS = {"thisell": "cederblad", "twombly": "twombley"}   # (twombly 2026-12-07, release 0.2: the card's stem misspelt) the smelt's stem where the card has another (else the stem's last word: anselmo-morin → morin)
 # the countries in the prosopography's Esperanto, -ujo for a people's land (memory: the site's style), from the card's English
 UJO = {"Francio": "Francujo", "Rusio": "Rusujo", "Britio": "Britujo", "Aŭstrio-Hungario": "Aŭstrujo-Hungarujo", "Germanio": "Germanujo",
        "Italio": "Italujo", "Belgio": "Belgujo", "Svedio": "Svedujo", "Hispanio": "Hispanujo", "Bulgario": "Bulgarujo", "Japanio": "Japanujo",
@@ -180,6 +182,61 @@ def placeholder_tex():
     return f"\\begingroup\\lineskiplimit=0pt\\begin{{center}}\\includegraphics[height=6.5cm]{{{p}}}\\end{{center}}\\par\\endgroup"
 
 
+# THE ADRESARO BY ENTRY NUMBER (2026-11-14, Miles, agreed with Ezri; the editor: the box to cite the entry's number, not the
+# volume, and a man entered twice, as Emeric under a miscopied initial and under his right name, to have both): every entry the
+# card's evidence names, in either form, «Adresaro Y, serio S, n-ro N» or the locator «adresaro-Y-serio-S[-part], ¶ N»; the
+# locator's ¶ N is the N-th non-empty line of sources/born-digital-text/adresaro-Y-serio-S[-part].txt, which opens with the
+# entry's number («7981. 7981. PAH?ANG …»). Numbers sorted within a volume, duplicates removed; a volume whose locator cannot be
+# turned into a number is printed as the volume. The profiles' other Adresaro lines (own entries and mentions mixed) stay out.
+ADR_TEXT = os.path.join(G, "sources", "born-digital-text")
+_ADR_LINES = {}
+
+
+def adresaro_entries(ev):
+    vols = {}
+    for y, s, n in re.findall(r"Adresaro (\d{4}), serio (\d+), n-ro (\d+)", ev):
+        vols.setdefault((y, str(int(s))), set()).add(int(n))
+    for y, s, part, p in re.findall(r"adresaro-(\d{4})-serio-(\d+)(-\d)?, ¶ ?(\d+)", ev):
+        v = vols.setdefault((y, str(int(s))), set())
+        f = os.path.join(ADR_TEXT, f"adresaro-{y}-serio-{s}{part}.txt")
+        if f not in _ADR_LINES:
+            _ADR_LINES[f] = [l for l in open(f, encoding="utf-8").read().split("\n") if l.strip()] if os.path.exists(f) else []
+        L = _ADR_LINES[f]
+        m = re.match(r"\s*(\d+)\.", L[int(p) - 1]) if 0 < int(p) <= len(L) else None
+        if m: v.add(int(m.group(1)))
+    return "; ".join(f"{y}, serio {s}" + (", " + "; ".join(f"n-ro {n}" for n in sorted(ns)) if ns else "")
+                     for (y, s), ns in sorted(vols.items(), key=lambda kv: (kv[0][0], int(kv[0][1]))))
+
+
+# THE FOUR EARLIER MARKS OF EMINENCE (the editor, 2026-11-17 11:4x: there are four earlier marks of the subjects’ eminence, and he wanted an entry for them in the info box; show them as a tick or a cross, since being missing from those sources also tells something): ✓ or ✗ for each, from the newest bingo-card/EMINENTECO-‹tag›.tsv (tools/eminenteco.py). The Wikipedia
+# mark is read from the dump of 2026-10-01, before the prosopography could feed it (the editor: once articles draw on the
+# prosopography it is once articles draw on the prosopography, it stops counting as an independent witness and is withdrawn).
+def eminence(r):
+    fs = sorted(glob.glob(os.path.join(CARD, "EMINENTECO-*.tsv")))
+    fs = [f for f in fs if not os.path.basename(f).startswith("EMINENTECO-REVIEW")]
+    if not fs: return ""
+    rows = [l.rstrip("\n").split("\t") for l in open(fs[-1], encoding="utf-8") if not l.startswith("#")]
+    h = rows[0]
+    e = next((dict(zip(h, x)) for x in rows[1:] if x[0] == r.get("stem") and x[1] == r.get("full_name")), None)
+    if not e: return ""
+    yr = "; ".join(re.findall(r"(\d{4}):", e["alcalde_year"]))
+    items = [(e["eowiki"], "la Vikipedio en Esperanto (la stato de 2026-10-01)"),
+             (e["ede"], "\\textit{Enciklopedio de Esperanto} (1933)"),
+             (e["ndk"], "\\textit{Nia diligenta kolegaro} (Korĵenkov kaj Gorecka, 2018)"),
+             (e["alcalde"], "«La esperantisto de la jaro (1887–1997)» (Alcalde, 2017)" + (f": {yr}" if e["alcalde"] == "✓" and yr else ""))]
+    # THE FIFTH, THE HUNDRED OF LITERATURA FOIRO (2026-12-07, Miles; the editor):
+    # «Pretas jam la listo», the chief editor's provisional list of the hundred most eminent Esperantists, LF 195 (2002); a name
+    # only in its margin («estos menciitaj kadre de alies biogramoj») ticked with that said; from EMINENTECO-2026-12-07c on
+    if e.get("lf2002"):
+        # (its name in the box, the editor 2026-12-07 21:2x)
+        lf = "Listo de \\textit{Literatura Foiro} (n-ro 195, 2002)"
+        items.append(("✓", lf + ", nur en la marĝeno") if e["lf2002"] == "◦" else (e["lf2002"], lf))
+    # a witness not settled («?», a person added to the card after the Wikipedia table was made) is left out of the box
+    items = [(m, t) for m, t in items if m in ("✓", "✗")]
+    # ✓ from STIX General; the cross as «×» (Crimson Pro): no face of the book has ✗ (checked 2026-11-17)
+    return " \\newline ".join(f"{ {'✗': '×'}.get(m, m)} {t}" for m, t in items)
+
+
 def infobox(stem, name, kind, version, compiler):
     """The box under the pictures: from the card, -> TeX, or exit if the person is not on it."""
     r = card_row(stem)
@@ -192,11 +249,7 @@ def infobox(stem, name, kind, version, compiler):
     eo = UJO.get(V.COUNTRY_EO.get(base, base), V.COUNTRY_EO.get(base, base))
     if sub: eo += f" ({UJO.get(V.SUB_EO.get(sub.group(1), sub.group(1)), V.SUB_EO.get(sub.group(1), sub.group(1)))})"
     fp = os.path.join(_TMP, f"flag-{stem}.png"); fi = Image.new("RGB", (192, 128), (255, 255, 255)); V.flag(fi, c, 0, 0, 192, 128); fi.save(fp)
-    adr = re.search(r"Adresaro (\d{4}), serio (\d+), n-ro (\d+)", r.get("evidence", ""))
-    if adr: adr = f"{adr.group(1)}, serio {adr.group(2)}, n-ro {adr.group(3)}"
-    else:
-        a2 = re.search(r"adresaro-(\d{4})-serio-(\d+), ¶ ?(\d+)", r.get("evidence", ""))
-        adr = f"{a2.group(1)}, serio {a2.group(2)}" if a2 else "⚫"
+    adr = adresaro_entries(r.get("evidence", "")) or "⚫"
     # the ribbon, drawn as on the card, and a key of its own marks only
     s = 46
     W = sum(w for _, w in V.band_rows(toks, 10 ** 6, s)[0][0]) + int(s * .6)   # one row, as wide as its marks
@@ -226,6 +279,8 @@ def infobox(stem, name, kind, version, compiler):
         # the same fix asked of the card's table)
         cap = r["caption"].replace("[shared legend as above]", "[la komuna surskribo, kiel supre]").replace("[shared legend, spanning TL+TR:]", "[komuna surskribo super la du supraj portretoj:]").replace("[photo credit printed under the portrait: «TRA LA MONDO»]", "[sub la portreto presita: «TRA LA MONDO»]")
         rows.append(("La albumo de Schuck", f"tabulo {esc(r['plate'].split(' ')[0])}: «{esc(cap)}»"))
+    em = eminence(r)
+    if em: rows.append(("Antaŭaj signoj de eminenteco", em))
     forms = names_forms(stem)
     if forms: rows.append(("Aliaj formoj", "; ".join(forms)))
     tab = "\n".join(f"{tex_text(a, stem)} & {tex_text(b, stem)}\\\\[2pt]" for a, b in rows)
@@ -388,7 +443,26 @@ def pictures(md, base, stem):
         # set one baseline below the line before it and overprint it
         PICS.append("\\begingroup\\lineskiplimit=0pt\\begin{center}" + "\\hspace{0.8em}".join(cells) + "\\end{center}\\par\\endgroup")
         return f"PICTUREBLOCK{len(PICS) - 1}END"
-    return re.sub(r"(?m)^<p>(?:\s*<img [^>]*>)+\s*</p>$", one, md)
+    return keep_with_next(re.sub(r"(?m)^<p>(?:\s*<img [^>]*>)+\s*</p>$", one, md))
+
+
+# KEEP WITH NEXT FOR EVERY HEADING (the editor, 2026-11-11; 2026-12-08 11:2x, of
+# «Pliaj portretoj» alone at the foot of Mudie's p. 123: the editor said that keeping headings with the following text is a general problem, the editor said the keep-with-next problem applies to headings in general).
+# The preamble's \keepnext covers \section … \paragraph, asking 4-9 lines' room; two cases slipped past it: a heading made of a
+# bold line alone («**Pliaj portretoj**», «**Parto g (la temaj sekcioj):**»), which LaTeX sees as a paragraph, and any heading
+# followed by a picture block, 6.5 cm high, far more than the lines asked. A placeholder paragraph before such a heading, put back
+# as raw TeX by put_pictures() (tex_md would escape it).
+HEADLIKE = re.compile(r"(?m)(^|\n\n)(#{1,6} [^\n]+|\*\*[^*\n]{1,120}\*\*:?)\n\n(?=(PICTUREBLOCK\d+END)?)")
+
+
+def keep_with_next(md):
+    def one(m):
+        if m.group(3): need = "6.5cm+3\\baselineskip"            # a picture block follows: its height and its caption's lines
+        elif m.group(2).startswith("**"): need = "4\\baselineskip"   # a bold line as a heading, as \paragraph
+        else: return m.group(0)                                    # a real heading before text: the preamble's test
+        PICS.append(f"\\keepnext{{\\dimexpr {need}\\relax}}")
+        return f"{m.group(1)}PICTUREBLOCK{len(PICS) - 1}END\n\n{m.group(2)}\n\n"
+    return HEADLIKE.sub(one, md)
 
 
 def inner_titles(md):
@@ -396,8 +470,11 @@ def inner_titles(md):
     title set upright inside it, as the biographies' abstracts do (the editor, 2026-10-19), so that the stars pair"""
     def one(m):
         body = m.group(1)
-        # «el *T* (A.» → «el* T *(A.»: the stars against the outer words, so that they close and reopen the italics
-        return "*" + re.sub(r"\s\*([^*\n]+)\*\s?(?=[^\s])", lambda k: f"* {k.group(1)} *", body) + "*"
+        # every inner title «*T*» → «_T_»: pandoc nests «_…_» inside «*…*» (it never nests one star in another), and LaTeX's
+        # \emph inside \emph is upright. (Until 2026-12-08 the stars were moved to close and reopen the italics, «el* T *(A.»,
+        # which held only for a title after a space: Mudie's «(*Esperantistaj portretoj* (Dresdeno» after a parenthesis kept
+        # its stars, and the caption's italics broke from the first title on; the editor: he reported that the first photo caption came out in italics with stray asterisks scattered through it)
+        return "*" + re.sub(r"\*([^*\n]+)\*", lambda k: f"_{k.group(1)}_", body) + "*"
     return re.sub(r"(?m)^\*(\d+\. [^\n]*\*[^*\n]+\*[^\n]*)\*$", one, md)
 
 
@@ -479,7 +556,8 @@ def gists(a):
         lead = rest[:k.start()]
         if "PICTUREBLOCK" not in lead: PICS.append(placeholder_tex()); lead = f"\n\nPICTUREBLOCK{len(PICS) - 1}END\n\n" + lead
         rest = with_box(lead + "\n\nINFOBOXHERE\n\n" + rest[k.start():], s, h.group(2).strip(), "gist", a)
-        md = md[:h.start()] + f"\\clearpage\n\n\\section[{name}]{{{tex_md(h.group(0)[2:].strip(), s)}}}\n" + put_pictures(tex_md(rest, s))
+        # (put_pictures on the part before the title too: keep_with_next's placeholder stands before a title with its pictures)
+        md = put_pictures(md[:h.start()]) + f"\\clearpage\n\n\\section[{name}]{{{tex_md(h.group(0)[2:].strip(), s)}}}\n" + put_pictures(tex_md(rest, s))
         body.append(md)
     stop_if_faults()
     cover = (COVER.replace("SUBTITLE", "La skizaj biografioj").replace("TITLE", TITLE_MAIN).replace("PROJECT", PROJECT).replace("COUNT", f"{len(stems)} personoj")
@@ -495,17 +573,30 @@ def bio_md(stem, tag):
     if not os.path.exists(p): sys.exit(f"{stem}: no {os.path.relpath(p, G)}")
     t = open(p, encoding="utf-8").read()
     m = re.search(r"(?m)^# La biografio de (.+)$", t)
-    p1 = re.search(r"(?m)^## 1\. La resumo kaj la biografio\s*$", t)
+    # (2026-12-07, release 0.2: Dervaux's writer headed part 1 «## 1. La biografio de Maurice Dervaux»; both accepted)
+    p1 = re.search(r"(?m)^## 1\. La (?:resumo kaj la biografio|biografio de .+)\s*$", t)
     p2 = re.search(r"(?m)^## 2\. ", t)
     if not (m and p1 and p2 and m.start() < p1.start() < p2.start()): sys.exit(f"{stem}: the title, «## 1.» or «## 2.» not found in order")
     name = re.sub(r"\s*\((?:smelt )?S4, [^)]*\).*$", "", m.group(1)).strip()
-    pre = inner_titles(notes_out(t[m.end():p1.start()]))
+    # THE NAME FROM THE GIST'S TITLE (2026-12-07 22:1x; the editor): the writers head
+    # their returns as they please, a harvest label (Lojko's «(Vilna; La Esperantisto 1890–95; † 23 Jun 1905), smelt S4, …»), a
+    # bare surname in capitals (BLANC, BENOIT, SAQUET, «ASADA (Eiĵi), 1865–1914»), the tag inside a bracket (Zabilon d'Her); the
+    # gist view's title, made by smelt-portraits.py from smelt/TITOLOJ.tsv or the gist, is the name the gists print
+    gv = os.path.join(SMELT, stem, f"S4-GIST-VIEW-{tag}.md")
+    if os.path.exists(gv):
+        mg = re.search(r"(?m)^# La skiza biografio de (.+)$", open(gv, encoding="utf-8").read())
+        if mg: name = mg.group(1).strip()
+    tp = os.path.join(SMELT, "TITOLOJ.tsv")   # the ruled full name first (2026-12-07: the editor ruled that a person’s canonical name is the full name)
+    if os.path.exists(tp):
+        name = next((r[1] for r in (l.split("\t") for l in open(tp, encoding="utf-8").read().split("\n")[1:] if l.strip())
+                     if r[0] == stem), name)
+    pre =inner_titles(notes_out(t[m.end():p1.start()]))
     # the writers' notes of the working files they read («Legitaj: S3-RETURN-2026-11-09s.md, …», Miletz's), which mean nothing to
     # a reader (the editor, 2026-11-11): every line naming one of our files, out
     WORKFILE = re.compile(r"\b[A-Z][A-Z0-9-]*-\d{4}-\d\d-\d\d\w*(?:-[\w-]+)?\.(?:md|tsv)\b")
     pre = "\n".join(l for l in pre.split("\n") if not WORKFILE.search(l))
     pre = re.sub(r"(?m)^# La biografio de .*\n", "", pre)   # a second title line (Brzostowski's)
-    body = notes_out(t[p1.end():p2.start()])
+    body = inner_titles(notes_out(t[p1.end():p2.start()]))   # the captions in the periods too (2026-12-08: only the summary's were set)
     body = "\n".join(l for l in body.split("\n") if not WORKFILE.search(l))
     lines = []
     for l in body.split("\n"):
@@ -526,7 +617,8 @@ def bio_md(stem, tag):
         lines = lines[:k] + [f"PICTUREBLOCK{a_}END", ""] + lines[k:e] + ["", f"PICTUREBLOCK{b_}END", ""] + lines[e:]
     pre = pictures(pre, os.path.dirname(p), stem)
     if "PICTUREBLOCK" not in pre: PICS.append(placeholder_tex()); pre = f"PICTUREBLOCK{len(PICS) - 1}END\n\n" + pre
-    return name, pre + "\n\nINFOBOXHERE\n\n" + "\n".join(lines)
+    # the other photos, at the end of part 1 (2026-12-07, the editor: in the full biographies the secondary photos belong at the end): placed as the head's are
+    return name, pre + "\n\nINFOBOXHERE\n\n" + pictures("\n".join(lines), os.path.dirname(p), stem)
 
 
 def with_box(md, stem, name, kind, a):
@@ -539,6 +631,13 @@ def bio(a):
     stems = sorted(f.split(os.sep)[-2] for f in glob.glob(os.path.join(SMELT, "*", f"S4-LABELLED-{a.tag}.md"))) if a.all else a.stems
     stems = [s for s in stems if s not in a.skip]
     if not stems: sys.exit("no person named (STEM ... or --all)")
+    # THE NAMESAKES' GATE (2026-12-08; the editor, of Georgi Atanasov's «Neniuj samnomuloj en la fakt-eltirado.»: that statement was plainly wrong, since Sterio Atanasov is a textbook namesake, the editor said this kind of namesake error must not be allowed to recur): no
+    # biography goes out saying it has no namesakes while its surname has other profiles, unless checked by hand
+    # (smelt/SAMNOMULOJ-KONTROLITAJ.tsv); all refusals listed before anything is built (tools/smelt_samesurname.py)
+    import smelt_samesurname as SS
+    bad = [r for r in (SS.refuse_reason(s, open(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"), encoding="utf-8").read())
+                       for s in stems if os.path.exists(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"))) if r]
+    if bad: sys.exit("refusing, the namesakes unchecked:\n  " + "\n  ".join(bad))
     built = []
     for s in stems:
         name, md = bio_md(s, a.tag)

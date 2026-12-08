@@ -15,7 +15,8 @@ Each argument is SELECTOR=DEST:
 
 The file is "# Return: <name>", the --note in backticks (one line, backticks made quotes), then the reader's
 final message, unchanged. Refused, each pair on its own (exit 1 if any pair was refused):
-    - a reader that has not finished (its last message did not stop with end_turn: interrupted, cut off, running);
+    - a reader that has not finished (its last message did not stop with end_turn: interrupted, cut off, running;
+      a last message that is a SubagentHandback call that succeeded counts as finished, its message the final one);
     - a reader that got anything after its brief (a message sent to it, «[Request interrupted by user]»):
       its final message may answer that, not the brief; --resumed-ok files it anyway;
     - a final message under 30% of the length of an earlier message of the same reader that is over 1,500
@@ -40,7 +41,8 @@ GENIZA = ROOT / "published" / "heterophony-resources" / "geniza"
 # keeps them under ~/.claude-second)
 PROJECT = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / str(ROOT).replace("/", "-")
 SHORT_RATIO, SHORT_FLOOR = 0.3, 1500
-NOT_FOLLOWUPS = ("[Image:", "[SYSTEM NOTIFICATION")                # user records Claude Code inserts by itself
+NOT_FOLLOWUPS = ("[Image:", "[SYSTEM NOTIFICATION",                 # user records Claude Code inserts by itself; the
+                 "<system-reminder>\nYour final report is delivered through SubagentHandback")   # third, the handback's (see HANDBACK)
 # A WORKFLOW'S READER (P1, 2026-10-17) opens with two harness messages: the user's request relayed, then the task the
 # script computed (the brief's prompt). The relayed request is skipped; the computed task is the reader's first prompt.
 WF_REQUEST, WF_TASK = "[Workflow harness — user request]", "[Workflow harness — computed task]"
@@ -54,6 +56,12 @@ CUT_MARK = "\n\n`[the reader's output limit was reached here; it was resumed and
 # its report as a message, reads geniza/dowse/_FINO.txt, and ends with one line «Finita: N linioj.», so the report
 # does not fill the editor's screen. A final message that is that sign-off files the reader's previous message.
 SIGNOFF = re.compile(r"^\s*[«\"]?(?:Fino|Finita)\b")   # «Fino» from 2026-10-15 (the editor)
+# THE HANDBACK (2026-11-16 19:3x; the editor): from Claude Code 2.1.325 (Picard's account), a reader hands its report
+# back by a «SubagentHandback» tool call, {"message": …}, answered {"success":true,…}, and its transcript ends there, with
+# no final text message (wf_c0d3ef09-212, Posta Mundi's dedupe: refused «not finished (last stop_reason: tool_use)»; all
+# 30 of Picard's workflow transcripts of 2026-11-14 to -16 end so). When the last assistant message is that call and it
+# succeeded, its message is the reader's final message, and the reader finished; every other refusal applies unchanged.
+HANDBACK = "SubagentHandback"
 
 
 def read_transcript(path):
@@ -62,6 +70,7 @@ def read_transcript(path):
     3,117 transcripts in this project ended unfinished)."""
     t = {"first": None, "body": None, "err": None, "longest_earlier": 0, "followups": [], "prev_body": None, "cut_parts": []}
     last_id, last_stop, texts = None, None, []
+    hb = {"msg": None, "tool": None, "text": None, "ok": False}    # the last SubagentHandback call (see HANDBACK)
     with open(path, encoding="utf-8") as fh:
         for raw in fh:
             try:
@@ -79,8 +88,13 @@ def read_transcript(path):
                 elif any(x.get("type") == "text" for x in blocks) and not any(
                         x.get("type") == "tool_result" for x in blocks):  # text, possibly with images beside it
                     text = " ".join(str(x.get("text") or "") for x in blocks if x.get("type") == "text")
-                else:
-                    continue                                       # tool results
+                else:                                              # tool results: the handback's, if it succeeded
+                    for x in blocks:
+                        if x.get("type") == "tool_result" and hb["tool"] and x.get("tool_use_id") == hb["tool"]:
+                            c = x.get("content")
+                            c = " ".join(str(y.get("text") or "") for y in c if isinstance(y, dict)) if isinstance(c, list) else str(c or "")
+                            hb["ok"] = '"success":true' in c.replace(" ", "") and not x.get("is_error")
+                    continue
                 if text.startswith(WF_REQUEST) and t["first"] is None:
                     continue                                       # a workflow's relayed user request: not the brief
                 if t["first"] is None or (text.startswith(WF_TASK) and t["first"].startswith(WF_REQUEST)):
@@ -95,9 +109,18 @@ def read_transcript(path):
                     if "".join(texts).strip(): t["prev_body"] = "".join(texts)
                     last_id, last_stop, texts = msg.get("id"), None, []
                 texts += [str(x.get("text") or "") for x in blocks if x.get("type") == "text"]
+                for x in blocks:
+                    if x.get("type") == "tool_use":                # any later call supersedes an earlier handback
+                        hb.update(msg=None, tool=None, text=None, ok=False)
+                        if x.get("name") == HANDBACK and isinstance((x.get("input") or {}).get("message"), str):
+                            hb.update(msg=msg.get("id"), tool=x.get("id"), text=x["input"]["message"])
                 last_stop = msg.get("stop_reason") or last_stop
     t["first"] = t["first"] or ""
     body = "".join(texts)
+    if last_id is not None and hb["ok"] and hb["msg"] == last_id and last_stop in ("tool_use", None):
+        # the reader's last act was a handback that succeeded: its message is the final message (any text beside it first)
+        body = (body.rstrip() + "\n\n" if body.strip() else "") + hb["text"]
+        last_stop = "end_turn"
     if last_id is None:
         t["err"] = "no reply"
     elif last_stop != "end_turn" and not (last_stop is None and (
@@ -278,7 +301,10 @@ def line_faults(body, pages=None, item="", fixes=(), ret=""):
         if not l.startswith("- $$$"): continue
         # a line its legilo withdrew («- $$$ BARCAROLA $$$ — forigita», 2026-11-11): the assembler leaves it out as
         # unreadable, so it is no fault here (the dress runbook: a 6b fault on a line left out anyway)
+        # ALSO A READER'S NOTE THAT A NAME HAS NO LINE (2026-12-01, chain b85-89: Schor's «- $$$ BOULTON $$$ — (neniu linio;
+        # vidu parton (1))», which Miles's hand fix ruled FORIGU): no fact form, left out by the assembler as unreadable
         if re.match(r"^- \$\$\$ .+? \$\$\$\s*[—–-]+\s*(?:forigita|nuligita|forstrekita)\.?\s*$", l): continue
+        if re.match(r"^- \$\$\$ .+? \$\$\$\s*[—–-]+\s*\(?\s*neniu (?:linio|fakto)\b[^·]*$", l): continue
         l = hf.expand_lean(l, pages, item)        # the lean brief's locator, from the reader's pages file (2026-10-18)
         mine =[rl for rl in fixes if isinstance(rl, list) and len(rl) > 1 and (len(rl) < 3 or rl[2] == ret)]
         if mine:

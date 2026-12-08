@@ -5,6 +5,9 @@ sources do not touch each other (the assembler's --until note). The harvest afte
 
     python3 tools/reassemble-sources.py SOURCE [SOURCE …] [--jobs N]
     python3 tools/reassemble-sources.py --sinter-tag NOTE [--jobs N]
+    python3 tools/reassemble-sources.py --list FILE [--jobs N]          (2026-11-17: the sources one a line)
+
+Each line also gives the facts file's «- $$$» count before and after, flagged «CHECK-COUNT» beyond 2% (2026-11-17).
 
 --sinter-tag NOTE takes every source whose dowse/<source>/DECISIONS.tsv has a row with that note in its last column
 (e.g. «sinter-class-d»). --jobs defaults to half the cores (`cupel_workers.total("shared")`), the biggest sources first.
@@ -18,22 +21,33 @@ import cupel_workers as CW
 ROOT = os.path.dirname(HERE)
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 
+def lines(source):
+    p = os.path.join(G, "profiles", "by-source", f"{source}-dowse.md")
+    return sum(1 for l in open(p, encoding="utf-8") if l.startswith("- $$$")) if os.path.exists(p) else None
+
 def one(source):
     t = time.time()
+    before = lines(source)
     r = subprocess.run([sys.executable, os.path.join(HERE, "dowse-facts-assemble.py"), source, "--replace"],
                        capture_output=True, text=True, cwd=ROOT)
     out = r.stdout + r.stderr
     head = next((l for l in out.split("\n") if " lines; dropped " in l), (out.strip().split("\n") or [""])[-1])
     unmatched = sum("MATCHED NO LINE" in l for l in out.split("\n"))
-    return source, r.returncode, time.time() - t, head.strip()[:110], unmatched, out if r.returncode else ""
+    after = lines(source)
+    # THE LINE COUNT BEFORE AND AFTER (2026-11-17; the lesson of 2026-11-14, a key that was a locator piece took 1,012 lines
+    # at one reassembly): a fall or rise beyond 2% (and 5 lines) is flagged «CHECK-COUNT»
+    cnt = f"lines {before} -> {after}" + (" CHECK-COUNT" if before is not None and after is not None and abs(after - before) > max(5, before * 0.02) else "")
+    return source, r.returncode, time.time() - t, f"{cnt}; {head.strip()[:110]}", unmatched, out if r.returncode else ""
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sources", nargs="*")
     ap.add_argument("--sinter-tag", metavar="NOTE")
+    ap.add_argument("--list", metavar="FILE", help="the sources, one a line («#» a comment)")
     ap.add_argument("--jobs", type=int, default=CW.total("shared"))
     a = ap.parse_args()
     srcs = list(a.sources)
+    if a.list: srcs += [l.strip() for l in open(a.list, encoding="utf-8") if l.strip() and not l.startswith("#")]
     if a.sinter_tag:
         for p in sorted(glob.glob(os.path.join(G, "dowse", "*", "DECISIONS.tsv"))):
             if any(l.rstrip("\n").split("\t")[-1] == a.sinter_tag for l in open(p, encoding="utf-8")):

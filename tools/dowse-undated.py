@@ -4,9 +4,11 @@
 six redowsed sources, is profiles/build/UNDATED-YEARS-*-2026-10-15.
 
     tools/harvest-facts.py --check --undated profiles/build/UNDATED-<tag>.tsv
-    tools/dowse-undated.py prep <source> <tag> [--list FILE] [--page]
+    tools/dowse-undated.py prep <source> <tag> [--list FILE] [--page [--vision TABLE]]
+    tools/dowse-undated.py pool <tag> --out OUT [--max N] [--page] [--vision]   (several sources' inputs in parts: pool())
     (one Read-only reader on dowse/<source>/undated-brief-<tag>.md; its return filed as dowse/<source>/undated-return-<tag>.md)
     tools/dowse-undated.py rekey <source> [--write]      (UNDATED-KEPT's stale keys, 2026-10-26: rekey())
+    tools/dowse-undated.py rekey-iv <source> [--write]   (INTERVENTIONS' stale keys after «l. K» moved, 2026-12-08: rekey_iv())
     tools/dowse-undated.py owed --list profiles/build/UNDATED-<tag>.tsv [--out FILE]   (the page looks still owed: owed())
     tools/dowse-undated.py apply <source> <tag> [--skip N,N] [--keep N,N --why TEXT] [--set N=VALUE] [--input FILE --return FILE] [--write]
 
@@ -24,7 +26,7 @@ no phrase singles out is listed for a hand ruling. RESTU and PAĜO items go to U
 undated-page-<tag>.md, for a look at the page. --skip drops items, --set N=VALUE replaces a reader's date (Ezri's check
 of the DATO items, before --write). Without --write it prints only. Prints the number of lines the reassembly should
 change, to check against git diff --numstat. Ezri, 2026-10-15."""
-import argparse, csv, glob, importlib.util, json, os, re, sys
+import argparse, collections, csv, glob, importlib.util, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FLN   # the source's words left out of a trigger (2026-10-28)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -127,8 +129,72 @@ def rekey(a):
             csv.writer(fh, delimiter="\t", lineterminator="\n").writerows(new)
         print(f"appended {len(new)} rows to {os.path.relpath(p, ROOT)}")
 
+def rekey_iv(a):
+    """INTERVENTIONS' stale keys re-keyed (2026-12-08, Miles; the dress runbook's R3 «Not built yet»; the editor). A row's «line_key» hashes its line's locator, «l. K» with it (dowse-facts-assemble.py line_key()), so a
+    reassembly that moves «l. K» leaves the note to the word rule. A row whose key matches no line of the facts file, where
+    exactly one line of its person on its page has its anchor word for word, gets a new row under that line's key, the
+    note, words and origin kept, the origin noting the old key. Appended; the old row stays (the assembler places a note by
+    the first key that finds a line, and the same note once). Without --write it prints the counts."""
+    D = os.path.join(G, "dowse", a.source)
+    p = os.path.join(D, "INTERVENTIONS.tsv")
+    if not os.path.exists(p): sys.exit(f"no INTERVENTIONS.tsv in dowse/{a.source}")
+    spec = importlib.util.spec_from_file_location("asm", os.path.join(ROOT, "tools", "dowse-facts-assemble.py"))
+    A = importlib.util.module_from_spec(spec); argv, sys.argv = sys.argv, ["x"]; spec.loader.exec_module(A); sys.argv = argv
+    lines = [l.rstrip("\n") for l in open(os.path.join(G, "profiles", "by-source", f"{a.source}-dowse.md"), encoding="utf-8") if l.startswith("- $$$")]
+    keys = A.keys_of(lines)
+    now = set(keys)
+    at = collections.defaultdict(list)   # (page, person) -> [(anchor, key)]
+    for l, k in zip(lines, keys):
+        ps = l.split(" · ")
+        if len(ps) >= 6: at[(A.page(ps[-3]), A.who(l))].append((ps[-4].strip(), k))
+    raw = open(p, encoding="utf-8").read().split("\n")
+    rows = [x.split("\t") for x in raw[1:] if x and not x.startswith("#")]
+    have = {(r[6], r[4]) for r in rows if len(r) > 6}
+    new, stays, unkeyed, none, many = [], 0, 0, 0, 0
+    day = __import__("datetime").date.today().isoformat()
+    for r in rows:
+        r = (r + [""] * 7)[:7]
+        if not r[6]: unkeyed += 1; continue
+        if r[6] in now: stays += 1; continue
+        nm = "|".join(A.fold(x) for x in r[0].split("|"))
+        hits = sorted({k for an, k in at.get((int(r[1]) if r[1].isdigit() else 0, nm), []) if an == r[2].strip()})
+        if len(hits) == 1 and (hits[0], r[4]) not in have:
+            new.append(r[:5] + [f"{r[5]}; re-keyed {day} from {r[6]}", hits[0]]); have.add((hits[0], r[4]))
+        elif len(hits) > 1: many += 1
+        elif not hits: none += 1
+    print(f"{a.source}: {len(rows)} rows; {stays} keys match a line; {unkeyed} without a key (the word rule); {len(new)} re-keyed;"
+          f" {many} with several candidates, {none} with none (left to the word rule)")
+    if a.write and new:
+        with open(p, "a", encoding="utf-8") as fh:
+            if raw and raw[-1] != "": fh.write("\n")
+            fh.write("".join("\t".join(r) + "\n" for r in new))
+        print(f"appended {len(new)} rows to {os.path.relpath(p, ROOT)}")
+
 OCR_WORDS = re.compile(r"\bOCR\b|mis[ae]\b|misleg|difekt|nelegebl|ne legebl|rubo|detranĉ|fuŝ|garbl|damag", re.I)
 VR = os.path.join(G, "ocr", "VISION-REQUESTS.tsv")
+# THE VISION READING OF A HELD LINE (2026-11-20; the editor): a narrowed
+# vision read (vr54: only the flagged passages, ocr/runs/UNDATED-OCR-DAMAGE-VISION-2026-11-20-vr54.tsv) is not filed as
+# page text, so no redowse follows it; the held lines are asked again with the passage as printed beside them
+VISION = ("**Por ĉi tiuj linioj (la vida legado, 2026-11-20):** ĉiu linio estis sendita al la paĝo, ĉar la OCR difektis "
+          "ĝian daton. Vida legilo legis la presitan frazon sur la paĝobildo; la kvina kolumno de la listo («la vida legado») "
+          "donas ĝin: PRESITE, la frazo kiel presita; LEGADO, la vortoj, kiujn la OCR difektis. **Prenu la daton el la vida "
+          "legado, ne el la OCR de la paĝo**, kiu restas difektita; la paĝo (la dosieroj sube) donas nur la kuntekston: la "
+          "dato de la numero, la monato aŭ la jaro de antaŭa frazo, la evento. Respondu per DATO el la tabelo de datoformoj, "
+          "per ciferoj, aŭ per RESTU, se eĉ kun la vida legado la dato ne estas certa; ne per PAĜO. Diru en la kialo, el kio "
+          "vi kalkulis.\n\n")
+def vision_readings(path):
+    """-> {(locator key, PDF page, line): «PRESITE … · LEGADO … · verdict»} of a narrowed vision read's table, the passages
+    vision found only («found», «found (…)»), keyed by the request's locator key (ocr/VISION-REQUESTS.tsv)."""
+    keys = {r[0]: r[2].strip() for r in csv.reader(open(VR, encoding="utf-8"), delimiter="\t") if len(r) > 2}
+    out = {}
+    # (QUOTE_NONE: a passage may open with «"», which the default reading takes for a quoted field and runs rows together;
+    # the first prep of 2026-11-20 lost 45 of vr54's 525 passages so)
+    for r in csv.DictReader(open(path, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+        if not r["verdict"].startswith("found") or not (m := re.match(r"\s*(\d+)", r["PDF page"])): continue
+        for ln in re.findall(r"\d+", r["line"]):
+            out[(keys.get(r["request"], ""), int(m.group(1)), int(ln))] = (f"PRESITE: «{r['PRINTED (vr54)'].strip()}» · LEGADO: "
+                                                                    f"«{r['READING (vr54)'].strip()}» · {r['verdict'].strip()} ({r['request']})")
+    return out
 
 def vision_requested():
     """-> {(locator key, PDF page)} of ocr/VISION-REQUESTS.tsv (runbook D4b: the pages whose OCR is damaged, sent to
@@ -160,10 +226,11 @@ def pool(a):
             if os.path.exists(p): sys.exit(f"{os.path.relpath(p, ROOT)} exists: not overwritten (use a new tag)")
     tp = PAGE_TEMPLATE if a.page else TEMPLATE
     body = open(tp, encoding="utf-8").read().split("\n---\n", 1)[1]
+    if a.vision: body = VISION + body
     readers = []
     for (n, ip, bp), rows_ in zip(paths, parts):
         with open(ip, "w", encoding="utf-8", newline="") as fh:
-            w = csv.writer(fh, delimiter="\t", lineterminator="\n"); w.writerow(["file", "line", "class", "the line as written"]); w.writerows(rows_)
+            w = csv.writer(fh, delimiter="\t", lineterminator="\n"); w.writerow(["file", "line", "class", "the line as written"] + (["la vida legado"] if a.vision else [])); w.writerows(rows_)
         srcs = sorted({r[0][:-len("-dowse.md")] for r in rows_})
         open(bp, "w", encoding="utf-8").write(f"# The undated lines of {len(srcs)} sources{', the page look' if a.page else ''}, pooled, {a.out}-{n}\n\n"
             f"*From `{os.path.relpath(tp, G)}` by `tools/dowse-undated.py pool {a.tag} --out {a.out}{' --page' if a.page else ''}`: {', '.join(srcs)}. One reader, Read tool only.*\n\n---\n"
@@ -230,10 +297,16 @@ def owed(a):
 
 def source_texts(D):
     """The source's text files, from its latest stage brief (facts-brief-<date>.md), as dowse-recall.py finds them."""
+    # any folder under sources/, and else brief-config.json's «texts» (2026-11-11: Espero of St Petersburg's Russian side,
+    # its texts in sources/ocr-rendersearch-rus/, stopped the page look of the chain harvest-2026-11-11b)
     briefs = sorted(glob.glob(os.path.join(D, "facts-brief-*.md")))
-    if not briefs: return []
-    t = open(briefs[-1], encoding="utf-8").read()
-    return sorted(set(re.findall(r"(/[^\s`]+?/sources/(?:ocr-preferred|born-digital-text|ocr-work)/[^`\n]+?\.txt)", t)))
+    found = []
+    if briefs:
+        t = open(briefs[-1], encoding="utf-8").read()
+        found = sorted(set(re.findall(r"(/[^\s`]+?/sources/[^/\s`]+/[^`\n]+?\.txt)", t)))
+    if not found and os.path.exists(os.path.join(D, "brief-config.json")):
+        found = sorted(os.path.join(G, x) for x in json.load(open(os.path.join(D, "brief-config.json"), encoding="utf-8")).get("texts") or [])
+    return found
 
 def line_texts(rows_):
     """THE PAGE LOOK'S TEXTS, line by line (2026-10-25: Espero Katolika's page look, all ten lines «wrong source files»):
@@ -283,9 +356,34 @@ def prep(a):
         todo = [r for r in with_sen_dato(a.source, rows) if (fl := fields(r[3])) and k.get((fl[2], fl[1])) == "PAĜO"]
         # D4b: a page already sent to Miles for vision is not looked at again until the redowse
         vr = vision_requested()
-        held = [r for r in todo if loc_pages(fields(r[3])[2]) & vr]
-        if held: print(f"  {len(held)} held back: their page is in ocr/VISION-REQUESTS.tsv (runbook D4b)")
-        todo = [r for r in todo if r not in held]
+        if a.vision:   # (the held lines a narrowed vision read answered, each with its passage; the rest stay held)
+            V = vision_readings(a.vision)
+            def vkey(r):
+                m = re.match(r"(.+?), PDF (\d+)[^,]*, l\. ?(\d+)", fields(r[3])[2])
+                return (m.group(1).strip(), int(m.group(2)), int(m.group(3))) if m else None
+            if getattr(a, "vision_all", False):
+                # (--vision-all, 2026-11-20 21:3x, the editor: the lines within two of a passage's line that are
+                # «[sen dato]» or dated in words the tools cannot read, whatever UNDATED-KEPT says: the third round of vr54,
+                # 45 requests whose lines were never held; the list given leaves out the lines already asked)
+                hs = importlib.util.spec_from_file_location("harvest_facts", os.path.join(ROOT, "tools", "harvest-facts.py"))
+                HF = importlib.util.module_from_spec(hs); argv, sys.argv = sys.argv, ["x"]; hs.loader.exec_module(HF); sys.argv = argv
+                VK = collections.defaultdict(dict)
+                for (kk, pp, ll), txt in V.items(): VK[(kk, pp)][ll] = txt
+                wd = lambda r: (re.match(r"^- \$\$\$ .+? \$\$\$(?: *\([^)]{1,60}\))? \*\*([^*]+)\*\*", r[3]) or [None, ""])[1].strip()
+                def near(r):
+                    v = vkey(r)
+                    if not v: return None
+                    c = [(abs(ll - v[2]), txt) for ll, txt in VK.get(v[:2], {}).items() if abs(ll - v[2]) <= 2]
+                    return min(c)[1] if c else None
+                todo = [r[:4] + [near(r)] for r in with_sen_dato(a.source, rows)
+                        if fields(r[3]) and near(r) and (wd(r) == "[sen dato]" or HF.needs_reading(wd(r)))]
+            else:
+                todo = [r[:4] + [V[vkey(r)]] for r in todo if vkey(r) in V]
+            print(f"  {len(todo)} of them answered by the vision read {os.path.basename(a.vision)}")
+        else:
+            held = [r for r in todo if loc_pages(fields(r[3])[2]) & vr]
+            if held: print(f"  {len(held)} held back: their page is in ocr/VISION-REQUESTS.tsv (runbook D4b)")
+            todo = [r for r in todo if r not in held]
         # --kept-tag TAG (2026-10-26): only those sent to the page by that pass (UNDATED-KEPT keeps «PAĜO» after a page
         # look is done, which writes its date to DECISIONS, so a bare --page asks every older page look again)
         if a.kept_tag:
@@ -326,9 +424,10 @@ def prep(a):
     tp = PAGE_TEMPLATE if a.page else TEMPLATE
     body = open(tp, encoding="utf-8").read().split("\n---\n", 1)[1]
     if a.reask or a.kept_tag: body = REASK + body
+    if getattr(a, "vision", None): body = VISION + body
     for t, rows_, ip, bp in paths:
         with open(ip, "w", encoding="utf-8", newline="") as fh:
-            w = csv.writer(fh, delimiter="\t", lineterminator="\n"); w.writerow(["file", "line", "class", "the line as written"]); w.writerows(rows_)
+            w = csv.writer(fh, delimiter="\t", lineterminator="\n"); w.writerow(["file", "line", "class", "the line as written"] + (["la vida legado"] if getattr(a, "vision", None) else [])); w.writerows(rows_)
         open(bp, "w", encoding="utf-8").write(f"# The undated lines of {a.source}{', the page look' if a.page else ''}, {t}\n\n*From `{os.path.relpath(tp, G)}` by "
             f"`tools/dowse-undated.py prep{' --page' if a.page else ''}`. One reader, Read tool only.*\n\n---\n" + body.replace("{INPUT}", ip)
             .replace("{N}", str(len(rows_))).replace("{TEXTS}", ("la dosiero de ĉiu ero, kiun la lokindikoj nomas: " + "; ".join(line_texts(rows_)))
@@ -440,6 +539,8 @@ def main():
     p.add_argument("--kept-tag", help="with --page: only the lines that pass (UNDATED-KEPT's tag column) sent to the page")
     p.add_argument("--reask", action="store_true", help="every «words» line the tools still cannot read, with its page, answered in digits or RESTU (2026-10-26)")
     p.add_argument("--page", action="store_true", help="the lines sent to the page, with the source's texts (the page look)")
+    p.add_argument("--vision-all", action="store_true", help="with --vision: the lines within two of a passage that are undated or dated in words the tools cannot read, whatever UNDATED-KEPT says (2026-11-20)")
+    p.add_argument("--vision", metavar="TABLE", help="with --page: only the held lines a narrowed vision read's table found, each with its passage (2026-11-20)")
     p.add_argument("--split", type=int, default=0, metavar="K", help="over K lines, parts of at most K, tags TAG-1, TAG-2 …, each with its own input and brief (P1's cap: 80)")
     q = sub.add_parser("apply"); q.add_argument("source"); q.add_argument("tag"); q.add_argument("--skip")
     q.add_argument("--keep", help="DATO items to rule RESTU instead (recorded in UNDATED-KEPT.tsv)"); q.add_argument("--why", help="the reason for --keep")
@@ -448,14 +549,16 @@ def main():
     q.add_argument("--return", dest="ret", help="the return (default dowse/<source>/undated-return-<tag>.md)")
     k = sub.add_parser("rekey", help="UNDATED-KEPT rows re-keyed to the lines' current locators (2026-10-26)")
     k.add_argument("source"); k.add_argument("--write", action="store_true")
+    ki = sub.add_parser("rekey-iv", help="INTERVENTIONS rows re-keyed to the lines' current keys after «l. K» moved (2026-12-08)")
+    ki.add_argument("source"); ki.add_argument("--write", action="store_true")
     o = sub.add_parser("owed", help="the page looks still owed, every source, from a harvest's undated list (2026-10-26)")
     o.add_argument("--list", required=True); o.add_argument("--out")
     pl = sub.add_parser("pool", help="the inputs of one tag in every source pooled into parts of at most --max lines (2026-10-27)")
-    pl.add_argument("tag"); pl.add_argument("--out", required=True); pl.add_argument("--max", type=int, default=60); pl.add_argument("--page", action="store_true")
+    pl.add_argument("tag"); pl.add_argument("--out", required=True); pl.add_argument("--max", type=int, default=60); pl.add_argument("--page", action="store_true"); pl.add_argument("--vision", action="store_true", help="the parts carry the vision preface (inputs written by prep --vision)")
     pa = sub.add_parser("apply-pooled", help="each pooled part's return applied source by source")
     pa.add_argument("out"); pa.add_argument("--write", action="store_true")
     a = ap.parse_args()
-    {"prep": prep, "apply": apply, "rekey": rekey, "owed": owed, "pool": pool, "apply-pooled": apply_pooled}[a.cmd](a)
+    {"prep": prep, "apply": apply, "rekey": rekey, "rekey-iv": rekey_iv, "owed": owed, "pool": pool, "apply-pooled": apply_pooled}[a.cmd](a)
 
 if __name__ == "__main__":
     main()

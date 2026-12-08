@@ -2,6 +2,15 @@
 """The prosopography's machine tables (the publishing runbook, step 2; the editor, 2026-11-10).
 
     prosopography-release.py tables TAG VERSION [--out DIR] [--skip STEM ...] [--replace]
+    prosopography-release.py check TAG [TAG ...] [--skip STEM ...]
+
+check (the publishing runbook, step 1; Miles, 2026-12-08, the editor): reads only. For every person of
+smelt TAG, the release's inputs: PROFILE-FROZEN, LABELS (.tsv), S3-INPUT, S3-RETURN, S4-RETURN, S4-LABELLED, S4-GIST-VIEW, and,
+for a person whose frozen profile has a work (smelt_works.entries), WORKS-LIST (.tsv) with its reader's WORKS-RETURN (the works
+check). S4-LABELLED and S4-GIST-VIEW must be no older than the S4 return they are made from (by file time), nor the gist view
+than S4-GIST. A person written under a later tag (a frozen profile and a whole S4 return there) is superseded: listed, not
+checked (the editor, 2026-12-08). Several tags are checked one after another. Prints each person superseded or lacking
+something, and the «--skip» list for steps 2 and 5; exits 1 if anyone lacks anything.
 
 Writes, for every person of smelt TAG (smelt/<stem>/PROFILE-FROZEN-<TAG>.md), three CSV files (UTF-8, a header row):
   facts.csv     one row a fact line of the frozen profile: id «<stem>:<TAG>:L<n>», person, date, kind, fact, anchor, label,
@@ -12,13 +21,16 @@ Writes, for every person of smelt TAG (smelt/<stem>/PROFILE-FROZEN-<TAG>.md), th
   episodes.csv  one row an episode (S3-RETURN part 1): episode «<stem>:<TAG>:E<n>», title, date, groups, facts,
                 circumstances, see_also
 and sources.csv: each siglum the facts cite, its entry, and «in_copyright». The anchor of a fact is left empty unless its
-siglum's in_copyright is «no» (the runbook, step 4; the editor's ruling: works whose authors died 70 or more years ago;
-uncertain, «ask»). in_copyright comes from profiles/COPYRIGHT.tsv (siglum, in_copyright, basis), the editor's ruling; a siglum it
-does not list is «ask», so its anchors are withheld. Default output: geniza/prosopografio-eldono/<VERSION>/. Create-only
+line comes out «no» (the runbook, step 4; the editor's ruling, 2026-11-11: a work published up to 1930 is out of
+copyright, a later one «ask», a periodical issue by issue). A siglum profiles/COPYRIGHT.tsv (siglum, in_copyright, basis)
+lists takes its value there; otherwise the line's year decides (the label's head, else the item table's year of the line's
+item, else the siglum's entry): «no» up to 1930, else «ask», its anchor withheld. sources.csv gives a siglum whose lines
+fall on both sides «partly (no to 1930, ask after)». (The ruling of 2026-11-10, by the authors' deaths, superseded.) Default output: geniza/prosopografio-eldono/<VERSION>/. Create-only
 unless --replace. Ezri, 2026-11-11."""
 import csv, glob, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FL
+import smelt_s5_gate; smelt_s5_gate.gate("prosopography-release.py")   # no release while a smelt's S5 is open (2026-11-13)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
@@ -164,8 +176,58 @@ def tables(tag, version, out, skip, replace):
           f"({sum(1 for v in sig_used.values() if v == {'no'})} wholly out of copyright)")
 
 
+def written_tags(stem):
+    """The tags a person was written under: those with both a frozen profile and a whole S4 return (not its pieces)."""
+    d = os.path.join(SM, stem)
+    tags = {m.group(1) for f in os.listdir(d) for m in [re.match(r"S4-RETURN-(\d{4}-\d\d-\d\d[a-z]*)\.md$", f)] if m}
+    return sorted(t for t in tags if os.path.exists(os.path.join(d, f"PROFILE-FROZEN-{t}.md")))
+
+
+def check(tag, skip):
+    """The inputs of every person of smelt TAG, as the module's docstring says; returns the stems held out. A person written
+    under a later tag is superseded there and not checked here (the editor, 2026-12-08, to)."""
+    import smelt_works
+    stems = sorted(p.split(os.sep)[-2] for p in glob.glob(os.path.join(SM, "*", f"PROFILE-FROZEN-{tag}.md")) if p.split(os.sep)[-2] not in skip)
+    if not stems: sys.exit(f"refusing: no smelt/<stem>/PROFILE-FROZEN-{tag}.md")
+    later = {s: [t for t in written_tags(s) if t > tag] for s in stems}
+    sup = {s: l[-1] for s, l in later.items() if l}
+    stems = [s for s in stems if s not in sup]
+    need = ["PROFILE-FROZEN-{t}.md", "LABELS-{t}.tsv", "S3-INPUT-{t}.md", "S3-RETURN-{t}.md", "S4-RETURN-{t}.md", "S4-LABELLED-{t}.md",
+            "S4-GIST-VIEW-{t}.md"]
+    held, nworks = {}, 0
+    for stem in stems:
+        d = os.path.join(SM, stem)
+        p = lambda n: os.path.join(d, n.format(t=tag))
+        lack = [n.format(t=tag) for n in need if not os.path.exists(p(n))]
+        prof = open(p("PROFILE-FROZEN-{t}.md"), encoding="utf-8").read().split("\n")
+        if smelt_works.entries(prof):
+            nworks += 1
+            for n in ("WORKS-LIST-{t}.tsv", "WORKS-RETURN-{t}.md"):
+                if not os.path.exists(p(n)): lack.append(n.format(t=tag))
+        rt = p("S4-RETURN-{t}.md")
+        for n, base in (("S4-LABELLED-{t}.md", rt), ("S4-GIST-VIEW-{t}.md", rt), ("S4-GIST-VIEW-{t}.md", p("S4-GIST-{t}.md"))):
+            if os.path.exists(p(n)) and os.path.exists(base) and os.path.getmtime(p(n)) < os.path.getmtime(base):
+                lack.append(f"{n.format(t=tag)} older than {os.path.basename(base)}")
+        if lack: held[stem] = lack
+    print(f"smelt {tag}: {len(stems)} people ({len(skip)} skipped, {len(sup)} superseded), {nworks} with works;"
+          f" {len(stems) - len(held)} complete, {len(held)} held out")
+    for t in sorted(set(sup.values())): print(f"  superseded, written under {t}: {', '.join(s for s in sup if sup[s] == t)}")
+    for s, l in held.items(): print(f"  held: {s}: {'; '.join(l)}")
+    if held or sup: print(f"\n--skip {' '.join(list(sup) + list(held))}")
+    return held
+
+
 def main():
     a = sys.argv[1:]
+    if len(a) >= 2 and a[0] == "check":
+        tags = a[1:a.index("--skip")] if "--skip" in a else a[1:]
+        skip = [s for s in (a[a.index("--skip") + 1:] if "--skip" in a else []) if not s.startswith("--")]
+        held = 0
+        for i, t in enumerate(tags):
+            if i: print()
+            held += len(check(t, skip))
+        if len(tags) > 1: print(f"\n{len(tags)} tags: {held} held out in all")
+        sys.exit(1 if held else 0)
     if len(a) < 3 or a[0] != "tables": sys.exit(__doc__)
     tag, ver = a[1], a[2]
     out = a[a.index("--out") + 1] if "--out" in a else os.path.join(G, "prosopografio-eldono", ver)

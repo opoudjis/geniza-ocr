@@ -9,8 +9,12 @@ name-fold-candidates.py reads through pairs()) or far (a candidate dispute).
 The far pairs are sifted, not cut (the editor: not limited to authorship and founding): A, a singular act (KINDS_ONE) in two sources; B, a singular act in one source; C, another kind in two
 sources; D, the rest; T, the two lines at different months or days of the year (times_differ()); I, an indefinite object (definite()), only suggestive; S, a kind shared by nature or an
 office of a shared seat (shared(); 2026-11-07); J, last, a line that itself says the work was joint or an occasion (JOINT). It rules on nothing.
+M, LAST OF ALL (2026-11-16, agreed by the editor): one line of the pair carries the lower-confidence mark of a PRESENCE ONLY item (tools/presence_only.py) and the other
+not: listed, never sorted as a dispute, the unmarked reading standing; two marked lines keep their class, each marked «❓» in the tables («marked» column of the .tsv).
 --write: profiles/build/SAME-ACT-PAIRS-LATEST.tsv (all), DISPUTE-CANDIDATES-LATEST.md (the far pairs, by class) and FONDO-RULE-LATEST.md (each line the founding rule changes). harvest-chain.py runs it after each harvest."""
 import argparse, collections, csv, glob, importlib.util, os, re, sys, unicodedata
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import presence_only as PO   # the lower-confidence mark (2026-11-16)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 LINE = re.compile(r"- \$\$\$ (.+?) \$\$\$(?: \(([^)]*)\))? \*\*([^*]*)\*\* · \{([^}]*)\} · ")
@@ -53,7 +57,7 @@ def pairs(HF, NG):
                 if "nelegebl" in plain(obj): continue
                 w = re.findall(r"[^\W\d_]{3,}", plain(obj))
                 if len(w) < 2 and not (w and len(w[0]) >= 6): continue
-                rec[(k.strip(), " ".join(w), y.group(1))].append((HF.slug(HF.canon(m.group(1))), m.group(1), src, l.rstrip("\n"), definite(obj)))
+                rec[(k.strip(), " ".join(w), y.group(1))].append((HF.slug(HF.canon(m.group(1))), m.group(1), src, l.rstrip("\n"), definite(obj), PO.marked(l)))
     df = collections.Counter()
     for (k, o, y), v in rec.items(): df[(k, o)] += len({x[0] for x in v})
     def named(a, b): return plain(b[1].split()[-1]) in plain(a[3]) or plain(a[1].split()[-1]) in plain(b[3])
@@ -69,7 +73,7 @@ def pairs(HF, NG):
                 a, b = L[i], L[j]
                 if named(a, b): continue
                 near = NG.skeleton(a[0].replace("-", "")) == NG.skeleton(b[0].replace("-", "")) or NG.distance(a[0], b[0], 2) <= 2
-                out.append(dict(kind=k, obj=o, year=y, a=a[0], b=b[0], fa=a[1], fb=b[1], sa=a[2], sb=b[2], la=a[3], lb=b[3], near=near, definite=a[4] or b[4]))
+                out.append(dict(kind=k, obj=o, year=y, a=a[0], b=b[0], fa=a[1], fb=b[1], sa=a[2], sb=b[2], la=a[3], lb=b[3], near=near, definite=a[4] or b[4], ma=a[5], mb=b[5]))
     return out
 
 # JOINT WORK IS NO DISPUTE (the editor, 2026-11-06): a line that names co-workers in its
@@ -109,6 +113,7 @@ def times_differ(p):
     return a[:7] != b[:7] or (len(a) == len(b) == 10 and a != b)
 
 def sift(p):
+    if p.get("ma") != p.get("mb"): return "M"     # a less reliable reading against a sound one: the sound one stands
     # a founding is too collective an act to adjudicate between subjects (the editor, 2026-11-06)
     if p["kind"] == "fondo" or joint(p["la"]) or joint(p["lb"]): return "J"
     if shared(p): return "S"
@@ -137,17 +142,17 @@ def main():
     b = os.path.join(G, "profiles", "build")
     with open(os.path.join(b, "SAME-ACT-PAIRS-LATEST.tsv"), "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
-        w.writerow("near_or_far class kind object year head_a source_a head_b source_b fact_a fact_b".split())
+        w.writerow("near_or_far class kind object year head_a source_a head_b source_b fact_a fact_b marked".split())
         for p in sorted(P, key=lambda p: (not p["near"], sift(p), p["kind"], p["year"])):
-            w.writerow(["near" if p["near"] else "far", sift(p), p["kind"], p["obj"], p["year"], p["fa"], p["sa"], p["fb"], p["sb"], fact(p["la"]), fact(p["lb"])])
-    T = dict(A="A: a singular act, in two sources", B="B: a singular act, in one source", C="C: another kind, in two sources", D="D: the rest", T="T: one kind and object in one year, at different months or days: two acts, no dispute on its face", I="I: an indefinite object, a kind of thing and not one thing: only suggestive", S="S: a kind shared by nature (a lecture, a meeting, an honour, a judgement …; an office of a shared seat): many do it at once, no dispute", J="J: joint work, or an occasion, by the line's own words: no dispute on its face")
+            w.writerow(["near" if p["near"] else "far", sift(p), p["kind"], p["obj"], p["year"], p["fa"], p["sa"], p["fb"], p["sb"], fact(p["la"]), fact(p["lb"]), "both" if p["ma"] and p["mb"] else "a" if p["ma"] else "b" if p["mb"] else ""])
+    T = dict(A="A: a singular act, in two sources", B="B: a singular act, in one source", C="C: another kind, in two sources", D="D: the rest", T="T: one kind and object in one year, at different months or days: two acts, no dispute on its face", I="I: an indefinite object, a kind of thing and not one thing: only suggestive", S="S: a kind shared by nature (a lecture, a meeting, an honour, a judgement …; an office of a shared seat): many do it at once, no dispute", J="J: joint work, or an occasion, by the line's own words: no dispute on its face", M="M: one line from a less reliable reading (a PRESENCE ONLY item, ❓), the other not: no dispute, the unmarked reading stands")
     doc = ["# Candidate disputes: the same act under different heads", "",
            "**GENERATED by `tools/same_act.py --write`, after each harvest. Do not edit.** Lines alike in kind, object and year, under heads whose names are not confusable, neither line naming the other head. A candidate only: two people may truly have done it, or the kind's object may be too general. It rules on nothing; sifted, not cut.", "",
-           f"{len(far)} pairs: " + ", ".join(f"{T[k].split(':')[0]} {c[k]}" for k in "ABCDTISJ") + ". Two people on one act are often simply joint work where neither line says so; a real dispute needs a line that gives it to one alone, or denies the other. The near pairs, evidence for a fold, are in `SAME-ACT-PAIRS-LATEST.tsv` and in the fold's second score.", ""]
-    for k in "ABCDTISJ":
+           f"{len(far)} pairs: " + ", ".join(f"{T[k].split(':')[0]} {c[k]}" for k in "ABCDTISJM") + ". Two people on one act are often simply joint work where neither line says so; a real dispute needs a line that gives it to one alone, or denies the other. The near pairs, evidence for a fold, are in `SAME-ACT-PAIRS-LATEST.tsv` and in the fold's second score.", ""]
+    for k in "ABCDTISJM":
         rows = sorted((p for p in far if sift(p) == k), key=lambda p: (p["kind"], p["year"], p["obj"]))
         doc += [f"## {T[k]} ({len(rows)})", "", "| kind | object | year | one says | where | another says | where |", "|---|---|---|---|---|---|---|"]
-        doc += [f"| {p['kind']} | {p['obj'][:40]} | {p['year']} | **{p['fa']}**: {fact(p['la'])} | {where(p['la'])} | **{p['fb']}**: {fact(p['lb'])} | {where(p['lb'])} |" for p in rows] + [""]
+        doc += [f"| {p['kind']} | {p['obj'][:40]} | {p['year']} | **{p['fa']}**{' ❓' if p['ma'] else ''}: {fact(p['la'])} | {where(p['la'])} | **{p['fb']}**{' ❓' if p['mb'] else ''}: {fact(p['lb'])} | {where(p['lb'])} |" for p in rows] + [""]
     open(os.path.join(b, "DISPUTE-CANDIDATES-LATEST.md"), "w", encoding="utf-8").write("\n".join(doc))
     print("wrote profiles/build/SAME-ACT-PAIRS-LATEST.tsv and DISPUTE-CANDIDATES-LATEST.md")
     # the founding rule's changes, each listed, for the editor's eye (harvest-facts.py, fondo_kind)

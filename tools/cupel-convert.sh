@@ -63,7 +63,7 @@ step textlayer; echo "=== 3b · THE PDF'S OWN TEXT LAYER $(date '+%T')"
 # (editor 2026-09-26): it competes, it does not replace.
 python3 tools/ocr-textlayer.py --pdfs "$NEW" --root "$R" --jobs "$TOTAL" 2>&1 | tail -2
 step adjudicate; echo "=== 4 · ADJUDICATE the new items alone $(date '+%T')"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(mktemp -d "${TMPDIR:-/tmp}/cupel-convert.XXXXXX")"; trap 'rm -rf "$T"' EXIT   # a template under TMPDIR (2026-12-03, cupel 26b): macOS «mktemp -d» alone ignores TMPDIR and uses the user temp folder, which the sandbox refuses; run with TMPDIR not beginning «/tmp» (Leptonica rewrites those paths)
 mkdir "$T/root"
 while read -r pdf; do [ -n "$pdf" ] || continue; s="$(basename "$pdf")"; s="${s%.*}"; ln -s "$PWD/$R/$s" "$T/root/$s"; done < "$NEW"
 python3 tools/ocr-psm-adjudicate.py "$T/root" --write "$T/new.json" 2>&1 | tail -3

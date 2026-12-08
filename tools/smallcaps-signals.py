@@ -31,7 +31,8 @@ signs (CONFUSE too); the Cyrillic pages (`ocr/runs/OCR-BISCRIPT-LATIN-CENSUS-202
 `<dir>/SUMMARY.md`: pages by flagged words, snippets, sheets, tokens and the week's share; by title; the census's pages
 (3+ telltale words) against the rest.
 SELECT: from a pages run (--dir), the pages with --min or more words of tier --tier, less the pages the register
-(`ocr/VISION-REGISTER.tsv`) shows read whole by vision, keyed by hand or already snippeted, the born-digital pages, and pages with 5+ words of Cyrillic read as Latin (CYR); --out a pages file for
+(`ocr/VISION-REGISTER.tsv`) shows read whole by vision, keyed by hand or already snippeted, the born-digital pages, pages with 5+ words of Cyrillic read as Latin (CYR), and pages a quarter or more
+Japanese (`tools/ocr-jpn.py`'s blocks, `tools/ocr_second_scripts.py`; since 2026-11-20); --out a pages file for
 `ocr-name-crops.py build --pages-file … --tier N`.
 TIERS: from a pages run (--dir), each tier's catch on the test's heavy garbles and its cost scaled to the corpus.
 WRITE-SET: test, confuse, tiers, select: --out (create-only). pages: <dir> (new, or --resume): PAGES.tsv, PROGRESS.txt, SUMMARY.md.
@@ -40,6 +41,8 @@ Reads only otherwise.
 import argparse, collections, csv, difflib, glob, importlib.util, os, re, sys, time, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ocr_second_scripts as SS   # the Japanese pages, for select (2026-11-20)
 G = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza")
 _s = importlib.util.spec_from_file_location("nc", os.path.join(HERE, "ocr-name-crops.py"))
 NC = importlib.util.module_from_spec(_s); _s.loader.exec_module(NC)
@@ -436,6 +439,11 @@ def select(a):
         # advertisements, «XYpHanb», «MOCxKBa»): 8+ such words on the page (CYR, above)
         if sum(1 for t in page_text(*k).split() if cyr_word(t)) >= 8:
             skipped["Cyrillic read as Latin"] += 1; continue
+        # JAPANESE (2026-11-20, the Japanese route of cupel24b; the run sheet's C7b.2a «Not built yet»): a page whose
+        # Japanese blocks (tools/ocr-jpn.py) cover a quarter or more of its text area; its Latin reading of the Japanese
+        # sets off the signs (as on *Vivis, vojaĝis, verkis*). A page with a little Japanese keeps its Esperanto names.
+        if SS.jpn_share(os.path.join(R_, k[0]), k[1]) >= SS.JPN_SHARE:
+            skipped["Japanese"] += 1; continue
         # a page read whole by vision or keyed by hand: never; snippeted «every candidate» (the 2026-10-24 runs, wider than
         # any tier) or at this tier or a looser one: not again
         if k in done and not (a.whole_unrostered and done[k].startswith("names")):   # snippets do not stop a whole read

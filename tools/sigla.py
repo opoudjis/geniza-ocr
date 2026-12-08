@@ -1,7 +1,7 @@
 """The sigla: the register (profiles/SIGLA.tsv) and the place rules (profiles/SIGLA-PLACES.tsv), read for
 tools/fact-labels.py and tools/sigla-propose.py (2026-10-24; the editor).
 
-    head(key) -> (the label's head, «AmEsp 1910.3»; the work's entry; why there is none)"""
+    head(key) -> (the label's head, «AmEsp 1910.3»; the work's entry; why there is none); key may be «KEY@pdf:N»"""
 import os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,15 +14,40 @@ def rows(path):
     head = lines[0].split("\t")
     return [dict(zip(head, l.split("\t"))) for l in lines[1:] if l.strip()]
 
+# A PLACE BY PDF RANGE (Miles, 2026-11-23; the editor 13:2x: the NY label is about where the copy came from, but the pages must definitely go by printed page number, and he told them to build it): one item that binds several parts, each with its own
+# paging (the NYPL volume of the Esperantista Dokumentaro, Kajeroj 18 to 31), gets its place from the PDF page as well as
+# the key. A rule's pattern may end in « @pdf A-B»: it applies only to a line whose PDF page lies in A-B. The label
+# still cites the printed page; the range only picks the part. A key qualified «KEY@pdf:N» (tools/fact-labels.py, for a
+# work with such rules) carries the page here; a rule with no range is the fallback.
+PDFRANGE = re.compile(r"^(.*?)\s+@pdf\s+(\d+)-(\d+)\s*$")
+QUAL = re.compile(r"^(.*)@pdf:(\d+)$")
+
+def rule_of(r):
+    """A place row as (pattern, template, (A, B) or None)."""
+    m = PDFRANGE.match(r["pattern"])
+    if m: return re.compile(m.group(1)), r["template"], (int(m.group(2)), int(m.group(3)))
+    return re.compile(r["pattern"]), r["template"], None
+
+def split_key(key):
+    """(the item key, its PDF page or None) of a key that may be qualified «KEY@pdf:N»."""
+    m = QUAL.match(key)
+    return (m.group(1), int(m.group(2))) if m else (key, None)
+
 _S = None
 def load():
-    """[(match, row, [(pattern, template)])], every row of the register with its place rules, signed or not."""
+    """[(match, row, [(pattern, template, range)])], every row of the register with its place rules, signed or not."""
     global _S
     if _S is None:
         pl = {}
-        for r in rows(PLACES): pl.setdefault(r["siglum"], []).append((re.compile(r["pattern"]), r["template"]))
+        for r in rows(PLACES): pl.setdefault(r["siglum"], []).append(rule_of(r))
         _S = [(re.compile(r["match"]), r, pl.get(r["siglum"], [])) for r in rows(SIGLA)]
     return _S
+
+def paged(key):
+    """True where the work that takes the key has a place rule by PDF range for it."""
+    for rx, _r, rules in load():
+        if rx.search(key): return any((rng or t.startswith(ISSUE) or t.startswith("{number}|")) and p.search(key) for p, t, rng in rules)
+    return False
 
 def helpers(s):
     s = re.sub(r"\{int:0*(\d+)\}", r"\1", s)
@@ -30,24 +55,144 @@ def helpers(s):
     s = re.sub(r"\{up:([^}]*)\}", lambda m: m.group(1).upper(), s)
     return re.sub(r"\{cap:([^}]*)\}", lambda m: "-".join(w.capitalize() for w in m.group(1).split("-")), s)
 
-def place(key, rules):
-    """The place a work's rules give a key: (text, joined), or None where the work has rules and none matches."""
+# THE ISSUE BY ITS MASTHEAD (2026-11-28; the editor 2026-10-27 on the labels' ANNO file numbers and 50-page pieces: he asked for confirmation that these were being ranked below the actual issues, asked whether the same preference for actual issues applied here too; 2026-11-28: approved going ahead with Rondiranto): a template
+# written «{issue}|FALLBACK» gives the issue's year and month as the harvest dates the line's page by its masthead
+# (harvest-facts.py issue_date(), ISSUE-DATES.tsv where the pattern fails): «1903.8», a double number «1903.8-9»; the
+# FALLBACK (the file's number, the piece) only where no month is read. Such a key is qualified «KEY@pdf:N» (paged()).
+ISSUE = "{issue}|"
+_HF = None
+def issue_label(key, pdf):
+    global _HF
+    if pdf is None: return None
+    if _HF is None:
+        import importlib.util
+        s = importlib.util.spec_from_file_location("harvest_facts", os.path.join(ROOT, "tools", "harvest-facts.py"))
+        _HF = importlib.util.module_from_spec(s); s.loader.exec_module(_HF)
+    item = (table().get(key) or {}).get("item") or key     # the harvest dates by the item's file name (ANNO_e1v_19030058), not its key
+    d = _HF.issue_date(f"- $$$ X $$$ **x** · {{x}} · {item}, PDF {pdf} · [G] · 📣 (x)")
+    if not d or not d[1]: return None
+    y, a, b = d
+    return f"{y}.{a}" + (f"-{b}" if b and b != a else "")
+
+# THE ISSUE BY ITS NUMBER (2026-12-03, Ezri, smelt batch 5's S5; the editor): a
+# template written «{number}|…» gives a bound volume's page the number of the issue it belongs to, as the single-issue
+# copies of the same journal are cited («BelgSon 1908.87» from either copy, not «1908.6», which in 1907-1909 covers two
+# issues and in 1903 met the copies' «1903.5», n005 of January). The number is read off the issue-date register
+# (profiles/ISSUE-DATES.tsv), whose row in force for the page names the copy it matches («the same issue as
+# LaBelgaSonorilo_1908_n087_jun»); a row that names none (a dateline read by OCR) takes the one copy of its month, where
+# the month has one; else the rest of the template («{issue}|…», the month).
+# … AND FIRST BY THE MASTHEAD'S OWN NUMBER (2026-12-08, Miles; the build debt m14, the smelt runbook's batch 6 (a) and
+# batch 9 (b)): a journal filed in pieces that are not its issues (Lingvo Internacia's 50-page pieces, Pola Esperantisto's
+# ANNO files of several issues) has the printed number of each page's issue in profiles/ISSUE-NUMBERS.tsv
+# (tools/issue-numbers.py, from the mastheads): «LInt 1903.12», not the piece's «1903.7». A row «?» (a number missed)
+# gives none, and the template's fallback stands.
+NUMBER = "{number}|"
+CNAME = re.compile(r"^([A-Za-z]+)_(\d{4})_n(\d+)(?:-(\d+))?_([a-z]+)")
+MON = dict(jan=1, feb=2, mar=3, apr=4, maj=5, jun=6, jul=7, aug=8, sep=9, okt=10, nov=11, dec=12)
+_REG = None
+_NUMS = None
+def masthead_number(item, pdf):
+    """«1903.12» for a page of ITEM by profiles/ISSUE-NUMBERS.tsv; «?» where its row is «?»; None where no row covers it."""
+    global _NUMS
+    if _NUMS is None:
+        _NUMS = {}
+        p = os.path.join(G, "profiles", "ISSUE-NUMBERS.tsv")
+        if os.path.exists(p):
+            for l in open(p, encoding="utf-8"):
+                r = l.rstrip("\n").split("\t")
+                if l.startswith("#") or len(r) < 4 or not r[1].isdigit(): continue
+                _NUMS.setdefault(r[0], []).append((int(r[1]), r[2], r[3]))
+    rs = [r for r in _NUMS.get(item, []) if r[0] <= pdf]
+    if not rs: return None
+    _p, y, n = max(rs, key=lambda r: r[0])
+    return "?" if n == "?" else f"{y}.{n}"
+
+def issue_number(key, pdf):
+    global _REG
+    if pdf is None: return None
+    mn = masthead_number((table().get(key) or {}).get("item") or key, pdf)
+    if mn: return None if mn == "?" else mn
+    if _REG is None:
+        reg, months = {}, {}
+        for l in open(os.path.join(G, "profiles", "ISSUE-DATES.tsv"), encoding="utf-8"):
+            r = l.rstrip("\n").split("\t")
+            if l.startswith("#") or len(r) < 3 or not r[1].strip().isdigit(): continue
+            reg.setdefault(r[0], []).append((int(r[1]), r[2], r[4] if len(r) > 4 else ""))
+        for it in (table_items() or []):
+            m = CNAME.match(it)
+            if m: months.setdefault((m.group(1), int(m.group(2)), MON.get(m.group(5)[:3])), set()).add((m.group(2), m.group(3), m.group(4)))
+        _REG = (reg, months)
+    reg, months = _REG
+    item = (table().get(key) or {}).get("item") or key
+    rs = [r for r in reg.get(item, []) if r[0] <= pdf]
+    if not rs: return None
+    p0, date, note = max(rs, key=lambda r: r[0])
+    def lab(y, n, n2): return f"{y}.{int(n)}" + (f"-{int(n2)}" if n2 else "")
+    m = re.search(r"same issue as ([A-Za-z]+)_(\d{4})_n(\d+)(?:-(\d+))?_", note)
+    if m: return lab(m.group(2), m.group(3), m.group(4))
+    # a dateline row: (a) the next row, if it starts within three pages and is of the same month, names the issue (the
+    # text check placed the issue's start a page or two after its dateline: «3 Februaro 1907» on PDF 135, n055 from 137);
+    # (b) else the one copy of the month, a number filed under two months not counted (n139 «jan» and «feb», 1911)
+    nx = sorted((r for r in reg.get(item, []) if p0 < r[0] <= p0 + 3), key=lambda r: r[0])
+    if nx and nx[0][1].strip() == date.strip() and (m := re.search(r"same issue as ([A-Za-z]+)_(\d{4})_n(\d+)(?:-(\d+))?_", nx[0][2])):
+        return lab(m.group(2), m.group(3), m.group(4))
+    prefs = {mm.group(1) for _p, _d, nt in reg.get(item, []) for mm in [re.search(r"same issue as ([A-Za-z]+)_\d{4}_n", nt)] if mm}
+    dm = re.match(r"(\d{4})-(\d\d)$", date.strip())
+    if len(prefs) == 1 and dm:
+        pf = prefs.pop()
+        c = months.get((pf, int(dm.group(1)), int(dm.group(2))), set())
+        twice = {x for (p_, y_, mo_), s in months.items() if p_ == pf and mo_ != int(dm.group(2)) for x in s}
+        c = {x for x in c if x not in twice}
+        if len(c) == 1: return lab(*next(iter(c)))
+    return None
+
+def table_items():
+    """Every item of the item table (OCR-ITEM-TABLE.tsv), for the issue copies' numbers."""
+    p = os.path.join(G, "OCR-ITEM-TABLE.tsv")
+    if not os.path.exists(p): return []
+    return [l.split("\t", 1)[0] for l in open(p, encoding="utf-8") if not l.startswith("#") and not l.startswith("item\t")]
+
+def place(key, rules, pdf=None):
+    """The place a work's rules give a key (and, for a rule by PDF range, its PDF page): (text, joined), or None where
+    the work has rules and none matches. A rule is (pattern, template) or (pattern, template, range)."""
     if not rules: return ("", False)
-    for rx, t in rules:
+    for rule in rules:
+        rx, t = rule[0], rule[1]
+        rng = rule[2] if len(rule) > 2 else None
+        if rng and (pdf is None or not rng[0] <= pdf <= rng[1]): continue
         m = rx.search(key)
+        if m and t.startswith(NUMBER):
+            il = issue_number(key, pdf)
+            if il: return (il, False)
+            t = t[len(NUMBER):]
+        if m and t.startswith(ISSUE):
+            il = issue_label(key, pdf)
+            if il: return (il, False)
+            t = t[len(ISSUE):]
         if m:
             p = helpers(m.expand(t))
             return (p[1:], True) if p.startswith("~") else (p, False)
     return None
 
 def head(key):
+    key, pdf = split_key(key)
     for rx, r, rules in load():
         if not rx.search(key): continue
         if r.get("status") != "signed": return None, r.get("entry", ""), f"siglum {r['siglum']} not signed"
-        p = place(key, rules)
+        p = place(key, rules, pdf)
         if p is None: return None, r.get("entry", ""), f"no place rule of {r['siglum']} matches"
         txt, joined = p
-        return r["siglum"] + (txt if joined else (" " + txt if txt else "")), r.get("entry", ""), ""
+        sig, entry = r["siglum"], r.get("entry", "")
+        # A SIGLUM BY PDF RANGE (2026-12-08, Miles; the editor 19:2x, the build-debt review's sigla (a): our second
+        # copy of Privat's Historio, «338579940-…», binds vol. 1 (1923) and from PDF 41 vol. 2 (1927), and all its lines took
+        # Priv1923): a place template «=OTHER» or «=OTHER place» gives the lines of its range another signed siglum, with
+        # that siglum's entry; a rule with no range is still the fallback for the rest of the item
+        if txt.startswith("="):
+            sig, _, txt = txt[1:].partition(" "); joined = False
+            o = next((r2 for _rx, r2, _ru in load() if r2["siglum"] == sig), None)
+            if not o or o.get("status") != "signed": return None, entry, f"siglum {sig} (by PDF range) not signed"
+            entry = o.get("entry", "")
+        return sig + (txt if joined else (" " + txt if txt else "")), entry, ""
     return None, "", "no siglum"
 
 # THE ONLINE LOCATION (2026-10-25, the editor

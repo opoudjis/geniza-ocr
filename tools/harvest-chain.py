@@ -7,8 +7,16 @@ assembly, over more than one dowse pass, so that nothing is left half done for t
     tools/harvest-chain.py next NAME [--run RUN_ID] [--picard]
     tools/harvest-chain.py status
 
+ONE HARVEST A CHAIN (2026-12-01; the editor):
+only the last stage harvests; each «the harvest» below before it is a check of each source's facts file alone
+(`harvest-facts.py --check --quiet --only-source SRC`, nothing written), the harvest's followers left to the last.
+`start --stage-harvests` keeps a harvest at every stage's end.
+
 The stages, each for every source of the chain, the harvest once at a stage's end (never once a source):
-  assemble       each source `dowse-facts-assemble.py SRC --after-readers TAG --until 8b`; the harvest; each source's
+  assemble       each source `dowse-facts-assemble.py SRC --after-readers TAG --until 8b`; the fold (the names
+                 ungarbled, the dress runbook's 10e: scored over every facts file, the folds at +1 into the chain's
+                 sources, those reassembled; `start --no-fold` without); the harvest (one harvest a
+                 chain: the check, then every source's 9c); each source's
                  dedupe brief. → WAIT go: the dedupe, one workflow for all (dowse/chains/NAME-dedupe.json).
   dedupe         after its run (`next --run`): each `--after-dedupe TAG RUN --no-harvest` (the rows, reassembly, the
                  undated list and brief, the accuracy sample and brief); the harvest. → WAIT go: the undated pass and the
@@ -105,15 +113,43 @@ def par(c, jobs, picard=False):
     return outs
 
 NOHV = False   # next --no-harvest: the stage's harvest left to another chain's, one harvest for both (2026-10-28)
-def harvest(c):
+# ONE HARVEST A CHAIN (2026-12-01; the editor, harvests are expensive and keep the other tools from running, to Ezri's question «The chain's design», then he told Ezri to go ahead and build it): a batch's chain harvested
+# four times (assemble, dedupe, written, finish), about 13 minutes each with every other tool held off. The legiloj between
+# read the sources' facts files and pages, never the profiles, and the dedupe, undated and page-look briefs are built from
+# the facts files; so only the last stage harvests, and its missing-facts report still compares with the profiles before
+# the batch. A stage before it checks each source's facts file instead (`harvest-facts.py --check --quiet --only-source`:
+# the format scan, nothing written), and the harvest's followers wait for the one harvest. A chain started with
+# --stage-harvests keeps the old way.
+def one_harvest(c): return not c.get("stage_harvests")
+
+def check(c):
+    """A stage's check in place of its harvest: each source's facts file scanned alone, side by side; nothing written."""
+    jobs = [(f"{s}: the check (no harvest: one harvest a chain, at its end)",
+             [os.path.join(T, "harvest-facts.py"), "--check", "--quiet", "--only-source", s])
+            for s in c["sources"] if has(os.path.join(G, "profiles", "by-source", f"{s}-dowse.md"))]
+    par(c, jobs)
+    log(c, f"the harvest: left to the chain's last stage (one harvest a chain); {len(jobs)} sources checked")
+    c.setdefault("harvests", []).append(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {c['stage']}: no harvest (one a chain), {len(jobs)} sources checked")
+
+def harvest(c, final=False):
     """The stage's one harvest, and what follows every harvest (the dowsed list, the items' online locations, the sigla
-    page), as the after-modes run them."""
+    page), as the after-modes run them. Under one harvest a chain, only the last stage's (final) harvests; the others check."""
+    if one_harvest(c) and not final:
+        return check(c)
     if NOHV:
         log(c, "the harvest: left to another chain's (next --no-harvest)")
         c.setdefault("harvests", []).append(f"{datetime.datetime.now():%Y-%m-%d %H:%M} {c['stage']}: left to another chain's harvest"); return
     # no separate check first (2026-11-06; the editor): the harvest scans as --check does and
     # refuses to write on a format error
     out = run(c, "the harvest", [os.path.join(T, "harvest-facts.py"), "--quiet"])
+    # THE MISSING-FACTS REPORT KEPT (2026-11-27, Miles; the editor): each
+    # harvest's report compares with the profiles just before it, so the next harvest's overwrote the list; a dated copy
+    # of every one, create-only, beside it
+    mf = os.path.join(G, "profiles", "build", "MISSING-FACTS-LATEST.md")
+    if not DRY and os.path.exists(mf):
+        import shutil
+        keep = os.path.join(G, "profiles", "build", f"MISSING-FACTS-{datetime.datetime.now():%Y-%m-%d-%H%M}-{c['name']}.md")
+        if not os.path.exists(keep): shutil.copy2(mf, keep); log(c, f"the missing-facts report kept: {os.path.relpath(keep, ROOT)}")
     run(c, "the dowsed list", [os.path.join(T, "dowse-done.py")])
     run(c, "the fold candidates", [os.path.join(T, "name-fold-candidates.py"), "--write"])
     run(c, "the same acts: the candidate disputes", [os.path.join(T, "same_act.py"), "--write"])
@@ -141,6 +177,40 @@ def D(src): return os.path.join(G, "dowse", src)
 def has(p): return DRY or os.path.exists(p)   # a dry run shows every source's every step
 def tg(c, s): return c.get("tags", {}).get(s, c["tag"])   # a SOURCE@TAG's own tag, else the chain's
 
+# THE FOLD, A STEP OF THE CHAIN (2026-12-08, Miles; build debt r26, the dress runbook's 10e «Not built yet»: «the fold as a
+# step of the assembler itself in every dress (now run by hand after assembly) and as a stage of the chain»): after the
+# assembly, before the check and the dedupe briefs, so that the briefs and the harvest see the folded heads. The heads and
+# the list names scored over every facts file (a fold's targets are every file's heads), the folds at +1 or more written as
+# «legita» rename rows into the chain's own sources' configs only (`apply-scored --sources`; the editor's bar, 2026-10-29
+# and -30, written without review; another source's folds left to the next pass over every file), and the sources that
+# took rows reassembled. Its files tagged ‹chain›-fold; one already written is not written again (a chain run again after a
+# stop, whose assemble stage reassembles every source anyway). `start --no-fold` leaves it out.
+def fold(c):
+    if c.get("no_fold"): log(c, "the fold: left out (start --no-fold)"); return
+    t = f"{c['name']}-fold"
+    UG = os.path.join(T, "name-ungarble.py")
+    facts = sorted(glob.glob(os.path.join(G, "profiles", "by-source", "*-dowse.md")))
+    def sc(kind): return os.path.join(G, "dowse", f"NAME-UNGARBLE-SCORES-{kind}-{t}.tsv")
+    def fresh(p): return DRY or not os.path.exists(p)
+    if fresh(sc("HEADS")): run(c, f"the fold: the heads scored over every facts file ({len(facts)})", [UG, "score", *facts, "--tag", t])
+    if fresh(sc("LISTS")): run(c, "the fold: the list names scored", [UG, "score", *facts, "--lists", "--tag", t])
+    def renames():
+        n = {}
+        for s in c["sources"]:
+            p = os.path.join(D(s), "facts-config.json")
+            n[s] = len(json.load(open(p, encoding="utf-8")).get("rename", [])) if os.path.exists(p) else 0
+        return n
+    before = {} if DRY else renames()
+    if fresh(os.path.join(G, "dowse", f"NAME-UNGARBLE-APPLY-SCORED-{t}.md")):
+        run(c, "the fold: the folds at +1 written, the chain's sources only", [UG, "apply-scored", sc("HEADS"), sc("LISTS"), "--min", "1",
+                                                                                 "--tag", t, "--sources", ",".join(c["sources"]), "--write"])
+    if DRY: return
+    after = renames()
+    took = [s for s in c["sources"] if after[s] > before.get(s, 0)]
+    if took: par(c, [(f"{s}: reassembled with its folds", [ASM, s, "--replace"]) for s in took])
+    log(c, f"the fold: {sum(after[s] - before.get(s, 0) for s in took)} «legita» rename rows in {len(took)} of the chain's sources"
+           + (", reassembled" if took else "") + f" (dowse/NAME-UNGARBLE-APPLY-SCORED-{t}.md)")
+
 def stage_assemble(c):
     """The assembler's own batch form (2026-10-23): each source to 8b, one `--from 9a` (the harvest and what follows it,
     and that source's dedupe brief), `--from 9c` for the others (their dedupe briefs and workflow files)."""
@@ -158,17 +228,28 @@ def stage_assemble(c):
         else:
             jobs.append((f"{s}: assembled to 8b", [ASM, s, "--after-readers", tg(c, s), "--until", "8b"]))
     par(c, jobs)
-    out = run(c, f"{first}: the harvest, for all (9a)", [ASM, first, "--after-readers", tg(c, first), "--from", "9a"])
-    miss = next((l for l in out.split("\n") if "9b, the harvest" in l), "")
-    c.setdefault("harvests", []).append(f"{datetime.datetime.now():%Y-%m-%d %H:%M} assemble: {miss[:120]}")
+    fold(c)
+    if one_harvest(c):
+        # no harvest here (one harvest a chain): every source checked, then every source's dedupe brief (9c), the first too
+        check(c); rest = c["sources"]
+    else:
+        out = run(c, f"{first}: the harvest, for all (9a)", [ASM, first, "--after-readers", tg(c, first), "--from", "9a"])
+        miss = next((l for l in out.split("\n") if "9b, the harvest" in l), "")
+        c.setdefault("harvests", []).append(f"{datetime.datetime.now():%Y-%m-%d %H:%M} assemble: {miss[:120]}")
     jobs = []
     for s in rest:
         # (2026-11-01, books-2026-11-01r: the prose books' 9c at their own tag refused, its log there since the chain before)
         if s in again: log(c, f"{s}: the dedupe brief (9c) already written at {tg(c, s)}, its dedupe asked: skipped"); continue
         jobs.append((f"{s}: the dedupe brief (9c)", [ASM, s, "--after-readers", tg(c, s), "--from", "9c"]))
     par(c, jobs)
-    # a redowse writes no dedupe brief here: the alignment (D6c step 10) comes first, by hand
-    c["align"] = [s for s in c["sources"] if s not in again and not has(os.path.join(D(s), f"workflow-dedupe-{tg(c, s)}.json"))]
+    # a redowse writes no dedupe brief here: the alignment (D6c step 10) comes first, by hand. A source whose 9c found no
+    # pair («no pair left to ask») has no dedupe workflow either, and is not a redowse (2026-11-12, chain harvest-2026-11-12t:
+    # ten first dowses with no pairs listed for the alignment)
+    def no_pairs(s):
+        return any("no pair left to ask" in open(lp, encoding="utf-8").read()
+                   for lp in glob.glob(os.path.join(D(s), f"after-readers-{tg(c, s)}*.log")))
+    c["align"] = [s for s in c["sources"] if s not in again and not has(os.path.join(D(s), f"workflow-dedupe-{tg(c, s)}.json"))
+                  and not no_pairs(s)]
     if c["align"]: log(c, f"no dedupe workflow (a redowse: the alignment, D6c step 10, first): {', '.join(c['align'])}")
     p = pool(c, "dedupe", [os.path.join(D(s), f"workflow-dedupe-{tg(c, s)}.json") for s in c["sources"] if s not in again])
     c["stage"] = "dedupe" if p else "dedupe-none"
@@ -205,6 +286,9 @@ def stage_dedupe(c, rid, picard):
         # source whose after-dedupe log exists resumes after its last step with output, and one past d10 is skipped
         nxt = resume_after_dedupe(s, tg(c, s))
         if nxt == "done": log(c, f"{s}: after the dedupe already done (its log to d10): skipped"); continue
+        # a source with no dedupe reader never resumes before d7 (2026-11-11: Clark's empty «-from-d7» log sent it to d1,
+        # which has no agents file of its own to find)
+        if nxt and not own and DSTEPS.index(nxt) < DSTEPS.index("d7"): nxt = "d7"
         if nxt: frm = ["--from", nxt]
         jobs.append((f"{s}: after the dedupe" + (f" (resumed {nxt})" if nxt else ""), [ASM, s, "--after-dedupe", tg(c, s), rid, "--no-harvest"] + frm))
     par(c, jobs, picard)
@@ -215,14 +299,27 @@ def stage_dedupe(c, rid, picard):
     c["stage"] = "undated" if p else "written"
 
 def stage_undated(c, rid, picard):
-    # the one run's agents files, every source's at once (the per-source modes accept the refusal that follows)
-    run(c, "the run's agents files", [os.path.join(T, "workflow-agents.py"), rid, "--write"], picard, ok_codes=(0, 1))
+    # SEVERAL RUNS (2026-11-11: the chain harvest-2026-11-11b's 173 undated and accuracy readers in four launches at once,
+    # each source's readers in one of them): RID may be several run ids joined by «,»; each run's agents files are written,
+    # and each source takes the run that holds its agents file
+    rids = [x for x in rid.split(",") if x]
+    for r_ in rids:
+        # the run's agents files, every source's at once (the per-source modes accept the refusal that follows)
+        run(c, f"the run's agents files ({r_})", [os.path.join(T, "workflow-agents.py"), r_, "--write"], picard, ok_codes=(0, 1))
+    def rid_of(s):
+        # a source whose readers were dealt over several launches (2026-11-12, harvest-2026-11-12t: 181 readers in four
+        # launches round-robin) takes every run holding its agents file, joined by «,» (the assembler files each)
+        mine = [r_ for r_ in rids if has(os.path.join(D(s), f"agents-{r_}.tsv"))]
+        return ",".join(mine) if mine else rids[0]
     for s in c["sources"]:
         if has(os.path.join(D(s), f"workflow-accuracy-{tg(c, s)}.json")) and \
            not has(os.path.join(D(s), f"workflow-undated-{tg(c, s)}.json")):   # the accuracy return alone
-            run(c, f"{s}: the accuracy return filed", [os.path.join(T, "dowse-file-returns.py"), os.path.join(D(s), f"agents-{rid}.tsv")])
+            run(c, f"{s}: the accuracy return filed", [os.path.join(T, "dowse-file-returns.py"), os.path.join(D(s), f"agents-{rid_of(s)}.tsv")])
     us = [s for s in c["sources"] if has(os.path.join(D(s), f"workflow-undated-{tg(c, s)}.json"))]
-    par(c, [(f"{s}: after the undated pass", [ASM, s, "--after-undated", tg(c, s), rid]) for s in us], picard)
+    # a source whose readers span several runs takes them all (2026-11-11: The British Esperantist in six launches)
+    rids_of = lambda s: ",".join(r_ for r_ in rids if has(os.path.join(D(s), f"agents-{r_}.tsv"))) or rids[0]
+    par(c, [(f"{s}: after the undated pass", [ASM, s, "--after-undated", tg(c, s), rids_of(s)]) for s in us
+            if not has(os.path.join(D(s), f"after-undated-{tg(c, s)}.log"))], picard)
     par(c, [(f"{s}: the undated check", [os.path.join(T, "dowse-undated-check.py"), s, tg(c, s), "--n", "40"]) for s in us])
     c["stage"] = "undated-read"
 
@@ -232,7 +329,7 @@ def prep_page(c, s, kept_tag):
     import importlib.util
     ul = os.path.join(G, "profiles", "build", f"UNDATED-{tg(c, s)}-{s}.tsv")
     if not os.path.exists(ul):
-        run(c, f"{s}: the undated list", [os.path.join(T, "harvest-facts.py"), "--check", "--quiet", "--undated", ul])
+        run(c, f"{s}: the undated list", [os.path.join(T, "harvest-facts.py"), "--check", "--quiet", "--undated", ul, "--only-source", s])   # its own file only (2026-11-24)
     # the kept rows re-keyed to the lines' current locators first (2026-10-28: Progreso's keys had gone stale with the
     # reassemblies since its undated pass, 49 of 468 found, so the first chain prepared 40 of the 486 owed page looks)
     run(c, f"{s}: the kept rows re-keyed", [os.path.join(T, "dowse-undated.py"), "rekey", s, "--write"])
@@ -251,16 +348,25 @@ def stage_written(c, sfx=""):
         has(p) and f"{tg(c, s)}{sfx}" in open(p, encoding="utf-8").read() for p in (os.path.join(D(s), "DECISIONS.tsv"), os.path.join(D(s), "UNDATED-KEPT.tsv")))]
     if unwritten:
         sys.exit("stopped: the dates are not written for " + ", ".join(f"{s} ({tg(c, s)}{sfx})" for s in unwritten) + "; first: tools/dowse-undated.py apply SOURCE TAG[-N] --write, each part")
+    ran = 0   # the sources reassembled here (2026-11-27: finish() harvests only if any)
     for s in c["sources"]:
         tag = f"{tg(c, s)}{sfx}"
         if has(os.path.join(D(s), f"after-undated-{tag}.log")):
-            run(c, f"{s}: after the dates written ({tag})", [ASM, s, "--after-undated-written", tag, "--no-harvest"])
+            # a source this stage has already run (its log written, create-only) is not run again (2026-11-11: the stage
+            # stopped at Espero's Russian side's page brief, and its rerun refused at the first source done); a source
+            # stopped inside the step is finished by hand first (the log names the step)
+            if has(os.path.join(D(s), f"after-undated-written-{tag}.log")):
+                log(c, f"ok  {s}: after the dates written ({tag}): already run, its log kept"); continue
+            run(c, f"{s}: after the dates written ({tag})", [ASM, s, "--after-undated-written", tag, "--no-harvest"]); ran += 1
+    return ran
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
     a1 = sp.add_parser("start"); a1.add_argument("name"); a1.add_argument("tag"); a1.add_argument("sources", nargs="+")
     a1.add_argument("--at", choices=STAGES[:-1], default="assemble"); a1.add_argument("--picard", action="store_true")
+    a1.add_argument("--stage-harvests", action="store_true", help="the old way: a harvest at every stage's end, not one at the chain's")
+    a1.add_argument("--no-fold", action="store_true", help="the assemble stage without the fold (the names ungarbled, 10e)")
     a1.add_argument("--kept-tag", help="with --at page: the page looks still owed from the pass of this tag (UNDATED-KEPT's "
                     "tag column, e.g. 2026-10-27q), prepared under the chain's tag + «p»")
     a2 = sp.add_parser("next"); a2.add_argument("name"); a2.add_argument("--run"); a2.add_argument("--picard", action="store_true")
@@ -281,11 +387,14 @@ def main():
         c = {"name": a.name, "tag": a.tag, "sources": [s.split("@")[0] for s in a.sources], "stage": a.at, "started": f"{datetime.datetime.now():%Y-%m-%d %H:%M}"}
         own = {s.split("@")[0]: s.split("@", 1)[1] for s in a.sources if "@" in s}
         if own: c["tags"] = own
+        if a.stage_harvests: c["stage_harvests"] = True
+        if a.no_fold: c["no_fold"] = True
         if DRY:
             if a.at == "page" and a.kept_tag:
                 for s in c["sources"]: prep_page(c, s, a.kept_tag)
             return walk(c)
         save(c); log(c, f"chain {a.name} started at «{a.at}»: tag {a.tag}, {', '.join(a.sources)}")
+        pending_take(c)
         # the recall comparison comes before the dress (2026-11-05; the editor), so a thin reading costs no dress: said, not refused
         for s in c["sources"]:
             if a.at == "assemble" and not glob.glob(os.path.join(D(s), "recall-compare-*.md")):
@@ -300,6 +409,15 @@ def main():
             c["stage"] = {"undated": "undated", "dedupe": "dedupe", "page": "page"}.get(a.at, a.at)
     else:
         c = load(a.name); st = c["stage"]
+        # NO STAGE PAST AN OPEN MISSING FACT (2026-11-27, Miles; the editor: a reharvest must not be able to wipe out lines a harvest has only just produced, the editor asked for a safeguard on writing): while the harvest's open ledger holds a row, no chain
+        # goes on to its next harvest; each row is found again by a harvest or closed by a ruling first
+        op = os.path.join(G, "profiles", "build", "MISSING-FACTS-OPEN.tsv")
+        if not DRY and os.path.exists(op):
+            n_open = sum(1 for l in open(op, encoding="utf-8").read().split("\n")[1:] if l.endswith("\topen"))
+            if n_open:
+                sys.exit(f"refusing: {n_open} open row(s) in {os.path.relpath(op, ROOT)}, the facts a harvest found missing; "
+                         "read them (profiles/build/MISSING-FACTS-LATEST.md, «Open in the ledger»), then a harvest finds them "
+                         "again or `tools/harvest-facts.py --missing-rule ROW WHY` closes each")
         if st in ("dedupe", "undated", "page") and not a.run: sys.exit(f"the stage «{st}» needs its workflow's run id: next {a.name} --run RUN")
         # a chain stopped in its assemble stage (2026-11-11, harvest-2026-11-11a at its first source's 6b): `next` runs the
         # stage again once the stop is mended; the sources already at 7e are reassembled (--replace), not run again
@@ -311,12 +429,21 @@ def main():
             stage_written(c); harvest(c)
             p = pool(c, "page", [os.path.join(D(s), f"workflow-undated-{tg(c, s)}p.json") for s in c["sources"]])
             c["stage"] = "page" if p else "page-written"
-            if not p:   # no page look anywhere: the last stage at once
-                finish(c)
+            if not p:   # no page look anywhere: the last stage at once (under one harvest a chain, it harvests)
+                finish(c, just_harvested=not one_harvest(c))
         elif st == "page":
+            # several runs, as in the undated stage (2026-11-11: the page look of harvest-2026-11-11b in three launches):
+            # each run's agents files written once, each source given the run that holds its agents file
+            rids = [x for x in a.run.split(",") if x]
+            if len(rids) > 1:
+                for r_ in rids:
+                    run(c, f"the run's agents files ({r_})", [os.path.join(T, "workflow-agents.py"), r_, "--write"], a.picard, ok_codes=(0, 1))
+            rid_of = lambda s: ",".join(r_ for r_ in rids if has(os.path.join(D(s), f"agents-{r_}.tsv"))) or rids[0]
             for s in c["sources"]:
-                if has(os.path.join(D(s), f"workflow-undated-{tg(c, s)}p.json")):
-                    run(c, f"{s}: after the page look", [ASM, s, "--after-undated", f"{tg(c, s)}p", a.run], a.picard)
+                if has(os.path.join(D(s), f"workflow-undated-{tg(c, s)}p.json")) or has(os.path.join(D(s), f"undated-brief-{tg(c, s)}p.md")):
+                    if has(os.path.join(D(s), f"after-undated-{tg(c, s)}p.log")):   # its log create-only: run, or stopped
+                        log(c, f"--  {s}: after the page look: its log exists (run before, or stopped: finished by hand), kept"); continue
+                    run(c, f"{s}: after the page look", [ASM, s, "--after-undated", f"{tg(c, s)}p", rid_of(s)], a.picard)
                     run(c, f"{s}: the page look's check", [os.path.join(T, "dowse-undated-check.py"), s, f"{tg(c, s)}p", "--n", "20"])
             c["stage"] = "page-read"
         elif st == "page-read": finish(c)
@@ -347,12 +474,95 @@ def walk(c):
         on = on or st == c["stage"]
         if on: print("\n" + head); fn()
 
-def finish(c):
-    stage_written(c, "p")
+def set_undated_by_issue(c):
+    """«undated_by_issue» written by the chain (2026-12-08, Miles, Ezri's yes Ezri agreed, but only if all three conditions are met; the dress
+    runbook's «Not built yet»: it was set by hand, source by source). For each source, only when (1) it is a periodical (its
+    brief-config.json has a «journal» setting, or most of its texts are issues of a run: an item's title_key held by two or
+    more items of the item table, as harvest-facts.py's issue_year reads it), (2) its undated pass is done (after-undated-TAG.log), and (3) its page look
+    is done (after-undated-TAGp.log): `"undated_by_issue": true` in its facts-config.json, before the page-written stage
+    reassembles it, and only where the settings re-dump byte for byte (else logged, for a hand edit). Never unset."""
+    import collections, csv as _csv
+    tk = {}
+    with open(os.path.join(G, "OCR-ITEM-TABLE.tsv"), encoding="utf-8") as fh:
+        for r in _csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t"): tk[r["item"]] = (r.get("title_key") or "").strip()
+    n = collections.Counter(v for v in tk.values() if v)
+    for s in c["sources"]:
+        t = tg(c, s); cp = os.path.join(D(s), "facts-config.json"); bc = os.path.join(D(s), "brief-config.json")
+        if not os.path.exists(cp): continue
+        text = open(cp, encoding="utf-8").read(); cfg = json.loads(text)
+        if cfg.get("undated_by_issue"): continue
+        b = json.load(open(bc, encoding="utf-8")) if os.path.exists(bc) else {}
+        texts = b.get("texts", [])
+        issues = sum(1 for x in texts if n.get(tk.get(os.path.basename(x)[:-4], ""), 0) > 1)
+        periodical = bool(b.get("journal")) or (texts and issues * 2 > len(texts))   # a «journal» setting, or most texts issues
+        why = [w for w, ok in (("not a periodical", periodical),
+                               ("its undated pass not done", os.path.exists(os.path.join(D(s), f"after-undated-{t}.log"))),
+                               ("its page look not done", os.path.exists(os.path.join(D(s), f"after-undated-{t}p.log")))) if not ok]
+        if why: log(c, f"{s}: undated_by_issue not set ({'; '.join(why)})"); continue
+        if json.dumps(cfg, ensure_ascii=False, indent=1) != text.rstrip("\n"):
+            log(c, f"{s}: undated_by_issue NOT SET: its facts-config.json does not re-dump byte for byte; set it by hand"); continue
+        cfg["undated_by_issue"] = True
+        if not DRY:
+            open(cp, "w", encoding="utf-8").write(json.dumps(cfg, ensure_ascii=False, indent=1) + ("\n" if text.endswith("\n") else ""))
+        log(c, f"{s}: undated_by_issue set (a periodical; its undated pass and page look done)" + (" [dry run]" if DRY else ""))
+
+def finish(c, just_harvested=False):
+    set_undated_by_issue(c)
+    ran = stage_written(c, "p")
     run(c, "the vision requests", [os.path.join(T, "vision-requests-collect.py")] + [x for t in sorted({tg(c, s) for s in c["sources"]}) for x in ("--kept-tag", t)] + ["--write"]
         + (["--accuracy", c["accuracy_date"]] if c.get("accuracy_date") else []), ok_codes=(0, 1))
-    harvest(c)
+    # NO SECOND HARVEST OVER UNCHANGED FILES (2026-11-27, Miles; the editor: the time a harvest takes gets badly in the way of other work, the editor asked for this to be tested): straight after the written stage's harvest, with no page look, nothing is
+    # reassembled here and the vision requests change no facts file (no harvest tool reads VISION-REQUESTS.tsv). Tested on
+    # b77-78-2026-11-22p: the second harvest wrote 0 of 49,386 profiles, FACTS-LIST.tsv the same 628,971,685 bytes, about
+    # 17 minutes; and its «0 missing» overwrote the first's «11 missing» report
+    if just_harvested and not ran:
+        log(c, "the harvest: not run again (nothing reassembled since the written stage's harvest)")
+        c.setdefault("harvests", []).append(f"{datetime.datetime.now():%Y-%m-%d %H:%M} page-written: not run again, nothing reassembled")
+    else:
+        harvest(c, final=True)
     c["stage"] = "done"
+    if not DRY: stamp_batches(c)
+
+PENDING = os.path.join(CH, "PENDING-DRESS.tsv")
+def pending_take(c):
+    """The chain's (source, tag) pairs out of dowse/chains/PENDING-DRESS.tsv (2026-11-30; dowse-file-returns.py writes a row
+    at each filing, so a filed run stands there until a chain names it)."""
+    if not os.path.exists(PENDING): return
+    keep, gone = [], []
+    for l in open(PENDING, encoding="utf-8"):
+        f = l.rstrip("\n").split("\t")
+        if not l.startswith(("#", "source\t")) and len(f) > 1 and f[0] in c["sources"] and f[1] == tg(c, f[0]): gone.append(f"{f[0]}@{f[1]}"); continue
+        keep.append(l)
+    if gone:
+        open(PENDING, "w", encoding="utf-8").write("".join(keep)); log(c, f"out of PENDING-DRESS.tsv: {', '.join(gone)}")
+
+def stamp_batches(c):
+    """THE BATCH HEAD CARRIES THE DRESS (2026-11-30; the editor, to the third guard): when a chain ends, each
+    «## Batch N» section of dowse/PICARD-2026-11-11-BATCHES.md whose launch lines name one of its sources at its tag gets
+    «· DRESSED <date> (chain NAME)» at the end of its head, once; the rest of the section untouched."""
+    p = os.path.join(G, "dowse", "PICARD-2026-11-11-BATCHES.md")
+    if not os.path.exists(p): return
+    t = open(p, encoding="utf-8").read()
+    # every «## » section, not only «## Batch N»: split at batch heads alone, a section titled otherwise («## Tiers 2 and
+    # 2b …») fell inside the batch before it, and chain t2pair-2026-11-30 stamped batch 97 for the 17t2 runs (2026-11-30)
+    parts = re.split(r"(?m)^(?=## )", t)
+    pairs = {(s, tg(c, s)) for s in c["sources"]}
+    # a joined tag stands for the runs it joins (Kovno's 2026-11-30j for batch 67's 2026-11-18ul): the tags its agents table cites
+    for s in c["sources"]:
+        ap_ = os.path.join(D(s), f"agents-{tg(c, s)}.tsv")
+        if os.path.exists(ap_):
+            pairs |= {(s, m) for m in re.findall(r"facts-return-(2026-\d\d-\d\d[a-z0-9]*)-\d+", open(ap_, encoding="utf-8").read())}
+    stamp = f" · DRESSED {datetime.datetime.now():%Y-%m-%d} (chain {c['name']})"
+    hit = []
+    for i, sec in enumerate(parts):
+        if not sec.startswith("## "): continue
+        named = set(re.findall(r'"dir": "[^"]*/dowse/([^"]+)", "tag": "([^"]+)"', sec))
+        if not named & pairs: continue
+        head, _, rest = sec.partition("\n")
+        if f"(chain {c['name']})" in head: continue
+        parts[i] = head + stamp + "\n" + rest; hit.append(head.split(" · ")[0][3:])
+    if hit:
+        open(p, "w", encoding="utf-8").write("".join(parts)); log(c, f"the batch heads stamped DRESSED: {', '.join(hit)}")
 
 def status():
     rows = []
@@ -362,7 +572,14 @@ def status():
         except Exception: continue
         if "stage" not in c: continue
         rows.append(f"| {c['name']} | {c['tag']} | {', '.join(s + ('@' + c['tags'][s] if s in c.get('tags', {}) else '') for s in c['sources'])} | {c['stage']} | {c.get('waits') or '—'} | {(c.get('harvests') or ['—'])[-1]} |")
-    doc = ["# The harvest chains", "", "`[GENERATED by tools/harvest-chain.py status. Do not hand-edit.]`", "",
+    # the open S5 of any smelt at the head (2026-11-13; the editor)
+    sys.path.insert(0, T); import smelt_s5_gate
+    s5 = smelt_s5_gate.status_lines()
+    # the runs filed and in no chain yet (2026-11-30: PENDING-DRESS.tsv, written at each filing)
+    pend = [l.rstrip("\n").split("\t") for l in open(PENDING, encoding="utf-8") if l.strip() and not l.startswith(("#", "source\t"))] if os.path.exists(PENDING) else []
+    pl = (["", f"**Filed, no chain yet: {len(pend)}** (dowse/chains/PENDING-DRESS.tsv; start a chain for each):", ""]
+          + [f"- {f[0]} @{f[1]} (filed {f[2] if len(f) > 2 else '?'})" for f in pend]) if pend else []
+    doc = ["# The harvest chains", "", "`[GENERATED by tools/harvest-chain.py status. Do not hand-edit.]`", "", *s5, *pl, "",
            "| chain | tag | sources | stage | waits on | last harvest |", "|---|---|---|---|---|---|"] + (rows or ["| (none) | | | | | |"])
     open(os.path.join(CH, "STATUS.md"), "w", encoding="utf-8").write("\n".join(doc) + "\n")
     print("\n".join(doc[4:]))

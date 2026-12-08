@@ -144,6 +144,16 @@ def parse(field):
         d = int(m.group(1)) * 10
         return Date("oneof", f"{m.group(1)}X", f"{d:04d}-01-01", f"{d + 9:04d}-12-31", unit="year", words=s)
     if m := re.fullmatch(r"(dum aŭ post|dum aŭ antaŭ|post|antaŭ|dum) (\D.*)", s):
+        # A LAST CLAUSE OF ITS OWN DECIDES (2026-12-04, Ezri, smelt batch 6's S5, javal-B26): «antaŭ pli ol unu jaro, tuj post
+        # la Bulonja kongreso» is after the congress, the «antaŭ» being the writer's distance from it; read by its first word
+        # it was put before ([..1905-08-04]). The clause after the last comma, «(tuj) post|antaŭ|dum … la …», is the relation,
+        # only where the first clause is the writer's distance («antaŭ du jaroj», «antaŭ nelonge», «antaŭ kelkaj jaroj») or an
+        # «antaŭ ol …» clause: «post la kongreso …, antaŭ la forvojaĝo …» and «antaŭ la Dua Mondmilito …, post la milito …» keep
+        # their first word (18 lines of the profiles of 2026-12-03 have two clauses; 13 are distances or «antaŭ ol»).
+        if m.group(1) == "antaŭ" and (c := re.fullmatch(r"((?:pli ol |jam )?(?:\w+ )?(?:jaro|jaroj|monato|monatoj|semajno|"
+                                                       r"semajnoj|tago|tagoj)|nelonge|ol [^,]*), (?:tuj )?(dum aŭ post|dum aŭ "
+                                                       r"antaŭ|post|antaŭ|dum) (la \D.*)", m.group(2))):
+            return Date("event", rel=c.group(2), phrase=c.group(3), words=s)
         return Date("event", rel=m.group(1), phrase=m.group(2), words=s)
     raise ValueError(f"outside the date vocabulary: «{s}»")
 
@@ -215,6 +225,7 @@ def _test():
     assert compatible(parse("verŝajne 1907"), parse("1907-05")) and not compatible(parse("verŝajne 1907"), parse("1908"))
     assert resolve(parse("post la kongreso"), "1905-08-05", "1905-08-12").edtf == "[1905-08-13..]"
     assert resolve(parse("dum aŭ post la kongreso"), "1905-08-05", "1905-08-12").edtf == "[1905-08-05..]"
+    assert resolve(parse("antaŭ pli ol unu jaro, tuj post la Bulonja kongreso"), "1905-08-05", "1905-08-12").edtf == "[1905-08-13..]"
     assert compatible(parse("dum aŭ antaŭ 1905"), parse("1905")) and not compatible(parse("antaŭ 1905"), parse("1905"))
     assert compatible(parse("dum aŭ post 1913-08"), parse("1913-08-24")) and not compatible(parse("post 1913-08"), parse("1913-08-24"))
     print(f"{len(cases)} accepted, {len(bad)} refused, 6 comparisons: {'all pass' if not fails else str(fails) + ' FAILED'}")

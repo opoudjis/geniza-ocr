@@ -302,6 +302,10 @@ def do_corpus(job):
                 return "no image"
             base = pages[n][:-4]
             prev, chain = best_merge(base, w)             # merge onto the previous language's merge
+            # the verdict's reading may be absent (2026-11-14, cupel24a: item-1348 PDF 12, verdict «hr4», no
+            # .hr.psm4.txt on disk): the page is left as it is and counted, not the whole pass ended
+            if not prev and not os.path.exists(base + SUF[w]):
+                return "the verdict's reading absent — not merged"
             a = open(prev or base + SUF[w], encoding="utf-8", errors="ignore").read()
             def read(im):
                 return subprocess.run(["tesseract", im, "stdout", "-l", lang, "--psm", psm,
@@ -474,7 +478,10 @@ def main():
     rows = [r for r in gate if a.main or any(x["lang"] == full for x in r["all_seconds"])
             or full in (TL.languages(r["corpus"]) or ())] if only is None else [r for r in gate if r["corpus"] in only]
     if a.corpus:
-        rows = ([r for r in rows if r["corpus"] in set(a.corpus[1:].split(","))] if a.corpus.startswith("=")   # «=a,b,c»: exact names
+        # «=a|b|c» as well as «=a,b,c» (2026-11-14, cupel24a): an item's name may hold a comma («Por Francujo, per
+        # Esperanto»), which the comma list split in two and so silently left out; a list with «|» in it splits on «|» only
+        sep = "|" if "|" in a.corpus else ","
+        rows = ([r for r in rows if r["corpus"] in set(a.corpus[1:].split(sep))] if a.corpus.startswith("=")   # «=a,b,c»: exact names
                 else [r for r in rows if a.corpus.lower() in r["corpus"].lower()])
     verdicts = {v["page"]: v["winner"] for v in json.load(open(a.verdicts, encoding="utf-8"))}
     pdfs = {os.path.splitext(os.path.basename(l.strip()))[0]: l.strip()

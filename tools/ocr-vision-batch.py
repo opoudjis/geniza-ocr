@@ -138,6 +138,9 @@ def file_return(a):
     for tag, body in blocks.items():
         if tag not in key: continue
         if body.strip() == "NONE": nones.append(tag); continue
+        # a page the reader could not see (vr45 b061, 2026-11-13: «NOT SEEN» had been written as the page's vision
+        # reading, over the OCR): nothing filed; the length check lists it for a reader of its own
+        if body.strip().upper().startswith("NOT SEEN"): nones.append(tag + ":not-seen"); continue
         _, c, p = key[tag][:3]; p = int(p); d = os.path.join(R, c)
         if os.path.exists(os.path.join(d, f"page-{p:04d}.hand.txt")) or os.path.exists(os.path.join(d, f"page-{p:04d}.ruled.txt")): continue
         # --as-add (2026-10-25, small capitals round 1b, b010): a return that cut the prose to «[...]» (a reader's output

@@ -43,6 +43,7 @@ import os, re, sys, glob, json, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import ocr_text_languages as TL   # the language table (2026-10-03)
+import ocr_withdrawn as WD        # the withdrawn pages (2026-12-01, failure map R161: a short item's image check skips them)
 GENIZA = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza")
 ROOT = os.path.join(GENIZA, "sources", "ocr-rendersearch")
 # LOST pages re-read on the editor's rulings and found complete apart from ordinary OCR slips
@@ -58,8 +59,10 @@ PRESENCE_ONLY_NAMED = {
     # cupel18c C11: G5 failed on Internacia Scienca Revuo 1904 alone (8 of 40 contradicted, every LOST page this volume's:
     # its two columns read in alternating blocks); the editor 2026-10-27 13:1x «sign without revuo, then focus on gutter
     # cut, and have it address both ezri and revuo»: presence only until the gutter cut (run sheet C7c.2b) re-reads it and
-    # G5 passes on it
-    "InternaciaSciencaRevuo_1904": "held out of cupel18c's signature: G5 failed on its pages, its columns read out of order, until the gutter cut re-reads it (editor's ruling, 2026-10-27)",
+    # G5 passes on it. LIFTED 2026-11-16 (Miles): the gutter cut re-read it, the wrappers' local threshold and the small-capital
+    # names folded in by chain 2026-11-16-cupel24a-j; a fresh G5 PASSED 0 of 40, names 210/218
+    # (sources/ocr-work/po-review-2026-11-16/g5-revuo-2/); the editor 2026-11-16 11:3x; its wrappers in ADS_EXCLUDED
+    # "InternaciaSciencaRevuo_1904": "held out of cupel18c's signature: G5 failed on its pages, its columns read out of order, until the gutter cut re-reads it (editor's ruling, 2026-10-27)",
     # cupel16 C13, rule 15 (ocr/runs/CUPEL16-RULE15-SECOND-COPIES-2026-10-20.md): temerov's 37-page extract of Couturat–Leau
     # 1903 (the Volapük chapter), wholly within archive.org's copy and no better read; the editor 2026-10-20 14:4x
     # cupel16 C13, rule 15: temerov's Dutch Volapükabled 1884–85, page for page the same run as ÖNB's `volapükabled`
@@ -142,6 +145,27 @@ PRESENCE_ONLY_NAMED = {
     "ANNO_e4c_19130012": "a second copy withdrawn: the ÖNB's copy of this Oficiala Dokumentaro, no gap against ours by text (ocr/runs/COPY-TEXT-MATCH-cupel22-2026-11-05.md; editor's ruling, 2026-11-05)",
     "ANNO_e4c_19130020": "a second copy withdrawn: the ÖNB's copy of this Oficiala Dokumentaro, no gap against ours by text (ocr/runs/COPY-TEXT-MATCH-cupel22-2026-11-05.md; editor's ruling, 2026-11-05)",
     "ANNO_e4c_19140012": "a second copy withdrawn: the ÖNB's copy of this Oficiala Dokumentaro, no gap against ours by text (ocr/runs/COPY-TEXT-MATCH-cupel22-2026-11-05.md; editor's ruling, 2026-11-05)",
+    # 2026-12-01, rule 15 (cupel 26a C13; the editor to the per-issue quality call to
+    # keeping every Bitarkivo copy and deleting only Esperanto-USA copies where equal or covered, 19:4x approved to the 16):
+    # Esperanto-USA's copies of Amerika Esperantisto 1907-1909 where Bitarkivo's copy is as good, issue by issue
+    "AE_1907_jan_21": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1907_v01_n04_jan kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1907_feb_22": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1907_v01_n05_feb kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1907_nov_31": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1907_v02_n04_nov kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_mar_23": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v03_n02_mar kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_maj_25": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v03_n04_maj kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_aŭg_28": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v04_n01_aug kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_sep_29": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v04_n02_sep kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_okt_30": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v04_n03_okt kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1908_dec_32": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1908_v04_n05_dec kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_maj_15": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v05_n04_maj kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_jul_17": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v05_n06_jul kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_aŭg_18": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n01_aug kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_sep_19": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n02_sep kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_okt_20": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n03_okt kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_nov_21": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n04_nov kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    "AE_1909_dec_22": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n05_dec kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
+    # and 20:4x approved to the look's drop candidate: 1908 Feb, its 10 pages all within Bitarkivo's 36 at good quality
+    "AE_1908_feb_22": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, its 10 pages all within Bitarkivo's AmerikaEsperantisto_1908_v03_n01_feb at good quality (ocr/runs/AE-LOOK-2026-12-01.md, ocr/runs/AE-LOOK-2026-12-01b.md; editor's ruling, 2026-12-01)",
 }
 RESIDUAL_LOST = {("oficiala_aldono_4a", 1): "«PARIS» lost, edge speckle"}
 # FALSE BI-SCRIPT MARKS: pages the Russian pass marked bi-script that carry NO Russian on the image. The mark is ignored
@@ -187,6 +211,25 @@ FALSE_BISCRIPT = {
 # the names marked unfindable re-run through tools/ocr-name-search.py, and every empty page seen on the image
 # (vision batches q01–q10: all blank). A G4 fail is then cleared; any other reason still counts.
 NAMELIST_CHECKED = {
+    # the PRESENCE ONLY review (2026-11-17), Kausch's Lised Volapükanas Tala (kausch_lised_vpanas_1901, 162 pages, Dresden 1901),
+    # PRESENCE ONLY on G4 alone (56 after vision): the first name-recall sample (g5-names) failed it 6/20, the worn print's surname
+    # capitals misread in every reading; read whole by vision (vr49, the editor 11:5x), folded in by chain -o; the
+    # fresh sample (the editor 12:5x; sources/ocr-work/po-review-2026-11-16/g5-kausch/, seed 241121, --avoid the first):
+    # 40 pages, 0 contradicted, 400/400 names found
+    "kausch_lised_vpanas_1901": "Kausch's world list of Volapükists (1901), read by vision; G5 on name recall 2026-11-17: 40 fresh pages, "
+                                "0 contradicted, 400/400 names found",
+    # the PRESENCE ONLY review (2026-11-17), the Ruslanda Adresaro (ruslanda.adresaro, 125 pages), PRESENCE ONLY on G4 alone (41);
+    # by precedent (the run sheet's review section, «A list of names»; the editor 2026-10-31), a G5
+    # on name recall: the first sample with Kausch 1901 (sources/ocr-work/po-review-2026-11-16/g5-names/, seed 241119) failed
+    # 7/40, Ruslanda's one contradicted page its PDF 1, the digitiser's colour card over another book's fragments; the fresh
+    # sample of its own (the editor 12:2x; g5-ruslanda/, seed 241120, --avoid the first): 40 pages,
+    # 0 contradicted, 369/370 names found
+    "ruslanda.adresaro": "the Russian Esperantists' address book; G5 on name recall 2026-11-17: 40 fresh pages, 0 contradicted, "
+                         "369/370 names found (a first sample's one contradicted page, PDF 1, is the digitiser's colour card over another book's fragments)",
+    # cupel24a, Bolak's list of adherents (1901, bound in Bollack's Méthode, cut to PDF 330–377: bolak.part), PRESENCE ONLY
+    # on G4 alone (62); the editor 2026-11-14 17:5x: Bolak is wanted for name presence only, handled the way earlier name registers were; C11 (the editor 2026-11-15 15:5x): a G5 of its pages on name recall
+    # (sources/cupel-batch-24a/g5-bolak-b/, seed 241116, class ledger-presence-g4): 40 pages, 0 contradicted, 380/386 names found
+    "bolak.part": "Bolak's list of adherents (1901); G5 on name recall 2026-11-15: 40 pages, 0 contradicted, 380/386 names found",
     # cupel18b, Tutmonda Jarlibro Esperantista 1904–1909, directories of Esperantists and societies, PRESENCE ONLY on G4
     # alone (54–61); the editor 2026-10-26 16:5x (C10: whole-item PRIMARY, lines if C11's name check clears
     # them): a G5 of their pages on name recall (sources/cupel-batch-18b/g5-lists/, seed 2610262, class ledger-presence-g4):
@@ -226,6 +269,20 @@ NAMELIST_CHECKED = {
     "larevuo.1912.0.2": "25 pages transcribed by vision; 33 of 33 lost names found in the transcription",
     "larevuo.1913.0": "2 contents pages transcribed by vision; lost names found in the transcription",
 }
+# A SPELLING NO WORD LIST HOLDS, JUDGED BY A NAME CHECK (the editor 2026-11-17 13:2x,, asked: a line of their own,
+# not the name lists', since these are no name lists). Schleyer's pages print German in his reformed spelling («wont»,
+# «groser», «Poesi»), languages in his world alphabet (the Magnificat pages: Spanish, Hungarian, Russian in Latin letters),
+# Fraktur and Latin facing Volapük; no list on disk scores the first two (`build-volapuk-reformed-lexicon.py` is de Jong's
+# 1931 Volapük), so a well-read page fails G4. The PRESENCE ONLY review's G5 on name recall
+# (sources/ocr-work/po-review-2026-11-16/g5-schleyer/, seed 241122, every page of the eleven): 22 pages, 0 contradicted,
+# 57/58 names found; coverage MINOR on 4, no LOST (`look-rest/FINDINGS.md` § «Schleyer's pages, every part»).
+# A G4 fail is then cleared; any other reason still counts.
+_SCHLEYER = ("Schleyer's reformed spelling or world alphabet, which no word list holds; G5 on name recall 2026-11-17: "
+             "22 pages of 11 items, 0 contradicted, 57/58 names found")
+RESPELLED_CHECKED = {c: _SCHLEYER for c in (
+    "ANNO_e2s_18830055", "sionsharfe_1878_05_b23.part", "sionsharfe_1878_06_b24.part", "sionsharfe_1879_03_b33.part",
+    "sionsharfe_1879_04_b34.part", "sionsharfe_1879_05_b35.part", "sionsharfe_1879_07_b37.part", "sionsharfe_1879_09_b39.part",
+    "sionsharfe_1879_12_b42.part", "sionsharfe_1880_02_b44.part", "sionsharfe_1880_03_b45.part")}
 # 2026-09-29: covers of The Esperantist 1903–04 whose small type (contents, the Hon. Secs.' names and addresses, the
 # correspondence register) the SOURCE SCAN does not resolve: 150 ppi, dark. Vision at 200 dpi and lightened 3x tiles
 # both read under a tenth of it (an internal record, 2026-09-29, not published; vision6). A source-quality loss, not an
@@ -243,6 +300,17 @@ for _p in (50, 495):
 # (and the look itself: an internal record, 2026-09-29, not published). Omitted blank backs are NOT listed
 # (nothing lost, the editor's rule); whole missing issues are series-level gaps, recorded in the register, not here.
 NOT_IN_SCAN = {
+    "ludovikito-ludovikologiaj-biografetoj-1987": "Ludovikito's Ludovikologiaj biografetoj (1987), the book's own printed pp. 270–321 not in the scan: PDF 274 is p. 269, PDF 275 is p. 322, the afterword («postparolo») following on p. 323; two belletristic reprints the editor left out on purpose at scanning, outside the corpus's scope (the editor, 2026-11-22, cupel27b: confirmed as his skip, to be recorded as left out; the reprinted documents' own folios not checked, any gaps in them Ludovikito's own)",
+    # cupel28, the editor 2026-11-28 23:5x (left out on purpose; ocr/method/LACUNAE.tsv, RULED); entered at C12
+    # 2026-11-29 (Miles), missed at the lacuna's ruling
+    "gvidlibro-supera-ekzameno-1979": "the Gvidlibro por supera ekzameno (1979), the book's own printed pp. 279–337 not in the scan: PDF 279 is p. 278, PDF 280 the divider «METODIKO», PDF 281 is p. 338, the section's last page; the Metodiko chapter (teaching methodology) the editor left out on purpose at scanning (the editor, 2026-11-28, cupel28: approved)",
+    "Internacia_oficejo_por_tradukoj_en_esper numero 1": "the Ido office's Unesma Bulteno (N° 1, Nov. 1907), printed p. 16 not in the scan: PDF 20 is p. 15, stopping mid-sentence in «Historique de la Délégation» («Elle contenait la DÉCLARATION»), the issue's own footnote citing «annexe no 2, page 16»; PDF 21 a Flammarion publisher's list; and the folding «Comparaison de Gramatiko da IDO et ESPERANTO» (PDF 3) cut off at its right edge, the errata slip (PDF 4) at its left (the editor, 2026-11-22, cupel27a: recorded as lost; Google holds only this Lyon copy, archive.org none; Gallica and HathiTrust none, the editor's searches)",
+    "ANNO_e7q_19090110": "Japana Esperantisto 1909 n-o 10, printed pp. 139–140 not in the scan: PDF 10 is 138, ending a piece, PDF 11 is 141, opening one, its left column's top torn away; the issue 22 PDF pages against the year's 24 (the editor, 2026-11-21, cupel24b: recorded as a lost leaf; no second copy known, BitArkivo holds covers only)",
+    "LaLangueInternationaleEsperanto_1911_bpt6k1180330s": "the issue of January 1912 (2e année, n° 1), printed pp. 8–9 not in the scan: PDF 27 is p. 7, PDF 30 is p. 10, opening mid-sentence in the F.E.G.B. circular; PDF 28–29 carry February's pp. 8–9, a second copy, withdrawn (the editor, 2026-11-14, cupel24a: recorded as lost; a second copy to be looked for)",
+    "Komerca Bulteno (1911_1-3)": "only the front page of n-ro 1 (April 1911, PDF 1) and of n-ro 2 (July 1911, PDF 2): each breaks off mid-sentence, the rest of both issues not in the scan, n-ro 3 not at all (the editor, 2026-11-14, cupel24a: recorded as lost)",
+    "2858_Gazeto_Andaluzia_1910_n01": "the advertisement pages («Anoncoj» in the cover's contents) not in the scan: the text runs complete to the printer's imprint on PDF 10, 10 pages against the run's 12 (the editor, 2026-11-14, cupel24a: recorded as lost)",
+    "1881_Nova_sento_1910_n.017": "printed pp. 259–262 not in the scan: PDF 6 is 258, breaking off mid-sentence in the Miserere article, PDF 7 is 263, opening mid-story (the editor, 2026-11-14, cupel24a: recorded as lost; a second copy to be looked for)",
+    "SartaStelo_1912_n45_jul": "printed pp. 5–6 not in the scan: PDF 4 is 4, ending a piece, PDF 5 is 7, opening another; a leaf of the 8-page issue (the editor, 2026-11-14, cupel24a: recorded as lost; a second copy to be looked for)",
     "Esperanto-UEA_1940_n486_aug-dec": "printed p. 48 not in the scan: PDF 8 is 47, PDF 9 is 49, opening mid-sentence (the editor, 2026-11-06, cupel23: recorded as lost; another copy would repair it)",
     "LEsperantiste.1907.5": "printed pp. 110–111 (= 370–371) not in the scan; the text breaks off across the gap; the second copy is LEsperantiste.1907.5.1 (Gallica, complete; editor 2026-10-07)",
     "RuslandaEsperantisto1907.5-6": "printed pp. 16–17 not in the scan (the country news jumps from Lapland to Finland); Bitarkivo's scan no longer on archive.org",
@@ -375,6 +443,14 @@ ADS_EXCLUDED = {   # the editor ruled on 2026-10-02 11:1x that the 18 are unambi
     ('ANNO_e5g_19090057', 16),
     ('ANNO_e5g_19090058', 16),
     ('ONB_e6e_19100425', 28),
+    # Internacia Scienca Revuo 1904, the hold lifted 2026-11-16 (the editor 11:3x, on Miles's question: the seven cover pages remain out of the absence findings because their small print is advertising): the seven back wrappers whose
+    # small advertisements the reading lost (sources/ocr-work/po-review-2026-11-16/LOCAL-PAGES-revuo.tsv), and PDF 446, the
+    # volume's last back wrapper (Gaumont, Hachette), the one page the fresh G5 judged LOST, the same kind of page
+    *(('InternaciaSciencaRevuo_1904', p) for p in (49, 85, 121, 157, 193, 229, 337, 446)),
+    # cupel26b (ocr/runs/CUPEL-BATCH-26b-ADLOOK-2026-12-04.md): the Vpakaled 1886 PDF 78 (printed p. 57), the one page of the
+    # 57 looked at that is trade advertising only (a Konstanz weekly's subscription, a Nürnberg bakery); Correspondenz 1889
+    # PDF 4 and 16, judged MUNDANE-AD but carrying Volapük boxes, kept read; the editor 2026-12-04 00:5x
+    ('Vpakaled_1886', 78),
 }
 # A PART exception (approved by the editor, 2026-10-08 02:4x, on a proposal, an internal record, 2026-10-08, not published, (b)): a block
 # on a page that is not in the text, while the rest of the page is (cupel5: a hand-lettered advertisement among kept
@@ -387,6 +463,12 @@ BLOCK_NOT_READ = {
     # but is a mundane ad and not a historical priority; 2026-10-08 02:5x approved entering it here
     ("Esperanto-UEA_1912_n136_dec20.1", 16): "a mundane ad, the hand-lettered «Pelikan» ink advertisement (Günther Wagner, "
         "Hannover; printed page 356),",
+    # cupel24b, 2026-11-21 00:3x, torn leaves seen on the neighbour look (sources/cupel-batch-24b/gap-look/RETURN-r1.md, L01 and
+    # L02): text lost from the paper itself; the editor, asked whether the four pages should be named exceptions: approved
+    ("ANNO_e7q_19090110", 11): "the top half of the left column (torn away; printed page 141),",
+    ("ANNO_e7q_19090110", 12): "the top of the right column (the same torn leaf; printed page 142),",
+    ("ANNO_e7q_19100101", 11): "the line ends of the right column (the leaf torn diagonally at its edge; printed page 7),",
+    ("ANNO_e7q_19100101", 12): "the line starts of the left column (the same torn leaf; printed page 8),",
 }
 # The bi-script items whose Esperanto side is admitted on name recall (the editor 2026-10-13 21:1x; the file's header
 # names the G5): one stem per line, «#» lines a comment.
@@ -435,7 +517,8 @@ def reclassify(c, exc):
         if "Russian scored alone" in e or "both sides pass" in e or (c in RUSSIAN_DOMINANT and "RUSSIAN side only" in e) \
                 or re.match(r"the Latin reading of \d+ Cyrillic page\(s\) p\.", e):
             handling.append(e)
-        elif "cleared by the IMAGE CHECK" in e or e.startswith("NAME LIST checked on NAME RECALL"):
+        elif "cleared by the IMAGE CHECK" in e or e.startswith(("NAME LIST checked on NAME RECALL",
+                                                                  "SPELLING NO WORD LIST HOLDS, checked on NAME RECALL")):
             cleared.append(e)
         elif re.fullmatch(r"\d+ bi-script page\(s\): [A-Za-z/-]+ PRESENCE ONLY; Esperanto gated alone", e) \
                 and c in RUSSIAN_DOMINANT:
@@ -567,6 +650,12 @@ def main():
         if why == "too short to score":   # on the editor's ruling of 2026-09-27 15:35 for an image check — cleared if EVERY page passes it
             base = [int(m.group(1)) for f in glob.glob(os.path.join(d, "page-*.txt"))
                     for m in [re.fullmatch(r"page-(\d+)\.txt", os.path.basename(f))] if m]
+            # A WITHDRAWN PAGE IS NOT CHECKED (Miles 2026-12-01, cupel 26a C9, failure map R161): a page withdrawn
+            # by `ocr/method/DUPLICATE-PAGES.tsv` or `LIBRARY-PAGES.tsv` is emptied and never sent to the sort
+            # (`ocr-g1-sort-build.py` skips it), so waiting for its verdict held Jespersen's card to Janotta PENDING
+            # for its PDF 3, the ÖNB's colour-scale re-shot of PDF 1, withdrawn on the editor's ruling.
+            wd = WD.pages(c)
+            base = [p for p in base if p not in wd]
             vs = [sv.get((c, p)) for p in base]
             if base and all(v in ("NOTHING", "MINOR", "SCRIPT") for v in vs):
                 why = ""
@@ -685,6 +774,10 @@ def main():
             exc.append("NAME LIST checked on NAME RECALL, by the images (" + NAMELIST_CHECKED[c].replace(";", ",") + ")"
                        + (f": {why}, cleared by the NAME CHECK" if g4f else "") + " (editor's ruling 2026-10-01)")
             if g4f: why = ""
+        if c in RESPELLED_CHECKED and why.startswith("fails G4"):   # a spelling no list holds (above): its own words
+            exc.append("SPELLING NO WORD LIST HOLDS, checked on NAME RECALL, by the images ("
+                       + RESPELLED_CHECKED[c].replace(";", ",") + f"): {why}, cleared by the NAME CHECK (editor's ruling 2026-11-17)")
+            why = ""
         if not why and PRESENCE_ONLY_DECLARED.search((c + " " + src.get(c, "")).lower()):   # name OR folder («40» lives in posta-mundi-40/)
             why = "secondary — presence only by the editor's ruling (Posta Mundi, 2026-09-27)"
         if c in PRESENCE_ONLY_NAMED and c not in a.lift:

@@ -59,6 +59,43 @@ def main():
         out = (r.stdout + r.stderr).strip().split("\n")
         print(f"{dest}: {out[-1][:200] if out else '(no output)'}")
     if a.quiet: print(f"{already} already filed")
+    register_pending(a.agents)
+
+# FILING OPENS THE DRESS (2026-11-30; the editor, on three readers' runs found filed and never dressed: he asked how to make sure this does not happen again, given how big the dresses are, then he said yes to both points): a readers' run filed here is written to
+# dowse/chains/PENDING-DRESS.tsv, which tools/harvest-chain.py status shows and tools/dress-gaps.py (in every QUEUE tidy)
+# reports until a harvest chain names the source at that tag (harvest-chain.py start takes the row out). Only a dowse
+# folder's agents-<TAG>.tsv with a date tag and facts returns counts; a row already there, or a chain already naming the
+# run, is left as it is.
+def register_pending(agents):
+    import datetime, json
+    ap_ = os.path.abspath(agents)
+    src, fn = os.path.basename(os.path.dirname(ap_)), os.path.basename(ap_)
+    m = re.match(r"agents-(2026-\d\d-\d\d[a-z0-9]*)\.tsv$", fn)
+    if not m or os.path.dirname(os.path.dirname(ap_)) != os.path.join(G, "dowse"): return
+    tag = m.group(1)
+    if re.search(r"probe|dedupe|undated|accuracy|page|recall|check", tag, re.I): return
+    # a recall sample's second reading (`dowse-recall.py parts`, its tag the stage's plus «r»: 2026-11-25fr) is no run to
+    # dress: its own recall-<TAG>.md marks it (2026-12-01, chain b85-89's twelve samples were written here as pending)
+    if os.path.exists(os.path.join(os.path.dirname(ap_), f"recall-{tag}.md")): return
+    if not any(f"facts-return-{tag}-" in l for l in open(ap_, encoding="utf-8") if not l.startswith("#")): return
+    ch = os.path.join(G, "dowse", "chains")
+    for f in glob.glob(os.path.join(ch, "*.json")):
+        try: c = json.load(open(f, encoding="utf-8"))
+        except Exception: continue
+        if isinstance(c, dict) and src in [s.split("@")[0] for s in c.get("sources", [])] and (c.get("tags") or {}).get(src, c.get("tag")) == tag:
+            print(f"dress: the chain {c.get('name')} names {src} @{tag} already"); return
+    p = os.path.join(ch, "PENDING-DRESS.tsv")
+    have = open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+    if f"\n{src}\t{tag}\t" in "\n" + have:
+        print(f"dress: {src} @{tag} pending already in dowse/chains/PENDING-DRESS.tsv"); return
+    os.makedirs(ch, exist_ok=True)
+    with open(p, "a", encoding="utf-8") as fh:
+        if not have:
+            fh.write("# PENDING DRESS: readers' runs filed and no harvest chain yet (tools/dowse-file-returns.py writes a row at each "
+                     "filing; tools/harvest-chain.py start takes it out; tools/dress-gaps.py reports what stands). Ezri, 2026-11-30.\n"
+                     "source\ttag\tfiled\tagents\n")
+        fh.write(f"{src}\t{tag}\t{datetime.datetime.now():%Y-%m-%d %H:%M}\t{os.path.relpath(ap_, ROOT)}\n")
+    print(f"dress: {src} @{tag} PENDING: start its harvest chain (dowse/chains/PENDING-DRESS.tsv)")
 
 if __name__ == "__main__":
     main()

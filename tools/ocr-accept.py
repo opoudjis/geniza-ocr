@@ -187,7 +187,9 @@ def pages_of(corpus_dir, segregated=False):
             for n, t in zip(pp[1::2], pp[2::2]):
                 n = int(n)
                 if n in out and n not in keep:
-                    out[n] = t
+                    # the long s folded (2026-11-16, the PRESENCE ONLY review; the editor): a Fraktur page's preferred
+                    # reading keeps «ſ» as printed, which no lexicon holds; the search text already folds it
+                    out[n] = t.replace("ſ", "s")
         if out:
             return _segregate(corpus_dir, out) if segregated else out
     for f in sorted(glob.glob(os.path.join(corpus_dir, "page-*.txt"))):
@@ -581,7 +583,10 @@ def main():
         if os.path.exists(ptsv_):
             for l_ in open(ptsv_, encoding="utf-8"):
                 y_ = l_.rstrip("\n").split("\t")
-                if len(y_) >= 5 and y_[0].isdigit() and (y_[4].split("+")[0] in ("vision", "hand", "ruled")
+                # A SET-OFF PAGE IS HANDLED TOO (the editor 2026-12-01 12:2x,, on AE 1917 May
+                # PDF 11, marked a mirror of PDF 10 by `tools/ocr-setoff-check.py mark`, held at 11 of 12 pages; failure
+                # map R160): it has no print of its own, so no second language to read; the rebuild writes its recipe «setoff».
+                if len(y_) >= 5 and y_[0].isdigit() and (y_[4].split("+")[0] in ("vision", "hand", "ruled", "setoff")
                                                           or y_[1].startswith("tl-born")):
                     # a born-digital preferred reading is the printed text, not our model's OCR: the same exception
                     # G2 already makes for a page whose chosen reading is the text layer (2026-09-30 16:1x)
@@ -591,7 +596,13 @@ def main():
             if n_ in NO_SECOND_MODEL:
                 unarb.append(n_); continue
             r = sm.get(CODE.get(n_, n_))
-            if not r or (r["merged"] + r["skipped_text_layer"]) < 0.95 * r["pages"]:
+            # A VISION, HAND-KEYED OR RULED PAGE COUNTS AS HANDLED IN THE 95% (the editor, 2026-11-16 21:0x, on Esperanta Abelo
+            # 1909: its Italian merged on 7 of 8 pages, the eighth its Esperanto title page, read by vision): a page in
+            # `readpages` without a merge in the language (no `page-NNNN.*.<code>.arb.txt` on disk) is counted as the text-layer
+            # pages are, by the ruling of 2026-09-30 above; a vision page that also has a merge is not counted twice.
+            code_ = CODE.get(n_, n_)
+            vis_ = sum(1 for p_ in readpages if not glob.glob(os.path.join(glob.escape(d), f"page-{p_:04d}.*.{code_}.arb.txt"))) if r else 0
+            if not r or (r["merged"] + r["skipped_text_layer"] + vis_) < 0.95 * r["pages"]:
                 L_ = lex(n_)
                 carry = [p for p, t in pg.items() if L_ and
                          sum(1 for w in {m.group(0).lower() for m in WORD4.finditer(t)} if w in L_ and w not in prim) >= 10]

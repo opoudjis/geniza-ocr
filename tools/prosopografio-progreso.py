@@ -94,7 +94,9 @@ def cupel():
     cur = re.search(r"the ledger \(classes per item\) \| `(OCR-ABSENCE-LEDGER-[^`]+\.tsv)`", status)
     pres = [x[0] for x in (l.rstrip("\n").split("\t") for l in open(os.path.join(G, "ocr", "runs", cur.group(1)), encoding="utf-8"))
             if len(x) > 3 and not x[0].startswith("#") and x[3] == "PRESENCE ONLY"]
-    full = re.search(r"\| `(sources/OCR-PDF-LIST-[^`]+\.txt)` \(", status)
+    # (the row now names the list and the merged verdicts together, «`sources/OCR-PDF-LIST-….txt`, `ocr/runs/…`»: a comma
+    # after it as well as « (»; 2026-12-08, Miles)
+    full = re.search(r"\| `(sources/OCR-PDF-LIST-[^`]+\.txt)`(?: \(|,)", status)
     listed = {os.path.realpath(os.path.join(ROOT, l.strip())) if not os.path.isabs(l.strip()) else os.path.realpath(l.strip())
               for l in open(os.path.join(G, full.group(1)), encoding="utf-8") if l.strip()}
     queued = set()
@@ -176,13 +178,18 @@ def main():
              f"  * {mil} milionoj da vortoj rekonitaj, {n(c['prim'])} primaraj eroj (numeroj, volumoj, libroj), {n(c['sec'])} sekundaraj\n"
              f"  * {n(c['runs'])} fontoj rekonitaj ({n(len(c['recognised']))} eroj), {n(c['left_runs'])} fontoj rekonotaj "
              f"({n(c['pres'] + c['queued'])} eroj)\n"
+             # THE SINTER ITS OWN LINE (Miles, 2026-11-11, with the site's five stages; Ezri's draft: the block's «kunfanditaj»
+             # are the sinter's, the dress counted within it): dowse = every source read, whether folded in or not; sinter =
+             # those folded into the profiles, and those read and waiting. The same counts as before, split.
              f"* dowse:\n"
-             + (f"  * {n(runs)} fontoj legitaj kaj kunfanditaj ({n(read)} eroj), {n(dw[0])} legitaj, ankoraŭ ne kunfanditaj "
-                f"({n(dw[1])} eroj), {n(torun)} fontoj legotaj ({n(toread)} eroj)" if dw else
-                f"  * {n(runs)} fontoj legitaj ({n(read)} eroj), {n(torun)} fontoj legotaj ({n(toread)} eroj)")
+             f"  * {n(runs + (dw[0] if dw else 0))} fontoj legitaj ({n(read + (dw[1] if dw else 0))} eroj), "
+             f"{n(torun)} fontoj legotaj ({n(toread)} eroj)"
              + (f"; krome {n(older)} fontoj legitaj per la pli frua metodo aŭ relegotaj" if older else "") + "\n"
              f"  * {n(men)} mencioj eltiritaj, grupigitaj en {n(fg)} faktogrupoj: {n(fg1)} en unu fonto, "
              f"{n(fg - fg1)} de pli ol unu mencio\n"
+             f"* sinter:\n"
+             f"  * {n(runs)} fontoj kunfanditaj en la profilojn ({n(read)} eroj)"
+             + (f", {n(dw[0])} legitaj, ankoraŭ ne kunfanditaj ({n(dw[1])} eroj)" if dw else "") + "\n"
              f"* smelt:\n"
              f"  * {n(s['esperantistoj'][0])} biografioj de esperantistoj kompilitaj, {n(s['esperantistoj'][1])} kompilotaj\n"
              f"  * {n(s['idistoj'][0])} biografioj de idistoj kompilitaj, {n(s['idistoj'][1])} kompilotaj\n")

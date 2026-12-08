@@ -254,7 +254,11 @@ def split_name(seg):
 def clean_name(name):
     """The name as the fact says it: the OCR's junk tokens left out («P"9 0. Grady» → «Grady», «1V. H. Hobson» → «H. Hobson»)."""
     ws = [w for w in name.split() if not re.search(r"[\"”»°?\d!|€$]|^['’]|['’]$", w)]
-    s = " ".join(ws).strip(" ,.;:(")
+    s = " ".join(ws).lstrip(" ,.;:(").rstrip(" ,;:(")
+    # a last full stop goes, unless it ends an initial: «Evstifejev, N. P.» kept «P.», not «N. P Evstifejev» (the dowse runbook's
+    # build debt, done 2026-12-08, Miles); an initial is one capital, or up to three letters after a comma («Dupont, Ch.»)
+    last = re.search(r"(?:^|[\s,])([A-ZÀ-Ž][a-zà-ž]{0,2})\.$", s)
+    if s.endswith(".") and not (last and (len(last.group(1)) == 1 or "," in s)): s = s.rstrip(".").rstrip(" ,;:(")
     # the surname first, with a comma («Geddes, H. R», «Barakof, P. Iv.»): in the usual order
     m = re.fullmatch(r"([^,]+),\s*((?:[A-ZÀ-Ž][a-z]{0,2}\.?\s*)+)", s)
     return f"{m.group(2).strip()} {m.group(1).strip()}" if m else s
@@ -298,6 +302,67 @@ TOWNART = {"le", "la", "les", "l", "el", "il", "lo", "los", "las", "de", "du", "
            "santo", "são", "sao", "saint", "sainte", "st", "ste", "sankt", "bad", "new", "rio", "port", "fort", "mount", "nova", "novo",
            "nowy", "nowa", "nowe", "stary", "stara", "stare"}
 
+# THE TOWN BY THE GAZETTEER (the runbook D4c's debt (i); the editor 2026-11-20 12:2x: he approved doing the gazetteer’s accuracy sample first and then the joining half). The plain test above bears a join out only where the printed town's longest word stands in the profile
+# as printed, so «Varsovio» never met a profile's «Warszawa», «Varsovie», «Warschau». Where it fails, the printed town is
+# resolved by tools/gazetteer.py (no country: eo.wikipedia's one main article, else nothing; a town, never a region), and any
+# of the article's forms (its title, the bold forms of its lead, its national names, the redirects to it; four letters or
+# more, never the OCR-loosened keys) found in the profile, both folded, bears the join out: «la urbo X, kiun la profilo
+# skribas «F»». ON since round 7, 2026-11-20 13:2x (the editor, after three measures with and without on the unpacked
+# sources, every new bearing read; scratch gaz_measure.sh); DE_GAZ=0 turns it off for a comparison; DE_GAZ_LOG=<file>
+# appends each such bearing, one a line: label, printed town, article, form.
+_GZ = {}
+def _gz():
+    if "ix" not in _GZ:
+        import importlib.util
+        s = importlib.util.spec_from_file_location("gazetteer", os.path.join(ROOT, "tools", "gazetteer.py"))
+        gz = importlib.util.module_from_spec(s); s.loader.exec_module(gz)
+        inv = collections.defaultdict(dict)
+        orig = gz.Index.add
+        def add(self, form, title, strength):   # the forms as given, before norm's keys and loose()'s: for the inverse
+            orig(self, form, title, strength)
+            k = gz.norm(form)
+            if len(k.replace(" ", "")) >= 4: inv[title].setdefault(k, form)
+        gz.Index.add = add
+        _GZ.update(gz=gz, ix=gz.Index(), inv=inv, folded={}, res={})
+    return _GZ
+
+def _ck(s):
+    """Accents off, the case kept, punctuation a space: «Warszawa» and «WARSZAWA» differ, «Varsovie» and «Varsovié» do not."""
+    import unicodedata
+    s = s.replace("ß", "ss").replace("ł", "l").replace("Ł", "L").replace("ø", "o").replace("Ø", "O")
+    s = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^A-Za-z0-9]+", " ", s).strip()
+
+def gaz_borne(label, town, t):
+    if os.environ.get("DE_GAZ") == "0" or not town or len(re.sub(r"\W", "", town)) < 4: return ""
+    G_ = _gz(); gz, ix = G_["gz"], G_["ix"]
+    plain = re.sub(r"\([^()]*\)", " ", town).strip(" ,.;:")
+    if plain not in G_["res"]:
+        tt, _w = ix.resolve(plain)
+        G_["res"][plain] = tt if tt and ix.places[tt].get("town") else None
+    tt = G_["res"][plain]
+    if not tt: return ""
+    key = (label, SELF_KEY)
+    if key not in G_["folded"]: G_["folded"] = {key: " " + _ck(t) + " "}   # one profile at a time, as profile() is read
+    ft = G_["folded"][key]
+    for k, form in sorted(G_["inv"].get(tt, {}).items(), key=lambda kv: -len(kv[0])):
+        # THE GUARDS (the measure of 2026-11-20 12:4x, its 301 bearings read by town and form): a form of letters only (the
+        # dump's «{{lang» bore Szeged and Berlino out); a form that names this article alone in eo.wikipedia («Constantine»,
+        # a village of Vully-les-Lacs and Algeria's city; «Mühlhausen»); and found with its capitals, accents off, not as a
+        # common word («Bono», Beaune's Esperanto name, found in «bono»)
+        if not re.fullmatch(r"[^\W\d_][^\W\d_ '’.-]*(?:[ '’.-]+[^\W\d_]+)*", form): continue
+        if set(ix.by.get(k, {})) != {tt}: continue
+        # and a strong tie on one side at least (the second measure: «Montmagny» → Vully-les-Lacs, a Swiss commune listing
+        # its villages, borne out by «Constantine», Algeria's city in the profile; both forms only national-name ties):
+        # the printed town or the form found is the article's title, a redirect its text shows, or a bold form of its lead
+        if max(ix.by.get(gz.norm(plain), {}).get(tt, 0), ix.by[k][tt]) < 2: continue
+        if f" {_ck(form)} " in ft:
+            lg = os.environ.get("DE_GAZ_LOG")
+            if lg:
+                with open(lg, "a", encoding="utf-8") as fh: fh.write(f"{label}\t{town}\t{tt}\t{form}\n")
+            return f"la urbo {plain}, kiun la profilo skribas «{form}»"
+    return ""
+
 def borne_out(label, name, surname_tok, town):
     """How the profile bears the identification out: «la urbo X», «la inicialoj …», «la persona nomo …», or ''."""
     pr = profile(label)
@@ -326,7 +391,28 @@ def borne_out(label, name, surname_tok, town):
     for w in re.findall(r"\b([A-ZÀ-Ž][a-zà-ž]{2,})\b", before):
         if w.lower() not in STOPW and re.search(r"\b" + re.escape(w) + r"\b.{0,30}" + re.escape(surname_tok), t, re.I | re.S):
             return f"la persona nomo {w}"
-    return ""
+    # last, so that every bearing the tests above already give stays as it was: only joins nothing bore out are added
+    return gaz_borne(label, town, t)
+
+def exact_over_forms(ok, tier, word=None):
+    """ONE EXACT NAME OVER ITS NEAR FORMS (Ezri 2026-11-15 10:1x; the editor): of the candidates
+    borne out (ok), the one whose roster name is the printed surname itself, tier «exact», wins where every other borne out
+    is only a near or confusion form of it. Those are other spellings the fuzzy search brought in, and a big town bears them
+    out too: «Grabowski A., inĝeniero, Zorawia, 47» at Varsovio, held «du personoj» by grabowsky and sabowski (near, «la
+    urbo Varsovio»), the Tutmonda 1907. Never over a borne-out part form (da-silva against silva, caetano-coutinho against
+    coutinho: whether those are one person is the sinter's question), nor where two are exact. word: {person: the word
+    as read}, where the caller's «exact» also covers a roster name of which the surname is one part; that one must be the
+    word whole. Returns ok, or the one exact."""
+    if len(ok) < 2: return ok
+    whole = lambda pp: word is None or re.sub(r"[\W_]", "", fold(pp)) == re.sub(r"[\W_]", "", fold(word[pp]))
+    ex = [pp for pp in ok if tier.get(pp) == "exact" and whole(pp)]
+    if len(ex) == 1 and all(tier.get(pp) in ("near", "confusion") for pp in ok if pp != ex[0]): return ex
+    return ok
+
+def fold(s):
+    """Lower case, the accents off («Bérard» → «berard»), ĉ ĝ ĥ ĵ ŝ ŭ kept as c g h j s u."""
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFKD", s.lower()) if not unicodedata.combining(ch))
 
 def load_hits(path):
     """{(item, pdf): {normalised word as read: {person}}}, strong tiers only."""
@@ -487,8 +573,12 @@ def main():
                     y_, p_, n_, nm_ = heads[int(m.group(1))]
                     near[(y_, p_, nm_)] = (m.group(2), re.sub(r"[·⟦⟧{}]", "", m.group(3)).strip())
     rows, lines, cnt = [], [], collections.Counter()
+    global SELF_KEY
     for y in map(int, a.years.split(",")):
         item, key = ITEM.format(y=y), KEY.format(y=y)
+        # this volume's own society lines bear none of its joins out, as in the other extractors (the dowse runbook's build
+        # debt, «not yet by directory-extract.py jarlibro-societies itself»; done 2026-12-08, Miles)
+        SELF_KEY = key
         pages = page_lines(item)
         recs = []   # (pdf, line, the body, its town, role, segment, the mark, date)
         for e in entries(pages, PARTS[y], y >= 1908):
@@ -530,6 +620,7 @@ def main():
             if m: base = m.group(1)
             obj = (base if comm or " en " in f" {base} " or (town and town in base) else
                    f"{base} en {town}" if town and len(re.sub(r"\W", "", base)) >= 4 else f"grupo en {town}" if town else "")
+            ok = exact_over_forms(ok, tiers, cands)   # one exact name over its near forms (2026-11-15)
             label = ok[0] if len(ok) == 1 else ""
             verdict = ("ne en la nomaro" if not cands else "held: du personoj" if len(ok) > 1 else "held: nur la familia nomo" if not ok
                        else "held: la nomo ne legebla" if len(name.split()) > 5 else "held: grupo sen urbo" if not obj

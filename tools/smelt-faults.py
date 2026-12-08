@@ -4,9 +4,14 @@
 
     tools/smelt-faults.py <tag> --list            the faults with their ids, for triage (nothing written)
     tools/smelt-faults.py <tag> [--replace]       writes smelt/FAULTS-<tag>.md
+    tools/smelt-faults.py <tag> --stems a,b,c --label b3 [--list|--replace]
+                                                  a later batch under a tag already closed for an earlier one: only
+                                                  those stems; smelt/FAULTS-<tag>-<label>.md, triage FAULTS-TRIAGE-<tag>-<label>.tsv
+                                                  (2026-11-17; batches 2-10 share tag 2026-11-16s with batch 1)
 
 Reads «## 5. La faŭltoj de la linioj» of every smelt/<stem>/S3-RETURN-<tag>.md (one fault a top-level «- » item, its
-indented lines with it); the id is <stem>-F<n> in order. The triage is smelt/FAULTS-TRIAGE-<tag>.tsv, written by Ezri:
+indented lines with it; or a numbered item; or a plain line at the margin opening «L‹n›», before any sub-heading of
+the section, as a reader wrote them in 2026-11-16s, 2026-11-21); the id is <stem>-F<n> in order. The triage is smelt/FAULTS-TRIAGE-<tag>.tsv, written by Ezri:
     id <TAB> pattern <TAB> route <TAB> the problem, in English <TAB> the fix <TAB> state
 route: «tool» (a fix in a tool, for every source), «line» (a DECISIONS row or a fact line, one source), «editor» (not
 obvious; to the editor only if it blocks work, the rule of 2026-10-17 12:3x), «none» (no fault on checking).
@@ -33,11 +38,12 @@ def code(l):
     m = re.match(r"^(.*?)((?:  ⟵ `[^`]+`)?)$", l)
     return f"`` {m.group(1)} ``{m.group(2)}"
 
-def faults(tag):
+def faults(tag, stems=None):
     """The S3 readers' faults (section 5, ids F‹n›) and the S4 writers' (part (4), «Malklaraĵoj kaj faŭltoj de la
     profilo; proponoj por la registro», ids B‹n›; the editor, 2026-10-17)."""
     out = []
     for stem in sorted(os.listdir(S)):
+        if stems is not None and stem not in stems: continue
         p3 = os.path.join(S, stem, f"S3-RETURN-{tag}.md")
         if not os.path.exists(p3): continue
         prof = open(os.path.join(S, stem, f"PROFILE-FROZEN-{tag}.md"), encoding="utf-8").read().split("\n")
@@ -47,30 +53,52 @@ def faults(tag):
         for p, start, letter in ((p3, lambda l: re.match(r"^## \(?5[.)]", l), "F"),
                                  (os.path.join(S, stem, f"S4-RETURN-{tag}.md"), lambda l: re.match(r"^## \(?4[.)]", l), "B")):
             if not os.path.exists(p): continue
-            on, cur, n = False, None, 0
+            sec, on = [], False
             for l in open(p, encoding="utf-8").read().split("\n"):
                 if start(l): on = True; continue
                 if on and (l.startswith("## ") or l.startswith("Fino")): break
-                if not on: continue
+                if on: sec.append(l)
+            # a plain line at the margin opening «L‹n›» is an item, its text whole, only in a section with no list item
+            # at all and before any sub-heading (2026-11-21: saint-martin's S3 reader, 2026-11-16s, wrote its 9 faults
+            # so, and the tool counted none; where the section has list items such a line continues the item above, as
+            # in de-beaufront's 2026-11-09s and devjatnin's 2026-11-16s, whose triaged ids must not move; under kraus's
+            # «### La linioj pri samnomuloj» it is a list, not a fault)
+            plain = not any(re.match(r"^(?:- |\d+\. )", l) for l in sec)
+            cur, n, sub = None, 0, False
+            for l in sec:
                 mi = re.match(r"^(?:- |\d+\. )", l)   # a list item, bulleted or numbered (Couturat's register proposals)
+                if not mi and plain and not sub and re.match(r"^L\d+\b", l):
+                    mi = re.match(r"", l)
                 if mi:
                     n += 1; cur = {"id": f"{stem}-{letter}{n}", "stem": stem, "text": [l[mi.end():]], "line": line,
                                    "file": os.path.basename(p)}; out.append(cur)
                 elif l.startswith("#"):
-                    cur = None                           # a sub-heading («### Proponoj por la registro») ends the item
+                    cur = None; sub = True               # a sub-heading («### Proponoj por la registro») ends the item
                 elif cur and l.strip() and not l.startswith("**"):
                     cur["text"].append(l.strip())
     return out
 
 def main():
+    opt = {}
+    for k in ("--stems", "--label"):
+        if k in sys.argv:
+            i = sys.argv.index(k)
+            if i + 1 >= len(sys.argv): sys.exit(f"{k} needs a value")
+            opt[k] = sys.argv[i + 1]; del sys.argv[i:i + 2]
+    if bool(opt.get("--stems")) != bool(opt.get("--label")): sys.exit("--stems and --label go together")
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1: sys.exit(__doc__)
     tag = args[0]
-    fs = faults(tag)
+    stems = [s.strip() for s in opt["--stems"].split(",") if s.strip()] if opt.get("--stems") else None
+    if stems:
+        miss = [s for s in stems if not os.path.exists(os.path.join(S, s, f"S3-RETURN-{tag}.md"))]
+        if miss: sys.exit(f"refusing: no S3 return under {tag} for {', '.join(miss)}")
+    name = tag + (f"-{opt['--label']}" if stems else "")
+    fs = faults(tag, set(stems) if stems else None)
     if "--list" in sys.argv:
         for f in fs: print(f["id"], "·", " ".join(f["text"]))
         return
-    tp = os.path.join(S, f"FAULTS-TRIAGE-{tag}.tsv")
+    tp = os.path.join(S, f"FAULTS-TRIAGE-{name}.tsv")
     tri = {}
     if os.path.exists(tp):
         for r in csv.reader(open(tp, encoding="utf-8"), delimiter="\t"):
@@ -87,9 +115,9 @@ def main():
         pats.setdefault(key, []).append(f)
     people = sorted({f["stem"] for f in fs})
     cnt = {r: sum(1 for f in fs if f["id"] in tri and tri[f["id"]]["route"] == r) for r in ROUTES}
-    out = [f"# The line faults the resmelt found ({tag})", "",
+    out = [f"# The line faults the resmelt found ({tag}" + (f", batch {opt['--label']}: {', '.join(stems)}" if stems else "") + ")", "",
            f"`[tools/smelt-faults.py from the episode readers' fault lists (section 5 of smelt/‹person›/S3-RETURN-{tag}.md) "
-           f"and the triage smelt/FAULTS-TRIAGE-{tag}.tsv. Every fault, grouped by its pattern, with the problem and the fix in "
+           f"and the triage smelt/FAULTS-TRIAGE-{name}.tsv. Every fault, grouped by its pattern, with the problem and the fix in "
            f"English, the reader's words and the lines in full.]`", "",
            f"**{len(fs)} faults, {len(people)} people** ({', '.join(people)}). "
            f"**Fixed in a tool, for every source: {cnt['tool']}. Fixed in one source's lines: {cnt['line']}. "
@@ -112,7 +140,7 @@ def main():
             for n in refs(" ".join(f["text"])):
                 out.append(f"  - L{n} · " + (code(f["line"][n]) if n in f["line"] else "(not a fact line of the frozen profile)"))
             out.append("")
-    path = os.path.join(S, f"FAULTS-{tag}.md")
+    path = os.path.join(S, f"FAULTS-{name}.md")
     with open(path, "w" if "--replace" in sys.argv else "x", encoding="utf-8") as fh:
         fh.write("\n".join(out).rstrip("\n") + "\n")
     print(f"{os.path.relpath(path, ROOT)}: {len(fs)} faults, triaged {len(tri)}")

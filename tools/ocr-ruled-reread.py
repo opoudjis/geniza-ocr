@@ -5,6 +5,14 @@ r"""ocr-ruled-reread — re-read single pages the editor has RULED on (G1 review
 
 RULINGS.tsv, one page per line, tab-separated:
     corpus   page   pdf   lang   [rotate=<deg clockwise>] [crop=<x0>,<y0>,<x1>,<y1> as fractions of the page] [only]
+             [parts=<x0>,<y0>,<x1>,<y1>/<x0>,<y0>,<x1>,<y1>/… as fractions of the page AS TURNED]
+
+PARTS (2026-11-14, the editor's ruling; cupel24a's ruled look, `sources/cupel-batch-24a/rotation/ruled-look/LOOK.md`):
+the reading is chosen by its count of recognised words, and a reading that runs two columns (or the two pages of
+a spread) together, line by line, counts as well as one that keeps them apart: four of cupel24a's seven ruled pages
+came out so. `parts=` cuts the page, after the crop and the turn, into boxes read in the order given (a heading
+across the page, the left column, the right column, a footnote) and joins their readings with a blank line; each
+mode reads every box, and the mode is chosen on the joined count as before.
 
 The G1 review (2026-09-26) put every page whose text had gone missing in front of the editor. Where
 the ruling was «re-ocr», the ordinary pipeline had already read that page and failed, so this tool
@@ -83,6 +91,18 @@ def image(pdf, page, work, rotate, crop):
     return out
 
 
+def cut_parts(img, parts):
+    """The turned page cut into the ruling's boxes (fractions of the page as turned), each saved beside it, in order."""
+    im = Image.open(img)
+    w, h = im.size
+    outs = []
+    for n, (x0, y0, x1, y1) in enumerate(parts, 1):
+        o = img.replace(".ready.png", f".part{n}.png")
+        im.crop((int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h))).save(o, dpi=(PPI, PPI))
+        outs.append(o)
+    return outs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("rulings")
@@ -98,16 +118,23 @@ def main():
         opts = dict(o.split("=", 1) for o in f[4:] if "=" in o)
         rotate = float(opts.get("rotate", 0))
         crop = [float(x) for x in opts["crop"].split(",")] if "crop" in opts else None
+        parts = [[float(x) for x in b.split(",")] for b in opts["parts"].split("/")] if "parts" in opts else None
+        if parts and any(len(b) != 4 for b in parts):
+            raise SystemExit(f"{corpus} p.{page}: each part needs four fractions: {opts['parts']}")
         lex = lexicon(lang.split("+"))
         with tempfile.TemporaryDirectory() as work:
             img = image(pdf, page, work, rotate, crop)
+            imgs = cut_parts(img, parts) if parts else [img]
             cands = {}
             for psm in PSMS:
                 # errors="replace" (2026-10-13, approved by the editor; docs/FAILURE-MAP.md R28): tesseract's stderr once held
                 # a byte not UTF-8, and decoding it crashed the run before anything was written
-                r = subprocess.run(["tesseract", img, "-", "-l", lang, "--psm", psm],
-                                   capture_output=True, text=True, errors="replace")
-                cands[psm] = r.stdout
+                texts = []
+                for one in imgs:
+                    r = subprocess.run(["tesseract", one, "-", "-l", lang, "--psm", psm],
+                                       capture_output=True, text=True, errors="replace")
+                    texts.append(r.stdout.strip("\n"))
+                cands[psm] = "\n\n".join(texts) + "\n"
         score = {p: recognised(t, lex) for p, t in cands.items()}
         score5 = {p: recognised5(t, lex) for p, t in cands.items()}
         best = max(PSMS, key=lambda p: (score[p], p == "6"))
@@ -121,7 +148,7 @@ def main():
         if not a.dry_run:
             open(os.path.join(d, f"page-{page:04d}.ruled.txt"), "w", encoding="utf-8").write(cands[best])
             json.dump({"pdf": pdf, "page": page, "lang": lang, "ppi": PPI, "rotate": rotate,
-                       "crop": crop, "chosen_psm": best, "recognised": score,
+                       "crop": crop, "parts": parts, "chosen_psm": best, "recognised": score,
                        "recognised_before": was, "recognised_5plus": score5,
                        "recognised_before_5plus": was5}, open(os.path.join(d, f"page-{page:04d}.ruled.json"),
                                                        "w", encoding="utf-8"), indent=1)

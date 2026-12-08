@@ -120,13 +120,16 @@ def main():
     pl = SG.rows(SG.PLACES)
     faults += [f"SIGLA-PLACES.tsv names {s}, which the register lacks" for s in sorted({r["siglum"] for r in pl} - set(seen))]
     for r in pl:
-        try: re.compile(r["pattern"])
+        try: SG.rule_of(r)
         except re.error as e: faults.append(f"SIGLA-PLACES.tsv, {r['siglum']}: «{r['pattern']}» does not compile ({e})")
     rules = {s: [] for s in seen}
     for r in pl:
-        try: rules[r["siglum"]].append((re.compile(r["pattern"]), r["template"]))
+        try: rules[r["siglum"]].append(SG.rule_of(r))
         except (re.error, KeyError): pass
-    noplace = [(s, k) for s, v in hit.items() for k, _t, _y in v if rules.get(s) and SG.place(k, rules[s]) is None]
+    # a work with rules by PDF range (sigla.py, 2026-11-23): an item is placed if any of its rules matches, at some page
+    def placed(k, rs):
+        return SG.place(k, rs) is not None or any(rng and SG.place(k, rs, rng[0]) is not None for _p, _t, rng in rs)
+    noplace = [(s, k) for s, v in hit.items() for k, _t, _y in v if rules.get(s) and not placed(k, rules[s])]
     unmatched = defaultdict(list)
     for it, (tk, yr, key, kind) in I.items():
         if T.get(tk) in want and not any(key == k for s in hit.values() for k, _t, _y in s):

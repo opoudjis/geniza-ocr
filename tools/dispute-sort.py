@@ -10,7 +10,8 @@ the review document (create-only; without --out it prints the counts and writes 
 
 - EASY FOLD: nearly the same sentence once each head's name is masked (0.8 or more), surnames alike (0.45 or more) with
   the same first letter, and no clash of given names or initials: one man, a garbled head. For the editor's marks;
-  written later by `tools/fold-by-line.py`.
+  written later by `tools/fold-by-line.py`. A pair of two marked lines (same_act.py's lower-confidence mark on both, «❓»)
+  is never an easy fold: it goes to the rest, marked (the sinter runbook, step 1; built 2026-12-08, Miles).
 - EASY REJECTION, ONE PAGE: both lines from the same page of the same item (a list, a programme, one event).
 - EASY REJECTION, ONE ROLE TWICE: the same sentence (0.85 or more) about two plainly different people: successive or
   joint holders.
@@ -49,7 +50,8 @@ def main():
         c = SA.sift(p)
         if c not in a.classes: continue
         rows.append(dict(c=c, kind=p["kind"], obj=p["obj"], year=p["year"], ha=p["fa"], hb=p["fb"], fa=SA.fact(p["la"]), fb=SA.fact(p["lb"]),
-                         wa=SA.where(p["la"]), wb=SA.where(p["lb"]), same_page=p["sa"] == p["sb"] and page(SA.where(p["la"])) == page(SA.where(p["lb"])) != ""))
+                         wa=SA.where(p["la"]), wb=SA.where(p["lb"]), same_page=p["sa"] == p["sb"] and page(SA.where(p["la"])) == page(SA.where(p["lb"])) != "",
+                         marked=bool(p.get("ma") and p.get("mb"))))
     out = collections.OrderedDict((k, []) for k in ("ruled", "fold", "reject-page", "reject-role", "rest"))
     ruled = set()
     vp = os.path.join(G, "dowse", "SINTER-VERDICTS.tsv")
@@ -57,19 +59,25 @@ def main():
         for ln in open(vp, encoding="utf-8").read().splitlines()[1:]:
             f = ln.split("\t")
             if len(f) >= 6 and not ln.startswith("#"): ruled.add((frozenset((f[0], f[1])), f[2], f[3][:40], f[4]))
+    held_marked = 0
     for r in rows:
         if (frozenset((r["ha"], r["hb"])), r["kind"], r["obj"][:40], r["year"]) in ruled: out["ruled"].append(r); continue
         r["sent"] = round(difflib.SequenceMatcher(None, mask(r["fa"], r["ha"]), mask(r["fb"], r["hb"])).ratio(), 2)
         r["name"] = round(difflib.SequenceMatcher(None, sur(r["ha"]).lower(), sur(r["hb"]).lower()).ratio(), 2)
         same_letter = sur(r["ha"])[:1].lower() == sur(r["hb"])[:1].lower()
-        if r["sent"] >= 0.8 and r["name"] >= 0.45 and same_letter and not clash(given(r["fa"], r["ha"]), given(r["fb"], r["hb"])): out["fold"].append(r)
+        if r["sent"] >= 0.8 and r["name"] >= 0.45 and same_letter and not clash(given(r["fa"], r["ha"]), given(r["fb"], r["hb"])):
+            # two marked lines (same_act.py's «marked» both): no fold evidence, read with the rest (the sinter runbook, step 1)
+            if r["marked"]: out["rest"].append(r); held_marked += 1
+            else: out["fold"].append(r)
         elif r["same_page"]: out["reject-page"].append(r)
         elif r["sent"] >= 0.85: out["reject-role"].append(r)
         else: out["rest"].append(r)
     cls = collections.Counter(r["c"] for r in rows)
-    print(f"{len(rows)} pairs of classes {' '.join(a.classes)} ({dict(sorted(cls.items()))}): " + ", ".join(f"{k} {len(v)}" for k, v in out.items()))
+    print(f"{len(rows)} pairs of classes {' '.join(a.classes)} ({dict(sorted(cls.items()))}): " + ", ".join(f"{k} {len(v)}" for k, v in out.items())
+          + f" (of the rest, {held_marked} easy folds of two marked lines, held out)")
     if not a.out: return
-    def row(r): return f"| {r['c']} | {r['ha']} | {r['hb']} | {r['kind']}: {r['obj'][:40]} | {r['year']} | {r['fa']} | {r['fb']} | {r['wa'][:45]} / {r['wb'][:45]} |"
+    def row(r): return (f"| {r['c']} | {r['ha']} | {r['hb']} | {r['kind']}: {r['obj'][:40]} | {r['year']} | {'❓ ' if r['marked'] else ''}{r['fa']}"
+                        f" | {'❓ ' if r['marked'] else ''}{r['fb']} | {r['wa'][:45]} / {r['wb'][:45]} |")
     H = ["| class | head A | head B | kind: object | year | A says | B says | where |", "|---|---|---|---|---|---|---|---|"]
     rej = len(out["reject-page"]) + len(out["reject-role"])
     L = [f"# Dispute candidates of classes {', '.join(a.classes)}, sorted", "",
@@ -80,7 +88,8 @@ def main():
          "- **Easy fold:** nearly the same sentence once each head's name is masked (0.8 or more), surnames alike (0.45 or more) with the same first letter, no given name or initial clashing: one man, one head garbled.",
          "- **Easy rejection, one page:** both lines from the same page of the same item: a list, a programme, one event with several people.",
          "- **Easy rejection, one role twice:** the same sentence about two plainly different people: successive or joint holders.",
-         "- **Left:** the rest: possible disputes, or joint work the tool cannot see.", "",
+         "- **Left:** the rest: possible disputes, or joint work the tool cannot see; and a pair that would be an easy fold but whose two lines both come from less reliable readings (PRESENCE ONLY items, ❓), which is no evidence for a fold"
+         + f" ({held_marked} such).", "",
          f"## The easy folds ({len(out['fold'])}), for your marks", ""] + H + [row(r) for r in sorted(out["fold"], key=lambda r: -r["name"])]
     for k, title in (("reject-page", "one page"), ("reject-role", "one role filled twice")):
         L += ["", f"## Easy rejections: {title} ({len(out[k])})", ""] + H + [row(r) for r in sorted(out[k], key=lambda r: (r["c"], r["kind"], r["year"]))]

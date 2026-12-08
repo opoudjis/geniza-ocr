@@ -3,8 +3,9 @@
 
     bingo-book.py --preface FILE.md --out FILE.pdf --version V --cover IMAGE [--compiler NAME] [--aligned LINE] [--replace]
 
-The book, in order: the front cover (the editor, 2026-11-07: its wording his, the caricature on it); the preface up to its «## Kreditoj» heading; the key; the album's plates in page order; the pages of the people outside the album; the counts; the credits.
+The book, in order: the front cover (the editor, 2026-11-07: its wording his, the caricature on it); the preface up to its «## Kreditoj» heading; the Lingva Komitato's photograph of 1907 (visual/lk-1907.jpg, by tools/bingo-lk1907.py, 2026-12-08), when it is there; the key; the album's plates in page order; the pages of the people outside the album; the counts; the credits.
 Reads bingo-card/visual/ (key.png, plate-NN.jpg, rest-NN.jpg, as tools/bingo-visual.py left them) and FILE.md (the English summary, a <details> block, and the caricature, a <div class="genizo-karikaturo"> block, both for the site, are left out).
+The text is set in Crimson Pro; Cyrillic runs, which it lacks, in EB Garamond (2026-12-01).
 Needs pandoc and xelatex. Writes FILE.pdf, refused if it exists unless --replace. No network.
 """
 import argparse, glob, os, re, shutil, subprocess, sys, tempfile
@@ -16,11 +17,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 VISUAL = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza", "bingo-card", "visual")
 WIDTH = 595.0   # points: the width of an A4 page, every picture page set to it
 FONTDIR = os.path.join(VISUAL, "..", "..", "sources", "web-2026-11-07-fonts", "Crimson-Pro")   # the editor, 2026-11-07; OFL, Google Fonts
+# Crimson Pro has no Cyrillic: Cyrillic runs are set in EB Garamond, the same Garamond look (the editor, 2026-12-01: Postnikov's
+# Cyrillic name in the preface the editor reported that Postnikov’s Cyrillic name had not appeared correctly in the preface); OFL, Google Fonts. Digits never go to it (the EB Garamond digit gotcha).
+CYRDIR = os.path.join(VISUAL, "..", "..", "sources", "web-2026-11-07-fonts", "EB-Garamond")
+CYR = re.compile(r"[Ѐ-ӿ]+(?:[  \-]+[Ѐ-ӿ]+)*")
 
 
 TEMPLATE = r"""\documentclass[12pt,a4paper]{article}
 \usepackage{fontspec}
 \setmainfont{Regular.ttf}[Path=FONTDIR/,BoldFont=Bold.ttf,ItalicFont=Italic.ttf,BoldItalicFont=BoldItalic.ttf]
+\newfontfamily\cyrfont{Regular.ttf}[Path=CYRDIR/,BoldFont=Bold.ttf,ItalicFont=Italic.ttf,BoldItalicFont=BoldItalic.ttf,Scale=MatchLowercase]
+\newcommand{\cyr}[1]{{\cyrfont #1}}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage[colorlinks,urlcolor=blue,linkcolor=blue]{hyperref}\urlstyle{same}
 \usepackage{fancyhdr}\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0.3pt}\lhead{\small HEADER}\cfoot{\small\thepage}
@@ -75,8 +82,9 @@ def cover_pdf(image, version, compiler, out, tmp, aligned=""):
 
 def text_pdf(md, title, out, tmp, start):
     """start: the book's page number of the text's first page (the cover is page 1, unnumbered), so that every printed number is the PDF page."""
+    md = CYR.sub(lambda m: "`\\cyr{%s}`{=latex}" % m.group(0), md)   # each Cyrillic run to the Cyrillic font
     src = os.path.join(tmp, title + ".md"); open(src, "w", encoding="utf-8").write(md)
-    tpl = os.path.join(tmp, "book.tex"); open(tpl, "w", encoding="utf-8").write(TEMPLATE.replace("HEADER", HEAD[0]).replace("FONTDIR", os.path.abspath(FONTDIR)).replace("STARTPAGE", str(start)))
+    tpl = os.path.join(tmp, "book.tex"); open(tpl, "w", encoding="utf-8").write(TEMPLATE.replace("HEADER", HEAD[0]).replace("FONTDIR", os.path.abspath(FONTDIR)).replace("CYRDIR", os.path.abspath(CYRDIR)).replace("STARTPAGE", str(start)))
     subprocess.run(["/opt/homebrew/bin/pandoc", src, "-f", "markdown-smart", "-o", out, "--pdf-engine=/Library/TeX/texbin/xelatex", "--template", tpl], check=True, cwd=tmp, capture_output=True)
 
 
@@ -113,6 +121,12 @@ def main():
     md = re.sub(r"(?s)<details.*?</details>\s*", "", md)
     md = re.sub(r'(?s)<div class="genizo-karikaturo".*?</div>\s*', "", md)
     HEAD[0] = f"La bingo-karto de la Genizo · versio {a.version} · kompilis: {a.compiler}"
+    # THE PREFACE'S VERSION SENTENCE FROM THE BUILD (the editor, 2026-12-08: he asked that the version sentence be updated automatically by the build, and said the release would go live as 1.1.0): «Ĉi tiu versio, X, estas akordigita kun la versio Y de la prosopografio» takes --version as X and the
+    # last «versio N» of --aligned as Y, in the PDF only (the preface file is left as it is); refused if the sentence is gone
+    ay = re.findall(r"versio (\d+(?:\.\d+)+)", a.aligned)
+    vs = re.compile(r"Ĉi tiu versio, \d+(?:\.\d+)+, estas akordigita kun la versio \d+(?:\.\d+)+ de la prosopografio")
+    if len(vs.findall(md)) != 1: sys.exit("refusing: the preface's sentence «Ĉi tiu versio, X, estas akordigita kun la versio Y de la prosopografio» is not there once")
+    if ay: md = vs.sub(f"Ĉi tiu versio, {a.version}, estas akordigita kun la versio {ay[-1]} de la prosopografio", md)
     head, sep, credits = md.partition("## Kreditoj")
     if not sep: sys.exit("no «## Kreditoj» heading in the preface")
     plates = sorted(glob.glob(os.path.join(VISUAL, "plate-*.jpg")))
@@ -128,6 +142,10 @@ def main():
             if mark: w.add_outline_item(mark, start)
         cv = os.path.join(tmp, "kovrilo.pdf"); cover_pdf(a.cover, a.version, a.compiler, cv, tmp, a.aligned); add(cv, "Kovrilo")
         one = os.path.join(tmp, "antauparolo.pdf"); text_pdf(head, "Antaŭparolo", one, tmp, len(w.pages) + 1); add(one, "Antaŭparolo")
+        # the Lingva Komitato's photograph of 1907 on a page of its own after the preface (the editor, 2026-12-08: he ruled that the page goes after the introduction, the editor asked for it to go on a page of its own, placed after the introduction), as tools/bingo-lk1907.py made it, when it is there
+        lk = os.path.join(VISUAL, "lk-1907.jpg")
+        if os.path.exists(lk):
+            n = os.path.join(tmp, "lk1907.pdf"); picture_pdf(lk, n, len(w.pages) + 1); add(n, "La Lingva Komitato en 1907")
         k = os.path.join(tmp, "key.pdf"); picture_pdf(os.path.join(VISUAL, "key.png"), k, len(w.pages) + 1); add(k, "La ŝlosilo")
         for i, f in enumerate(plates):
             n = os.path.join(tmp, f"p{i}.pdf"); picture_pdf(f, n, len(w.pages) + 1); add(n, "La albumo de Schuck" if i == 0 else None)

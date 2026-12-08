@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 r"""cupel-images-to-pdf — cupel step C2 (corrected 2026-10-25 from «C1», to match the run sheet of 2026-10-11): a placed scan's TIFFs → single pages (split at the gutter) → one lossless PDF.
 
-    tools/cupel-images-to-pdf.py --stem <item> --out <new folder> [--look-all | --look N] <tiff> [<tiff> …]
+    tools/cupel-images-to-pdf.py --stem <item> --out <new folder> [--look-all | --look N] [--all-spreads] <tiff> [<tiff> …]
 
 WHY (the editor's decision D1, 2026-10-03 00:1x: option (b), since (a) had been done only to meet Kapis's requirement and
 (b) has been working fine; RUNBOOK.md). The scans are two-page spreads; the converter reads one PDF page per printed
@@ -73,7 +73,11 @@ def main():
     # so no straight cut clears it — two blind looks failed): each page keeps N px past the fold, so no letter is cut
     # off; the facing page's edge may leave a few stray letters (harmless for search).
     ap.add_argument("--overlap", type=int, default=0); ap.add_argument("tiffs", nargs="+")
+    # --all-spreads (2026-11-27, Miles; the editor on the Gvidlibro por Supera Ekzameno: he pointed out that each image actually holds two pages despite its portrait shape): every frame is a spread, whatever its shape (a small book's spread on a portrait
+    # sheet, taller than wide); the width test is for frames of mixed kinds
+    ap.add_argument("--all-spreads", action="store_true")
     a = ap.parse_args()
+    spread = (lambda w, h: True) if a.all_spreads else (lambda w, h: w > 1.15 * h)
     if os.path.exists(a.out): sys.exit(f"--out {a.out} exists: write only into a NEW folder")
     os.makedirs(os.path.join(a.out, "pages")); log = ["frame\tsource\tpages\tgutter_x\twidth\tgutter_variation"]
     pages, spreads, dpi0, k = [], [], None, 0
@@ -82,13 +86,13 @@ def main():
     for t in a.tiffs:
         for fi, im, dpi in frames(t):
             g = im.convert("L")
-            if g.size[0] > 1.15 * g.size[1]: first[(t, fi)] = gutter(g)
+            if spread(*g.size): first[(t, fi)] = gutter(g)
     conf = [x for x, r in first.values() if r < 0.01] or [x for x, r in first.values()]
     med = int(np.median(conf)) if conf else None
     for t in a.tiffs:
         for fi, im, dpi in frames(t):
             k += 1; g = im.convert("L"); w, h = g.size; dpi0 = dpi0 or dpi
-            if w > 1.15 * h:
+            if spread(w, h):
                 x, r = gutter(g, near=med); x1 = first[(t, fi)][0]
                 o = a.overlap
                 parts = [g.crop((0, 0, min(w, x + o), h)), g.crop((max(0, x - o), 0, w, h))]; spreads.append((k, g, x))

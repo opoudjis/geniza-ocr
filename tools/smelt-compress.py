@@ -102,6 +102,40 @@ def span_key(kind_field, kind):
     return None
 
 
+def short_kind(kind_field, fact):
+    """A single line's kind field in the chronology, shortened (2026-11-17, the editor; what a reader
+    reads the first time is what the quota counts): a part «kind: object» keeps only its kind where every telling word of the
+    object stands in the fact sentence after it («{profesio: stenografisto de la polico de Montrealo}» before «… estas
+    stenografisto …» → «{profesio}»); the relational parts («kun:», «far:», «de:») stay whole. 7-10% of a chronology."""
+    if not kind_field.startswith("{"): return kind_field
+    fw, out = SI._text_words(fact), []
+    for part in kind_field.strip("{}").split(";"):
+        k, sep, obj = part.strip().partition(":")
+        s = SI._sig(obj) if sep else None
+        out.append(k.strip() if sep and k.strip().lstrip("+") not in ("kun", "far", "de") and s and s <= fw else part.strip())
+    return "{" + "; ".join(out) + "}"
+
+
+# THE SIZES THAT CHOOSE THE BRANCHES, BY TOOL (2026-12-08, the smelt runbook's step 2, build debt m5; until now applied by hand):
+# S3 in parts above about 240 lines of the reader's share (tools/README.md); one S4 writer up to about 500 profile lines, the
+# periods route above (the editor 2026-11-21 22:2x, after batch 2)
+S3_PARTS_ABOVE, S4_SINGLE_UP_TO = 240, 500
+
+def item_ids(l):
+    """A chronology line's items: its own («- **U2167** ·») and those merged into it («(ankaŭ **U2332**: …)», build debt m13)."""
+    m = re.match(r"^- \*\*([GSRU]\d+)\*\*", l)
+    return ([m.group(1)] + re.findall(r"\(ankaŭ \*\*(U\d+)\*\*", l)) if m else []
+
+
+def route_by_size(share, profile):
+    """the branches the sizes choose, as a line to print; advice, the runbook decides"""
+    s3 = (f"S3 in parts (--s3-parts): the reader's share {share} lines, above about {S3_PARTS_ABOVE}" if share > S3_PARTS_ABOVE
+          else f"S3 one reader (--brief): the reader's share {share} lines, up to about {S3_PARTS_ABOVE}")
+    s4 = (f"S4 by periods (--split-s4, smelt-periods.py --s4): {profile} profile lines, above about {S4_SINGLE_UP_TO}" if profile > S4_SINGLE_UP_TO
+          else f"S4 one writer (smelt-s2-prep.py --biography): {profile} profile lines, up to about {S4_SINGLE_UP_TO}")
+    return f"ROUTE BY SIZE: {s3}; {s4}"
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("stem"); ap.add_argument("tag")
     ap.add_argument("--target", type=int, default=150); ap.add_argument("--span-gap", type=int, default=3)
@@ -187,10 +221,19 @@ def main():
         by_year = defaultdict(list)
         undated = []
         seen_n = set()     # a line in two items of one span (a group and a single under its second kind) counts once
+        # THE DURATION FROM DATED LINES OF ITS OWN KIND (build debt m24, 2026-12-08; the S5 triages of batches 7, 9, 10: S46
+        # begun by L138's page guess, S8 stretched by the dismissal L4675, de Beaufront's S11 «loĝado: Parizo» on a line
+        # marked «nur la loko de la skribado ❓»): a line sets the span's years only with a real date (no «divene»), under the
+        # span's kind as its main kind (not a «+second»), and no doubt mark of ours; the others stay in the span, as undated
+        def sets_years(n):
+            f = F.get(n) or {}
+            main = (f.get("kind") or "").strip("{}").split(";")[0].partition(":")[0].strip()
+            return bool(Y.get(n)) and "divene" not in (f.get("date") or "") and main == key.split(" / ")[0].strip() \
+                and "❓" not in FL.ours(prof[n - 1])
         for it in its:
             for n in items[it][1]:
                 if n in seen_n: continue
-                seen_n.add(n); (by_year[Y[n]] if Y.get(n) else undated).append(n)
+                seen_n.add(n); (by_year[Y[n]] if sets_years(n) else undated).append(n)
         years = sorted(by_year)
         runs, cur = [], []
         for y in years:
@@ -229,11 +272,23 @@ def main():
     # a single under a line's second kind whose line a group already states (Guillaume, the pilot: G2 and U30 both L7):
     # not repeated
     in_groups = {n for it in statements for n in items[it][1]}
+    # ONE LINE, ONE SINGLE (build debt m13; batch 5's S5 (d), 2026-12-03: Bourlet's L3938 as U2167 and U2332, two objects of
+    # one «aserto», stood twice in the chronology): a second single of the same kind on a line already given is not repeated;
+    # its id and object go on the first's entry, «(ankaŭ **U2332**: objekto «…»)», which item_ids() reads as that item too
+    single_at = {}
     for it in singles:
         ns = items[it][1]
         if ns[0] in in_groups: continue
+        k = items[it][0].split(" / ")[0].strip()
+        if (ns[0], k) in single_at:
+            i = single_at[(ns[0], k)]
+            obj = items[it][0].split(" / ", 1)[1].strip() if " / " in items[it][0] else ""
+            y, txt, cov = entries[i]
+            entries[i] = (y, txt + f" (ankaŭ **U{it[1]}**" + (f": objekto «{obj}»)" if obj else ")"), cov)
+            continue
         f = F.get(ns[0]) or {"date": "?", "kind": "", "fact": prof[ns[0] - 1][:120]}
-        entries.append((Y.get(ns[0]), f"- **U{it[1]}** · {f['date']} · {f['kind']} · {f['fact']} — L{ns[0]}", ns))
+        single_at[(ns[0], k)] = len(entries)
+        entries.append((Y.get(ns[0]), f"- **U{it[1]}** · {f['date']} · {short_kind(f['kind'], f['fact'])} · {f['fact']} — L{ns[0]}", ns))
     for it, why in residue:
         ns = items[it][1]
         entries.append((min((Y[n] for n in ns if Y.get(n)), default=None),
@@ -266,6 +321,7 @@ def main():
              + (f"; {len(unfound)} items of S3-INPUT without a profile line («L?»), left out" if unfound else "")
              + (f"; {len(skipped)} lines without a kind left out (--skip-unkinded)" if skipped else ""))
     print(f"{a.stem} {a.tag}: {stats}; {len(periods)} periods" + (" (dry run)" if a.dry_run else ""))
+    print("  " + route_by_size(len(res_lines), nlines))
     if a.dry_run: return
     out = [f"# S3, compressed by tool: {a.stem} ({a.tag})", "",
            f"`[tools/smelt-compress.py from S3-INPUT-{a.tag}.md and PROFILE-FROZEN-{a.tag}.md: {stats}. G = an agreeing group's "
@@ -385,17 +441,24 @@ def short_brief(b, d, tag, text, regname):
 # --split-s4. Writes, create-only: S3-INPUT-<tag>-reader-p<k>.md, S3-COMPRESSED-<tag>-p<k>.md,
 # PROFILE-EXCERPT-<tag>-reader-p<k>.md, S3-BRIEF-<tag>-reader-p<k>.md; the returns are S3-RETURN-<tag>-reader-p<k>.md (not
 # -p<k>, which --split-s4 writes). The episodes are numbered by part as smelt-periods.py numbers them: E101 … for part 1,
-# E901 … for g; new groups G1001 …, G9001 ….
+# E8001 … for g; new groups G1001 …, G80001 … for g (2026-12-03, Ezri, batch 5's S5: g had E901 and G9001, which a
+# ninth part also takes, E(100k+1) and G(1000k+1): Bourlet's part 9 and part g both wrote G9001-G9014 and E901 …; the
+# writers read one number for two groups. --s3-join refuses parts that define one new group number twice).
 PTR = re.compile(r"^- → \*\*(?:([GUKN])(\d+)|L(\d+))\*\*(?: \(([^)]*)\))?")
 GEN_MARK = "(skribitaj de `--s3-general`, post la revenoj de la periodoj)\n"
+GB = 1000     # the new groups' base a part, set by s3_parts from the tool's groups
 MONTHS = {}   # a one-year part cut between months (--resplit): its key → which months it reads
 
 def s3_parts(d, a):
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read()
     prof = rd(f"PROFILE-FROZEN-{a.tag}.md").split("\n")
     items, loose, ed = parse_input(os.path.join(d, f"S3-INPUT-{a.tag}.md"))
-    if max((n for (L_, n) in items if L_ == "G"), default=0) > 1000:
-        sys.exit("refusing: the tool's groups run past G1000, into the parts' numbers for new groups")
+    # THE NEW GROUPS' BASE ABOVE THE TOOL'S GROUPS (2026-12-04, Ezri, smelt batch 10: De Beaufront's tool groups run to
+    # G1163, into part 1's G1001 …): the parts number new groups from G(GB·k+1) and part g from G(GB·80+1), GB 1000 while
+    # the tool's groups stay at or under G1000 (every batch before), else the next power of ten above them (G10001 …)
+    global GB
+    gmax = max((n for (L_, n) in items if L_ == "G"), default=0)
+    GB = 1000 if gmax <= 1000 else 10 ** len(str(gmax))
     brief = rd(f"S3-BRIEF-{a.tag}.md")
     # the chronology's periods, each with its heading, its lines and the share's lines its pointers carry
     per, cur = [], None
@@ -563,19 +626,20 @@ def s3_parts(d, a):
                         f"regulo pri «[ĝenerala]». Ago, kies daton vi povas konkludi el aliaj linioj (∴), iras en la epizodon de sia "
                         f"periodo per «vidu E…» kaj la ∴-dato; se neniu epizodo taŭgas, skribu propran, kun la ∴-dato. La epizodoj "
                         f"de la periodoj, jam skribitaj de aliaj legiloj, estas listigitaj sube: kie via ero apartenas al unu el "
-                        f"ili, skribu «vidu E…», ne reskribu ĝin. **Numerado:** viaj epizodoj de E901, viaj novaj grupoj de G9001; "
+                        f"ili, skribu «vidu E…», ne reskribu ĝin. **Numerado:** viaj epizodoj de E8001, viaj novaj grupoj de G{GB * 80 + 1}; "
                         f"la grupoj de la ilo (G…), la unuopaj U kaj la eroj de la kronologio tenas siajn numerojn.\n\n"
                         f"**La epizodoj de la periodoj:** {GEN_MARK}")
             scope = "la erojn sen dato"
         else:
             ki = int(k)
+            if ki >= 80: sys.exit("refusing: 80 or more parts; part 80's numbers are part g's (E8001, G{GB*80+1})")
             per_para = (f"\n\n**Via parto: la periodo {lo}–{hi}" + (f", {MONTHS[k]}; la aliajn monatojn de {lo} legas alia legilo" if k in MONTHS else "")
                         + f"** (la profilo estas tro granda por unu legilo, do ĝia parto por "
                         f"la legilo estas legata en periodoj; la smelt-gvidlibro, S3, «A reader's limit»). Via enigo donas nur la "
                         f"erojn, kies «→» falas en la periodoj {lo}–{hi} de la kronologio, kaj via kronologio nur tiujn periodojn; "
                         f"la aliajn periodojn legas aliaj legiloj, kaj la erojn sen uzebla dato fina legilo. Daŭron, kiu "
                         f"komenciĝis en via periodo, rekonstruu ĝis ĝia fino, kiel viaj linioj permesas; daŭron, kiu komenciĝis "
-                        f"antaŭe, ne. **Numerado:** viaj epizodoj de E{100 * ki + 1}, viaj novaj grupoj de G{1000 * ki + 1}; la "
+                        f"antaŭe, ne. **Numerado:** viaj epizodoj de E{100 * ki + 1}, viaj novaj grupoj de G{GB * ki + 1}; la "
                         f"grupoj de la ilo (G…), la unuopaj U kaj la eroj de la kronologio tenas siajn numerojn.\n")
             scope = f"vian periodon, {lo}–{hi}"
         para = reader_para(SI.paths(SI.for_reader(fc)), scope) + per_para
@@ -606,7 +670,17 @@ def s3_join(d, a):
     g = f"S3-RETURN-{a.tag}-reader-pg.md"
     if os.path.exists(os.path.join(d, f"S3-BRIEF-{a.tag}-reader-pg.md")) and not os.path.exists(os.path.join(d, g)):
         sys.exit(f"refusing: {g} is not filed")
-    SP.join(d, a.tag, files + ([g] if os.path.exists(os.path.join(d, g)) else []), "smelt-compress.py --s3-join")
+    parts = files + ([g] if os.path.exists(os.path.join(d, g)) else [])
+    # ONE NEW GROUP NUMBER, ONE GROUP (2026-12-03, Ezri, batch 5's S5, Bourlet B26/B178/B188/B256: part 9 and part g both
+    # numbered from G9001, and the joined return gave G9001-G9014 to two groups each): a new group (G1001 on, the
+    # readers' own) defined in two parts' returns is refused, not joined; an episode number (E…) as well (part g's reader
+    # of batch 5 saw E901 taken in the period titles and wrote E1101 on its own)
+    seen = {}
+    for f in parts:
+        for gn in sorted({m.group(1) for m in re.finditer(r"^(G\d{4,}|E\d+)\s*:", open(os.path.join(d, f), encoding="utf-8").read(), re.M)}):
+            if gn in seen: sys.exit(f"refusing: {gn} is defined in both {seen[gn]} and {f}; renumber one part's first")
+            seen[gn] = f
+    SP.join(d, a.tag, parts, "smelt-compress.py --s3-join")
 
 
 # S4 IN PERIODS ON THE COMPRESSED ROUTE (the pilot, 2026-10-30: Beauchemin's single S4 writer cut off at its output limit,
@@ -733,12 +807,11 @@ def split_s4(d, a):
     item_of = {}
     for p in per:
         for l in p[3]:
-            m = re.match(r"^- \*\*([GSRU]\d+)\*\*", l)
-            if m: item_of.setdefault(m.group(1), l)
+            for x in item_ids(l): item_of.setdefault(x, l)
     for i, k in enumerate(keys):
         lo, hi, n, chron = (parts[i][0], parts[i][1], parts[i][2], list(parts[i][3])) if k != "g" else (None, None, 0, list(gen))
         lo_hi_mo = mo(i) if k != "g" else ""
-        own = {m.group(1) for l in chron for m in [re.match(r"^- \*\*([GSRU]\d+)\*\*", l)] if m}
+        own = {x for l in chron for x in item_ids(l)}
         cited = re.findall(r"\b([GSRU]\d+)\b", "\n".join("\n".join(e) for e in by_part[k] + g_of[k]))
         extra = [item_of[c] for c in dict.fromkeys(cited) if c in item_of and c not in own]
         if extra: chron += ["", "*Kaj la eroj de aliaj periodoj, kiujn la epizodoj de ĉi tiu parto citas:*", ""] + extra

@@ -24,7 +24,8 @@ step() {  # step <NAME> <mode and arguments…>
   local n=$1; shift
   if [ -e $B/$n.done ]; then echo "=== $n done before, skipped"; return; fi
   echo "=== $n $(date '+%F %T') jobs $J"
-  python3 $T "$@" --journal $B/$n.journal.jsonl $K >> $B/$n.log 2>&1
+  # python3.14 (numpy): the empties step's empty_page() imports numpy, which the shell's python3 (3.15) lacks (2026-11-29)
+  /opt/homebrew/bin/python3.14 $T "$@" --journal $B/$n.journal.jsonl $K >> $B/$n.log 2>&1
   tail -1 $B/$n.log; date '+%F %T' > $B/$n.done
 }
 if [ ! -e $B/SMALLCAPS.done ]; then
@@ -55,7 +56,9 @@ step BLOCKS blocks $R --pdfs $L --list $B/BLOCKS-PAGES.tsv
 GL=${5:-${LANGS:-epo+deu+fra}}
 if [ ! -e $B/GUTTER.done ]; then
   echo "=== GUTTER $(date '+%F %T') jobs $J lang $GL"
-  python3 tools/ocr-gutter-cut.py $R --pdfs $L --items-file $B/columns-items.json --lang $GL \
+  # python3.14: the gutter cut needs numpy, which the shell's python3 (3.15) lacks since 2026-11-25 (cupel 28's GUTTER
+  # failed on it 2026-11-29 03:40)
+  /opt/homebrew/bin/python3.14 tools/ocr-gutter-cut.py $R --pdfs $L --items-file $B/columns-items.json --lang $GL \
     --journal $B/GUTTER.journal.jsonl --progress $B/PROGRESS.txt --jobs $J >> $B/GUTTER.log 2>&1
   tail -1 $B/GUTTER.log; date '+%F %T' > $B/GUTTER.done
 fi

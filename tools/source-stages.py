@@ -3,6 +3,8 @@
 release»; the editor, 2026-11-11).
 
     source-stages.py snapshot VERSION DATE [--write]     the stage of every item now, recorded as VERSION's (dated DATE)
+        --sinter-frozen   an item harvested since the last version recorded at dowse, not sinter (the smelt freeze, 2026-11-18)
+        --replace         VERSION's rows taken again (a provisional version, retaken at each page update until its release)
     source-stages.py show                                 the counts, item and source, of each stage at each version
 
 An item's stage, the most advanced it has reached:
@@ -77,8 +79,16 @@ def stages_now():
             for it in seen:
                 if ORDER.index(st.get(it, "blank")) < ORDER.index("dowse"): st[it] = "dowse"
     dp = os.path.join(G, "dowse", "DOWSED-ITEMS-LATEST.tsv")
+    # A HAND-ENTERED SOURCE (the editor 2026-11-18: some hand-entered sources, among them AmChess Bull, BAnQ, BiogCanFr and FamSearch, were used at the dowse and even sinter stages but appear under cupel in legitaj-fontoj; the fix, his approved
+    # 20:4x): a facts file written by hand has no readers' tag, so its items counted as cupel; a source with no readers' tag
+    # whose dowse folder holds no filed return (not an older dowse by readers) counts by its facts file: sinter
+    def hand(src, cache={}):
+        if src not in cache:
+            d = os.path.join(G, "dowse", src)
+            cache[src] = not (os.path.isdir(d) and any(re.match(r"facts-return-.+\.md$", n) for n in os.listdir(d)))
+        return cache[src]
     for r in csv.DictReader((l for l in open(dp, encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
-        if (r.get("readers_tag") or "").strip(): st[r["item"]] = "sinter"
+        if (r.get("readers_tag") or "").strip() or hand(r["source"]): st[r["item"]] = "sinter"
     return st, rows
 
 
@@ -123,15 +133,29 @@ def main():
                     if x == v: u[s].add(unit[it])
             print(v, {s: f"{c[s]} items, {len(u[s])} sources" for s in ORDER if c[s]})
         return
-    if len(a) < 3: sys.exit("snapshot VERSION DATE [--write]")
+    if len(a) < 3: sys.exit("snapshot VERSION DATE [--sinter-frozen] [--replace] [--write]")
     ver, date, write = a[1], a[2], "--write" in a
-    if any(r["version"] == ver for r in read_out()): sys.exit(f"{ver} is already in {os.path.relpath(OUT, G)}")
+    old = read_out()
+    if any(r["version"] == ver for r in old) and "--replace" not in a: sys.exit(f"{ver} is already in {os.path.relpath(OUT, G)}")
     st, rows = stages_now()
+    # THE SMELT FREEZE (the editor 2026-11-18 12:3x: whatever was cupelled since the last cut-off goes in as 0.2 cupel, whatever was dowsed since then as 0.2 dowse, and nothing goes in as 0.2 sinter until the smelt freeze is lifted): with
+    # --sinter-frozen, an item harvested now that was not at sinter in an earlier version is recorded at dowse; with
+    # --replace, VERSION's rows are taken again (a provisional version, retaken at each page update until its release)
+    if "--sinter-frozen" in a:
+        was = {r["item"] for r in old if r["version"] != ver and r["stage"] == "sinter"}
+        held = [it for it, s in st.items() if s == "sinter" and it not in was]
+        for it in held: st[it] = "dowse"
+        print(f"the smelt freeze: {len(held):,} items harvested since the last version recorded at dowse, not sinter")
     c = collections.Counter(st.values())
     us = collections.defaultdict(set)
     for it, s in st.items(): us[s].add(unit_of(it, rows))
     print(f"{ver} ({date}): " + "; ".join(f"{s} {c[s]:,} items in {len(us[s]):,} sources" for s in reversed(ORDER)))
     if not write: print("(the counts only; --write records them)"); return
+    if any(r["version"] == ver for r in old):   # --replace: the other versions' rows kept as they are, VERSION's taken anew
+        keep = [l for i, l in enumerate(open(OUT, encoding="utf-8")) if i == 0 or l.split("\t")[2] != ver]
+        n = len(open(OUT, encoding="utf-8").readlines()) - len(keep)
+        open(OUT, "w", encoding="utf-8").write("".join(keep))
+        print(f"{n:,} rows of {ver} dropped, to be taken again")
     new = not os.path.exists(OUT)
     with open(OUT, "a", encoding="utf-8") as fh:
         if new: fh.write("item\tunit\tversion\tdate\tstage\n")

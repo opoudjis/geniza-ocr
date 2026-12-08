@@ -21,8 +21,9 @@ The SCORE step reads each class against ITS verdict:
   ru-accepted    contradicted if Russian NONE
   ledger-*       NAME RECALL: each name the judge lists is searched with tools/ocr-name-search.py in the text(s)
                  of the class's absence side; a page is contradicted if two or more of its names are not found.
-  ledger-eo-side (2026-10-13: the editor decided that their Esperanto side be admitted on name recall, through a G5
-                 sample of their own, and approved trying option 1): the pages of the WITH EXCEPTIONS items admitted on the «RUSSIAN side only» (the
+                 A name in Japanese script is not claimed: no Japanese side is admitted in the corpus (2026-11-21,
+                 cupel24b, as a Cyrillic name is not claimed of an Esperanto-side text; failure map R143).
+  ledger-eo-side (2026-10-13, the editor): the pages of the WITH EXCEPTIONS items admitted on the admitted only for the Russian-language side (the
                  bi-script runs whose Esperanto side fails G4 on the Russian read as Latin junk), scored on their
                  ESPERANTO side: does the Esperanto search text find the names? Drawn only when --classes names it.
                  Bi-script pages only (with `page-NNNN.eo-gate.txt`); runs of 1914 or before apart, as
@@ -33,6 +34,7 @@ A clearing class passes if at most 1 of its N pages is contradicted (the proposa
 import os, re, sys, json, glob, random, argparse, subprocess, statistics, collections, importlib.util
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ocr_withdrawn as WD
+import ocr_second_scripts as SS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -122,10 +124,9 @@ def build(a):
             # A SCOPE note limits an item to its scan pages (the Moret article; the Interhelpo piece).
             sc = re.search(r"scan pp\. (\d+)–(\d+)", t)
             scope = range(int(sc.group(1)), int(sc.group(2)) + 1) if t.startswith("SCOPE:") and sc else None
-            kh = set()
-            for f in glob.glob(os.path.join(R, c, "page-*.kathye.json")):   # Georgian/Armenian pages: presence only
-                j = json.load(open(f))
-                if j.get("kat_blocks") or j.get("hye_blocks"): kh.add(int(re.search(r"page-(\d+)", f).group(1)))
+            # Georgian/Armenian pages: presence only; since 2026-11-20 also a page a quarter or more Japanese
+            # (`tools/ocr_second_scripts.py`, the Japanese route of cupel24b)
+            kh = SS.presence_only(os.path.join(R, c))
             if r[3] == "ABSENCE-ADMISSIBLE": cls, side = "ledger-admissible", "eo"
             elif r[3] == "SPECIAL HANDLING": cls, side = "ledger-special", "both"
             else:
@@ -196,7 +197,9 @@ def build(a):
         # SPECIAL HANDLING searches EVERY reading on disk (editor 2026-10-02 22:5x, option (a)): the scorer searches this file
         # for ledger-special. Not named in the judges' brief, so a judge never reads it. So too any item whose ledger
         # note says SEARCH EVERY READING (2026-11-03, cupel20b, failure map R97).
-        if cls == "ledger-special" or "SEARCH EVERY READING" in live[c][6]:
+        # (live holds no PRESENCE ONLY item, so a ledger-presence-g4 page has no note to read: 2026-11-15, cupel24a's
+        # bolak.part, a KeyError since the R97 line of 2026-11-03 came after the class of 2026-10-24)
+        if cls == "ledger-special" or "SEARCH EVERY READING" in (live[c][6] if c in live else ""):
             al = pages(os.path.join(RA, c + ".txt")).get(p)
             if al: open(os.path.join(d, nn + ".all-readings.txt"), "w", encoding="utf-8").write(al)
         key.append(f"{nn}\t{b}\t{cls}\t{c}\t{p}\t{side}")
@@ -265,6 +268,13 @@ def score(a):
             cyr = lambda s: bool(re.search("[а-яёѣі]", s.lower()))
             # a name in the other script is not claimed of a one-side text, unless every text of the page is searched
             claimed = names if a.search_all else [n for n in names if not ((side == "eo" and cyr(n)) or (side == "ru" and not cyr(n)))]
+            # a name in Japanese script is not claimed: no Japanese side is admitted anywhere in the corpus (Tesseract reads
+            # Japanese as Latin garble; the ledger holds the bi-script pages' Japanese PRESENCE ONLY), so no absence is
+            # claimed of a Japanese name (the editor 2026-11-21 11:4x, cupel24b, the Cyrillic filter above as the
+            # precedent; failure map R143). The few Japanese lines a name-snippet reader transcribed into the search text
+            # do not make a Japanese side. If a Japanese side is ever admitted, this filter goes by side, as Cyrillic's.
+            jpn = lambda s: bool(re.search("[぀-ヿ㐀-䶿一-鿿ｦ-ﾟ]", s))
+            claimed = [n for n in claimed if not jpn(n)]
             miss = [n for n in claimed if not any(NS.find(n, t) for t in texts)]
             bad = len(miss) >= 2
             res[cls][2].append((nn, len(claimed), len(miss), miss))

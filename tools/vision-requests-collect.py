@@ -11,8 +11,13 @@ Two inputs:
     return lists under «vida legado», each line's locator taken from accuracy-sample-DATE.md.
 One row a (locator key, PDF page), the lines and reasons of that page together; a page already in the file (any row) is
 left out. The «what the OCR prints» field holds the readers' words, which quote it; «why» their judgement in short. Without
---write it prints the rows; with it, it appends them, ids VR-<today>-<n> after the file's last of the day. Ezri."""
-import argparse, csv, datetime, glob, importlib.util, os, re, sys
+--write it prints the rows; with it, it appends them, ids VR-<today>-<n> after the file's last of the day. Ezri.
+
+A page vision cannot help is left out too, and listed (failure map R156, 2026-11-30: 17 requests written on the Enciklopedio,
+a typeset transcription, whose page prints what its text does): (a) an item the register has already called unreadable by
+vision, born-digital or typeset (any row's status, by its locator key or its item name); (b) a page of the item's PDF
+under sources/ that holds no image (`pdfimages -list` empty for that page), so its text is the typesetter's, not an OCR's."""
+import argparse, csv, datetime, glob, importlib.util, os, re, shutil, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 VR = os.path.join(G, "ocr", "VISION-REQUESTS.tsv")
@@ -26,6 +31,42 @@ def item_names():
         for r in csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t"):
             if (r.get("key") or "").strip(): k2n[r["key"].strip()] = r["item"]
     return k2n
+
+NO_VISION = re.compile(r"(?:not|cannot|can't|un)\s*(?:be\s*)?read(?:able)?\s+by\s+vision|born.digital|typeset", re.I)
+
+def no_vision_items(rows, k2n):
+    """Keys and item names the register has called unreadable by vision (R156): both forms, since rows use either."""
+    out = set()
+    for r in rows[1:]:
+        if len(r) > 3 and any(NO_VISION.search(x) for x in r[9:]):
+            out.update({r[2].strip(), r[3].strip(), k2n.get(r[2].strip(), "")})
+    out.discard("")
+    return out
+
+_PDFS = None
+def pdf_of(item):
+    """The item's PDF under sources/ (three levels down at most, as tools/ocr-confusion-snippets.py finds it, skipping the
+    .noindex caches and ocr-rendersearch); None unless exactly one."""
+    global _PDFS
+    if _PDFS is None:
+        _PDFS = {}; src = os.path.join(G, "sources")
+        for d, subs, files in os.walk(src):
+            if d[len(src):].count(os.sep) >= 3: subs[:] = []
+            subs[:] = [s for s in subs if not s.endswith(".noindex") and s != "ocr-rendersearch"]
+            for f in files:
+                if f.endswith(".pdf"): _PDFS.setdefault(f[:-4], []).append(os.path.join(d, f))
+    hits = _PDFS.get(item, [])
+    return hits[0] if len(hits) == 1 else None
+
+def page_has_image(item, pdf):
+    """True/False for the item's PDF page; None when the PDF or pdfimages is missing (then the page is kept)."""
+    fp = pdf_of(item); tool = shutil.which("pdfimages")
+    if not tool or not fp: return None
+    try:
+        out = subprocess.run([tool, "-list", "-f", str(pdf), "-l", str(pdf), fp], capture_output=True, text=True, timeout=60).stdout
+    except (subprocess.SubprocessError, OSError):
+        return None
+    return any(re.match(r"\s*\d+\s+\d+\s", l) for l in out.splitlines())
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -81,16 +122,24 @@ def main():
     for r in rows[1:]:
         if len(r) > 4 and (m := re.match(r"\s*(\d+)", r[4])): have.add((r[2].strip(), int(m.group(1))))
         if r[0].startswith(f"VR-{today}-"): last = max(last, int(r[0].rsplit("-", 1)[1]))
-    k2n = item_names(); new = []
+    k2n = item_names(); new = []; skipped = []
+    nov = no_vision_items(rows, k2n)
     for (key, pdf), f in sorted(found.items()):
         if (key, pdf) in have: continue
+        item = k2n.get(key, key)
+        if key in nov or item in nov:
+            skipped.append(f"{key} PDF {pdf}: the register calls the item unreadable by vision"); continue
+        if page_has_image(item, pdf) is False:
+            skipped.append(f"{key} PDF {pdf}: the page holds no image (born-digital or typeset)"); continue
         last += 1
         words = " | ".join(dict.fromkeys(f["words"]))
         new.append([f"VR-{today}-{last}", today, key, k2n.get(key, key), f"{pdf}" + (f" (prese {f['printed']})" if f["printed"] else ""),
                     ", ".join(f["lines"]) or "?", words[:500], f["reason"],
                     "; ".join(dict.fromkeys(f["by"])), "requested", "held: no judgement until the vision text and the redowse"])
     for r in new: print("\t".join(r[:6]), "\n   ", r[6][:200])
-    print(f"{len(found)} pages named; {len(new)} new, {len(found) - len(new)} already in the file")
+    for s in skipped: print("   left out (R156):", s)
+    print(f"{len(found)} pages named; {len(new)} new, {len(skipped)} left out as beyond vision, "
+          f"{len(found) - len(new) - len(skipped)} already in the file")
     if a.write and new:
         with open(VR, "a", encoding="utf-8", newline="") as fh:
             csv.writer(fh, delimiter="\t", lineterminator="\n").writerows(new)

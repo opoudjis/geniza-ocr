@@ -31,7 +31,13 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 
-OUT_SECTIONS = {"LITERATURO", "TEATRAĴOJ", "TEATRAJOJ", "POEZIOJ", "MUZIKO"}
+OUT_SECTIONS = {"LITERATURO", "TEATRAĴOJ", "TEATRAJOJ", "POEZIOJ", "MUZIKO", "MUZIKAĴOJ", "MUZIKAJOJ", "OBIGINALO"}   # (2026-11-12: La Revuo 1910's «Muzikaĵoj», and «Originalo» as the OCR misreads it)
+# PIECES RULED OUT BY HAND (2026-11-12; the editor):
+# dowse/<source>/scope-pieces-out.txt, «volume TAB a piece of the entry's title as the contents print it TAB why»: an entry
+# of an in-scope section (Diversaĵoj: the essays and lives) treated as out
+PIECES_OUT = set()
+def piece_out(v, sec, title):
+    return sec in OUT_SECTIONS or any(v_ == v and s_ in title for v_, s_ in PIECES_OUT)
 IN_SECTIONS = {"DIVERSAĴOJ", "DIVERSAJOJ", "BIBLIOGRAFIO", "GAZETOJ", "ĴURNALOJ", "JURNALOJ", "KRONIKO", "INTERNACIA VIVO",
                "POŜTKARTOJ KAJ DIVERSAĴOJ", "OFICIALA PARTO", "LIBROJ"}
 SUB = {"TRADUKOJ", "ORIGINALOJ", "ORIGINALAĴOJ", "ORIGINALAJOJ"}
@@ -119,6 +125,10 @@ OUT_HEADS = set()      # head words ruled out by hand, per volume: dowse/<source
 def literary(source, texts_glob, date, write):
     D = os.path.join(G, "dowse", source)
     hp = os.path.join(D, "scope-heads-out.txt")
+    pp = os.path.join(D, "scope-pieces-out.txt")
+    if os.path.exists(pp):
+        PIECES_OUT.update((l.split("\t")[0].strip(), l.split("\t")[1].strip()) for l in open(pp, encoding="utf-8")
+                          if l.strip() and not l.startswith("#") and l.count("\t") >= 1)
     if os.path.exists(hp):
         OUT_HEADS.update((l.split("\t")[0].strip(), l.split("\t")[1].strip().lower()[:5]) for l in open(hp, encoding="utf-8")
                          if l.strip() and not l.startswith("#") and l.count("\t") >= 1)
@@ -136,19 +146,24 @@ def literary(source, texts_glob, date, write):
         toc_f = next((f for f in front if "TABELO DE LA ENHAVO" in open(f, encoding="utf-8").read()), None)
         toc = parse_toc(toc_f) if toc_f else []; nt = len(toc)
         review.append(f"\n## {v}\n")
+        # A VOLUME WITH NO CONTENTS TABLE (2026-11-12; the editor, through Miles, La Revuo trimmed further): scoped
+        # by the heads ruled out by hand for it in scope-heads-out.txt, if any; else read whole
+        by_hand = any(v_ == v for v_, _w in OUT_HEADS)
         if not toc:
-            review.append("No contents table found: the volume is read whole.\n")
+            review.append("No contents table found: " + ("scoped by the running heads ruled out by hand (scope-heads-out.txt).\n" if by_hand else "the volume is read whole.\n"))
         for f in fs:
             st = os.path.basename(f)[:-4]; ps = pages(f)
             w = sum(len(t.split()) for _n, t in ps)
-            if f in front or not toc:
+            if f in front or (not toc and not by_hand):
                 rows.append((st, "all", "front matter" if f in front else "no contents table")); tot["in"] += w; continue
             nums = [(n, printed_number(t)) for n, t in ps]
             offs = Counter(p - n for n, p in nums if p is not None)
             off, agree = offs.most_common(1)[0] if offs else (None, 0)
-            if off is None or agree < max(3, len(ps) // 4):
-                rows.append((st, "all", "printed pages not found")); tot["in"] += w; nwhole += 1
-                review.append(f"- `{st}`: printed page numbers not found ({agree} of {len(ps)} pages agree): read whole.\n"); continue
+            # THE PRINTED PAGES ARE NOT NEEDED (2026-11-12): the running heads decide (below), the offset is shown only. A text
+            # whose page numbers do not fit was read whole until today (16 volume files of La Revuo, 1906-1912, literature
+            # and all); it is now scoped by its heads like the rest, its offset shown as not fitted
+            fitted = off is not None and agree >= max(3, len(ps) // 4)
+            if not fitted: off = 0
             starts = [s for s, _sec, _t in toc]
             heads = {n: " ".join(head_lines(t)) for n, t in ps}
             rheads = {n: running_head(t) for n, t in ps}
@@ -162,8 +177,8 @@ def literary(source, texts_glob, date, write):
                 if not own: dec[n] = None; continue
                 if own & IN_HEAD: dec[n] = "in"; continue
                 need = 1   # one word of five letters in common, the movement's words excepted (NEVER)
-                bo = max(((len(own & words_of(t_)), (s_, sec_, t_)) for s_, sec_, t_ in toc if sec_ in OUT_SECTIONS), default=(0, None))
-                bi = max(((len(own & words_of(t_)), (s_, sec_, t_)) for s_, sec_, t_ in toc if sec_ not in OUT_SECTIONS), default=(0, None))
+                bo = max(((len(own & words_of(t_)), (s_, sec_, t_)) for s_, sec_, t_ in toc if piece_out(v, sec_, t_)), default=(0, None))
+                bi = max(((len(own & words_of(t_)), (s_, sec_, t_)) for s_, sec_, t_ in toc if not piece_out(v, sec_, t_)), default=(0, None))
                 ruled = {w for w in own if (v, w) in OUT_HEADS}
                 if ruled: dec[n], why[n] = "out", (0, "RULED BY HEAD", " ".join(sorted(ruled))); continue
                 if bo[0] >= need and bo[0] > bi[0]: dec[n], why[n] = "out", bo[1]
@@ -186,7 +201,8 @@ def literary(source, texts_glob, date, write):
                 if spans and n == spans[-1][1] + 1: spans[-1][1] = n
                 else: spans.append([n, n])
             rows.append((st, ",".join(f"{a}-{b}" if a != b else f"{a}" for a, b in spans) or "none",
-                         f"offset {off:+d} ({agree} of {len(ps)} pages); {sum(outp.values())} pages of literature out"))
+                         (f"offset {off:+d} ({agree} of {len(ps)} pages)" if fitted else f"printed pages not fitted ({agree} of {len(ps)} agree), by the running heads")
+                         + ("" if toc else ", no contents table, by the heads ruled by hand") + f"; {sum(outp.values())} pages of literature out"))
             if SHOW and SHOW in st:
                 for n, t in ps:
                     w_ = why.get(n)

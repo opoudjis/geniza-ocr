@@ -21,12 +21,16 @@ import argparse, datetime, importlib.util, os, random, re, sys
 from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FL   # a line's own fields, the source's words left out (2026-10-28)
+import passage_heading as PH   # the heading above the anchor (build debt r18, 2026-12-08)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 YEAR = re.compile(r"(?<!\d)(1[6-9]\d\d|20\d\d)(?!\d)")   # «1907b», a cited work's year, counts (2026-10-14)
 PAGECAP = 2000  # words of a whole page given when the anchor is on none of the line's pages (600 until 2026-11-04: a
                 # Belga page is about 950 words, and two anchors past word 600 were judged «not on the page»)
+
+# a date written in words or with a gap, which no machine check can confirm (build debt r6 (b), 2026-12-08)
+WORDY_DATE = re.compile(r"\?|\b(?:januar|februar|mart|april|maj|juni|juli|aŭgust|septembr|oktobr|novembr|decembr)\w*|\bkelk|\blasta\b|\btagoj\b|\bsemajn|\bmonat|\bhieraŭ|\bbaldaŭ|\bĵus\b|nelonge", re.I)
 
 def load(name, file):
     spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "tools", file))
@@ -75,6 +79,14 @@ def main():
     for p in (sample_p, exc_p):
         if os.path.exists(p): sys.exit(f"refusing: {p} exists")
     hf = load("hf", "harvest-facts.py"); fid = hf._fid()
+    # THE HEADING ABOVE THE ANCHOR (build debt r18, 2026-12-08; the dress runbook's «Not built yet» of 2026-11-04: a
+    # letter's or a collected work's passage cut off its heading, so its date and addressee went unjudged, «pasaĝo
+    # nesufiĉa», 21 to 38 a check in Leteroj, OV and Zamenhof's works): the anchor sought in the readers' own copies (the
+    # source's brief-config.json «texts»), and the «[DOKUMENTO …]» marker, section title or «Nr. N» above it given first
+    import json
+    try: texts = json.load(open(os.path.join(G, "dowse", a.source, "brief-config.json"), encoding="utf-8")).get("texts", [])
+    except (OSError, ValueError): texts = []
+    copies = PH.Copies([os.path.join(G, x) for x in texts], fid.norm)
     import glob
     roster = a.roster or sorted(glob.glob(os.path.join(G, "dowse", "ROSTER-FULL-CROSS-ARC-*.txt")))[-1]
     forms = roster_forms(roster)
@@ -112,6 +124,7 @@ def main():
     kon = [i for i, l in enumerate(L) if "konkludita⟧" in l and i not in set(pick)]
     extra = sorted(random.Random(seed + 1).sample(kon, min(a.konkludita, len(kon))))
     cache, sample, excerpts, flags = {}, [], [], defaultdict(int)
+    heads = 0
     for k, n in enumerate(pick + extra, 1):
         line = L[n]; l3, kind = hf.take_kind(line); rec, err = hf.parse(hf.to2(l3))
         notes = []
@@ -142,7 +155,13 @@ def main():
         cuts = []   # (item, page, how, words)
         if found:
             item, _, pages, hit = found[0]; p, i = hit[0], hit[1]; toks = pages[p]
-            cuts.append((item, p, "la ankro", toks[max(0, i - a.window): i + len(words) + a.window]))
+            cut = toks[max(0, i - a.window): i + len(words) + a.window]
+            hd = copies.find(nw)
+            hd = hd[2][1] if hd and hd[2] else ""
+            # given only where the cut does not already hold it (its first words not in the passage)
+            if hd and fid.norm(" ".join(hd.split()[:6])) in fid.norm(" ".join(cut)): hd = ""
+            if hd: heads += 1
+            cuts.append((item, p, "la ankro", ([f"Super la ankro: {hd} …"] if hd else []) + cut))
             rel = i / max(1, len(toks))
             # the other editions only where the line is about the copies' differences: elsewhere they repeat the same
             # passage and double the checker's reading (the test of 2026-10-14: 50k → 94k characters for Neves)
@@ -174,6 +193,10 @@ def main():
             notes.append(f"D ? la jaro {', '.join(sorted(ly))} ne en la pasaĝo: juĝu"); flags["D"] += 1
         elif not ly and py and "sen dato" in date:
             notes.append(f"D ? sen dato, sed la pasaĝo nomas {', '.join(sorted(py))}: juĝu"); flags["D"] += 1
+        # a date field in words passed the check, caught only by the reader (2026-12-08, the dress runbook l. 446 (b), build
+        # debt r6; F2: «jam de kelkaj tagoj», «la lasta numero», «la ?-an de februaro»): flagged for a look
+        elif WORDY_DATE.search(date.replace("sen dato", "")) or (not re.search(r"\d", date) and "sen dato" not in date):
+            notes.append(f"D ? la dato en vortoj («{date.strip('* ')[:60]}»), ne kontrolebla de la maŝino: juĝu"); flags["D"] += 1
         else:
             notes.append("D ✓")
         sample.append(f"{k}. (linio {n+1}) {line}\n   - maŝine: " + "; ".join(notes))
@@ -190,7 +213,8 @@ def main():
     open(exc_p, "w", encoding="utf-8").write(f"# La pasaĝoj por la kontrolo de precizeco: {a.source} ({a.date})\n\n"
                                               "Kopirajta teksto: nur por la kontrolo, ne por citado.\n\n" + "\n".join(excerpts))
     print(f"{len(pick) + len(extra)} lines ({len(extra)} of them «konkludita») → {sample_p}\n  passages → {exc_p} ({sum(len(x) for x in excerpts)} chars)\n"
-          f"  mechanical: A not found {flags['A']}, C to judge {flags['C']}, D to judge {flags['D']}")
+          f"  mechanical: A not found {flags['A']}, C to judge {flags['C']}, D to judge {flags['D']}"
+          + (f"; the heading above the anchor given in {heads} passages" if copies.copies else ""))
 
 if __name__ == "__main__":
     main()

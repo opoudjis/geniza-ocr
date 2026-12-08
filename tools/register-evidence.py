@@ -22,8 +22,12 @@ A row with one or more such lines is **attested by the corpus**: the biography w
 its signed status; a row with none stays as signed. The register itself is not changed (its status is the editor's ruling):
 writes profiles/NAMES-REGISTER-EVIDENCE.tsv (this tool's own, remade each run: name, same_as, lines) and
 ocr/method/NAMES-REGISTER-EVIDENCE-<D>.md, every attested row with its lines in full, to read only if wanted.
-The S4 brief names the TSV (smelt-s2-prep.py --biography). Ezri, 2026-10-17."""
+The S4 brief names the TSV (smelt-s2-prep.py --biography). Ezri, 2026-10-17.
+A line of a less reliable reading (a PRESENCE ONLY item's, tools/presence_only.py) attests nothing (agreed by the
+editor 2026-11-16: such sources are not taken as reliable for the names register)."""
 import argparse, csv, datetime, glob, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import presence_only as PO
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 
@@ -33,6 +37,11 @@ def inflected(name):
     """The name as a pattern whose words in -o, -a, -e may take -j, -n, -jn (not «la», not short words)."""
     return r"\s+".join(re.escape(w) + ("(?:j?n?)" if re.fullmatch(r"\w{3,}[oae]", w) else "") for w in name.split())
 
+AUTH = re.compile(r"[Tt]he Enciklopedio\b|Enciklopedio de Esperanto|\bEdE\s*:|ede-1933|eo\.wikipedia|[Ww]ikipedia[ :(-]|[Vv]ikipedio")
+NOT_AUTH = re.compile(r"(?i)neither the enciklopedio|nor wikipedia|nor the enciklopedio|have neither|has neither|not in the enciklopedio|"
+                      r"the enciklopedio has no\b|wikipedia has no\b|no (?:entry|article) in")
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--date", default=datetime.date.today().isoformat())
     a = ap.parse_args()
@@ -40,7 +49,31 @@ def main():
     lines = []
     for f in sorted(glob.glob(os.path.join(G, "profiles", "by-source", "*-dowse.md"))):
         for l in open(f, encoding="utf-8"):
-            if l.startswith("- $$$"): lines.append((os.path.basename(f), l.rstrip("\n")))
+            if l.startswith("- $$$") and not PO.marked(l): lines.append((os.path.basename(f), l.rstrip("\n")))
+    # The lines filed once by what the three tests need (2026-11-17, the editor: the run had passed 20 min,
+    # every row against every one of ~778,000 lines): by heading (the name line), by «item, PDF n» (a cited place), by
+    # «item, PDF » (a work by its own source). An item is filed under the whole run of [a-z0-9-] before the comma and
+    # found under any run that ends with it, as the plain search found it («foo-1904» inside «barfoo-1904»). Each row
+    # then runs the same three tests on the lines filed under its keys only, in file order: the same hits as before.
+    by_head, by_place, by_work = {}, {}, {}
+    def run_before(l, i):
+        j = i
+        while j > 0 and (l[j - 1] in "-" or "a" <= l[j - 1] <= "z" or "0" <= l[j - 1] <= "9"): j -= 1
+        return l[j:i]
+    for k, (fn, l) in enumerate(lines):
+        by_head.setdefault(re.match(r"^- \$\$\$ (.+?) \$\$\$", l).group(1).upper(), []).append(k)
+        for m in re.finditer(r", (PDF|¶) ", l):
+            it = run_before(l, m.start())
+            if not it: continue
+            by_work.setdefault((it, m.group(1)), []).append(k)
+            d = re.match(r"\d+", l[m.end():])
+            if d: by_place.setdefault((it, m.group(1), d.group(0)), []).append(k)
+    runs = {}
+    for it, _ in by_work: runs.setdefault(it, None)
+    tails = {}   # an item of the register → every filed run that ends with it
+    def ending(it):
+        if it not in tails: tails[it] = [x for x in runs if x.endswith(it)]
+        return tails[it]
     out, attested = [], []
     for r in reg:
         persons = {bare(r["same_as"]).upper(), bare(r["main_form"]).upper()} - {""}
@@ -63,7 +96,13 @@ def main():
         work = r["relation"].strip() == "short title" and re.search(r"\(([^)]+)\)\s*$", r["same_as"] or "")
         owner, title = (work.group(1).upper(), bare(r["main_form"])) if work else (None, None)
         hits = []
-        for fn, l in lines:
+        cand = set()
+        for p in persons: cand.update(by_head.get(p, ()))
+        for it, w, p in places:
+            for x in ending(it):
+                cand.update(by_place.get((x, w, p), ()))
+                if owner and title: cand.update(by_work.get((x, w), ()))
+        for fn, l in (lines[k] for k in sorted(cand)):
             head = re.match(r"^- \$\$\$ (.+?) \$\$\$", l).group(1).upper()
             kind = (re.search(r"\*\* · \{([^}]*)\}", l) or [None, ""])[1]
             kh, _, obj = kind.partition(":")
@@ -75,6 +114,17 @@ def main():
             if owner and title and title in l and any(f"{it}, {w} " in l for it, w, _ in places) \
                and (head == owner or owner in l.upper()):
                 hits.append((fn, l))
+        # AN AUTHORITY ATTESTS TOO (the editor, 2026-12-07 21:5x, approving: «a proposed row whose ruling cites the
+        # Enciklopedio or Wikipedia counts as attested, so the writer gives «∴»»; it came of «La Langue Auxiliaire (◊? la
+        # posta nomo de L'Espérantiste)» in Talmey's biography, a rename the Enciklopedio states): a row with no corpus line
+        # whose source or note cites the Enciklopedio de Esperanto or a Wikipedia text, not as a witness that lacks the
+        # name («neither the Enciklopedio nor Wikipedia names him»)
+        if not hits:
+            why = (r.get("source") or "") + " " + (r.get("note") or "")
+            if AUTH.search(why) and not NOT_AUTH.search(why):
+                m = AUTH.search(why)
+                snip = re.sub(r"\s+", " ", why[max(0, m.start() - 20):m.end() + 100]).strip().replace(" · ", "; ")
+                hits = [("authority", " · ".join([f"- $$$ {name} $$$", "", "", snip, "", ""]))]
         if hits:
             attested.append((r, hits))
             out.append("\t".join([r["name"], r["same_as"], " | ".join(f"{fn}: {l.split(' · ')[-3] if l.count(' · ') >= 3 else ''}" for fn, l in hits)]))

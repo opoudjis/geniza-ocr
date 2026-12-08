@@ -37,6 +37,17 @@ never a hit. WRITE-SET: the store's folder only. Ezri, 2026-11-07.
 """
 import argparse, collections, glob, hashlib, importlib.util, marshal, os, sqlite3, sys, time, zlib
 from multiprocessing import Pool
+# THE PYTHON WITH RAPIDFUZZ (2026-11-27; the editor), as tools/ocr-dowse.py: run as a script by a
+# python without rapidfuzz (the shell's 3.15), the tool runs itself again under python3.14, once, and says so
+if __name__ == "__main__":
+    try:
+        import rapidfuzz  # noqa: F401
+    except ImportError:
+        _PY = "/opt/homebrew/bin/python3.14"
+        if os.path.exists(_PY) and os.environ.get("OCR_INDEX_STORE_REEXEC") != "1":
+            print(f"ocr-index-store.py: {sys.executable} has no rapidfuzz; running again under {_PY}", file=sys.stderr, flush=True)
+            os.environ["OCR_INDEX_STORE_REEXEC"] = "1"
+            os.execv(_PY, [_PY] + sys.argv)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,7 +57,8 @@ NS = IX.NS
 G = os.path.normpath(os.path.join(HERE, "..", "published", "heterophony-resources", "geniza"))
 S = os.path.join(G, "sources")
 DEFAULT = os.path.join(S, "ocr-work", "index-store.noindex")
-FOLDERS = ("ocr-rendersearch", "ocr-rendersearch-all", "ocr-rendersearch-rus", "ocr-rendersearch-hye", "ocr-rendersearch-kat")
+FOLDERS = ("ocr-rendersearch", "ocr-rendersearch-all", "ocr-rendersearch-rus", "ocr-rendersearch-hye", "ocr-rendersearch-kat",
+           "ocr-rendersearch-jpn")   # the Japanese reading (tools/ocr-jpn.py, 2026-11-20): PRESENCE ONLY for names
 SHARD = int(os.environ.get("OCR_STORE_SHARD", 200_000))   # the variable for tools/ocr-index-store-test.py alone
 SHARE = 200          # roster forms a task
 

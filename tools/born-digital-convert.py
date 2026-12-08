@@ -334,7 +334,7 @@ def tekstaro_text(path, h1=None, s=None, post=False, br2=False):
         if not 1 <= h1 <= len(blocks):
             sys.exit(f"refusing: {path} has {len(blocks)} <h1> blocks, not {h1}")
         s = blocks[h1 - 1]
-    s = re.sub(r"(?s)<(script|style).*?</\1>", "", s)
+    s = re.sub(r"(?is)<(script|style)\b.*?</\1>", "", s)   # any case: volapuk.temerov.org writes <STYLE> (2026-11-28)
     if br2:
         # visual breaks only (2026-10-11): the source's own line breaks show nothing on the page, so they are folded first;
         # then two or more <br> in a row (spaces and &nbsp; between allowed) are a paragraph break, and a single <br> a space

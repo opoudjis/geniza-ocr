@@ -88,6 +88,12 @@ def work(key):
     """The label's head for an item key («AmEsp 1910.3»), the work's entry, and why there is none."""
     return sigla.head(key)
 
+def qual(key, pdf):
+    """The key qualified «KEY@pdf:N» where its work's place rules go by PDF range (sigla.py, 2026-11-23: one item binding
+    several parts with their own paging, the NYPL volume of the Esperantista Dokumentaro), so that the part is found
+    from the PDF page; the place written is still the printed page. Any other key as it is."""
+    return f"{key}@pdf:{pdf}" if sigla.paged(key) else key
+
 def rule(key):
     """The rule's siglum for a work with none, a proposal for SIGLA.tsv (tools/sigla-propose.py's rule)."""
     sp = importlib.util.spec_from_file_location("sigla_propose", os.path.join(ROOT, "tools", "sigla-propose.py"))
@@ -107,13 +113,13 @@ def locator(l):
         # «p. N» only after a key with a letter (2026-11-10: «1899, p. …» in a field of lesperantiste-dowse.md read as key «1899»)
         if m and m.group(6) and not re.search(r"[A-Za-z]", m.group(1)): m = None
         if m:
-            if m.group(2): return m.group(1), printed(m.group(1), int(m.group(2)), m.group(3))
+            if m.group(2): return qual(m.group(1), int(m.group(2))), printed(m.group(1), int(m.group(2)), m.group(3))
             if m.group(6): return m.group(1), m.group(6)
             return m.group(1), f"¶{m.group(4)}" if m.group(4) else f"l.{m.group(5)}"
     pl = path_locator(l)
     if pl: return pl
     o = old_locator(l)
-    if o: return (o[0], printed(o[0], int(o[1])))
+    if o: return (qual(o[0], int(o[1])), printed(o[0], int(o[1])))
     b = bare_locator(l)
     if b: return b
     # A VOLUME WITH NO PAGE (2026-11-10; the editor to «BelgSon 1912v» for «belgasonorilo-1912», «la paĝo ne troviĝis»):
@@ -149,7 +155,7 @@ def bare_locator(l):
             if any(rx.search(kf) and rules and sigla.place(kf, rules) for rx, _r, rules in sigla.load()): key = kf; break
     if key is None: return None
     pg = _page_of_line(stem, n)
-    return (key, printed(key, pg)) if pg else None
+    return (qual(key, pg), printed(key, pg)) if pg else None
 
 _HP = None
 def _hand_pages():
@@ -184,7 +190,7 @@ def path_locator(l):
             return stem, pm.group(1) if pm else f"l.{n}"   # a saved page; a printed book saved as text at its page
         if pm: return key, pm.group(1)
         pg = _page_of_line(stem, n, os.path.join(G, "sources", path))
-        if pg: return key, printed(key, pg)
+        if pg: return qual(key, pg), printed(key, pg)
         if (sigla.table().get(key) or {}).get("origin", "").startswith("born-digital"): return key, f"l.{n}"   # a saved page with an item row
         if not path.endswith(".txt"): return key, f"l.{n}"   # a saved page (wikitext, html, md) a siglum's match takes
         return None
@@ -286,20 +292,38 @@ def main():
     keys = sorted({locator(l)[0] for l in prof if l.startswith("- $$$") and locator(l)})
     missing = [(k, work(k)[2]) for k in keys if not k.startswith(("absence:", "volume:")) and not work(k)[0]]
     nolocs = [i for i, l in enumerate(prof, 1) if l.startswith("- $$$") and not locator(l)]
-    if nolocs: print(f"{len(nolocs)} lines with no locator the tool reads, «siglo mankas» (mend each in its dowse file): "
-                     + ", ".join(f"L{i}" for i in nolocs[:40]) + (" …" if len(nolocs) > 40 else ""))   # an absence's sigla are checked line by line
-    if missing:
-        print(f"{len(missing)} item keys with no label (a row for SIGLA.tsv or SIGLA-PLACES.tsv, then the editor's sign-off): "
-              + "; ".join(f"{k} ({why}; the rule's siglum {rule(k)})" if why == "no siglum" else f"{k} ({why})" for k, why in missing))
+    # BOTH LISTS PRINTED AFTER THE LABELS (2026-12-03, Ezri, smelt batch 6): only the lines and keys the current dowse file
+    # did not mend, so a line it labels is not sent to the editor for a siglum row it does not need
+    def report_first(label):
+        left = [i for i in nolocs if label.get(i, (MANKAS,))[0] == MANKAS]
+        if left: print(f"{len(left)} lines with no locator the tool reads, «siglo mankas» (mend each in its dowse file): "
+                       + ", ".join(f"L{i}" for i in left[:40]) + (" …" if len(left) > 40 else ""))   # an absence's sigla are checked line by line
+        keyed = {}
+        for i, l in enumerate(prof, 1):
+            if l.startswith("- $$$") and locator(l): keyed.setdefault(locator(l)[0], []).append(i)
+        still = [(k, why) for k, why in missing if any(label.get(i, (MANKAS,))[0] == MANKAS for i in keyed.get(k, []))]
+        if still:
+            print(f"{len(still)} item keys with no label (a row for SIGLA.tsv or SIGLA-PLACES.tsv, then the editor's sign-off): "
+                  + "; ".join(f"{k} ({why}; the rule's siglum {rule(k)})" if why == "no siglum" else f"{k} ({why})" for k, why in still))
     files, label, miss, nocode = {}, {}, [], {}
     unres_i = set()   # the lines with «siglo mankas» or a place with no letter, for LABELS-UNRESOLVED
     disp = {}         # L-number → the label as the biography's copy shows it, the letter as a subscript
     absent = {}       # L-number → the sigla of an absence line (2026-11-10)
+    fallback = {}     # L-number → the locator taken from the current dowse file, the frozen line having none (2026-11-16)
+    hand = {}         # file → [(locator, second field)], for a hand file's short lines (2026-12-01)
+    def hand_index(f):
+        out = []
+        for x in open(os.path.join(G, "profiles", "by-source", f), encoding="utf-8"):
+            if not x.startswith("- $$$"): continue
+            lx = locator(x); ps = x.split(" · ")
+            if lx and len(ps) > 1: out.append((lx, re.sub(r"^\*\*\([^)]*\)\*\* ", "", ps[1].strip())[:60]))
+        return out
     SIGNED = {r["siglum"]: r for r in sigla.rows(sigla.SIGLA) if r.get("status") == "signed"}
     for i, l in enumerate(prof, 1):
         if not l.startswith("- $$$"): continue
         fm = re.search(r"⟵ `([^`]+)`", l); loc = locator(l)
-        if not fm or not loc: label[i] = (MANKAS, fm.group(1) if fm else ""); unres_i.add(i); continue
+        if not fm or (not loc and not os.path.exists(os.path.join(G, "profiles", "by-source", fm.group(1)))):
+            label[i] = (MANKAS, fm.group(1) if fm else ""); unres_i.add(i); continue
         f = fm.group(1)
         if f not in files:   # the dowse file: each line's (item, place) and its letter there, in the file's order
             seen, idx = {}, []
@@ -310,6 +334,40 @@ def main():
                 n = seen.get(lx, 0); seen[lx] = n + 1
                 idx.append((lx, anchor(x), fact(x)[:40], letters(n)))
             files[f] = idx
+        # A FROZEN LOCATOR THAT GIVES NO LABEL (2026-12-03, Ezri, smelt batch 6, Javal's L1888; the editor: his standing rule is that sweeps carry the journal’s sigil): the frozen line's key has no siglum or no place rule
+        # (Javal's count line froze citing our own sweep document, «belga-sonorilo-pioneer-sweep-2026-09-10, l. 41», since
+        # mended to «sweep:BelgSon 1910–1911»), so it is treated as a line with no locator: the current dowse line's
+        # locator, by the same lookup, else «siglo mankas» as before
+        if loc and not loc[0].startswith(("absence:", "volume:")) and not work(loc[0])[0]: loc = None
+        if not loc:
+            # THE LOCATOR FROM THE CURRENT DOWSE FILE (the editor, 2026-11-16 19:1x; batch 1, 14 biographies held): the
+            # frozen line has no locator this tool reads, so a mend made in its dowse file after the freeze (Zakrzewski's 22
+            # lines with the title for the item key) never reached the labels. The same line is found in the current dowse
+            # file by its anchor, else its fact, as below, and labelled from that line's locator; only where every match
+            # agrees on one locator, else it stays «siglo mankas». Counted in the run's report.
+            a0, f0 = anchor(l), fact(l)[:40]
+            # A HAND FILE'S SHORT LINE'S THEMES ARE NO ANCHOR (2026-12-04, Ezri, smelt batch 10): in «date · fact · locator ·
+            # themes · voice», anchor() reads the themes and fact() the old locator, so De Beaufront's L2474, L6762, L8131 and
+            # L8140 took the locator of another person's line that shared «[E5][BIO]», «[B][G]» or «[G]»; such a line goes
+            # straight to the hand-file comparison below
+            if re.fullmatch(r"(?:\[[^\]]*\])+", a0): a0 = f0 = ""
+            # anchor and fact together first: one anchor is often shared by several persons' lines at neighbouring places
+            # (Chettiar's L9, Zakrzewski's list of the best-known Esperantists, 2026-11-16)
+            c = ([x for x in files[f] if a0 and f0 and x[1] == a0 and x[2] == f0] or [x for x in files[f] if a0 and x[1] == a0]
+                 or [x for x in files[f] if f0 and x[2] == f0])
+            # A HAND FILE'S SHORT LINE (2026-12-01, Ezri; smelt batch 4, Schneeberger's L3305 and L3629 from
+            # wikipedias-eo-io-roster-2026-09-13.md): «date · fact · locator · themes · voice», so anchor() reads its themes and
+            # fact() its old locator, and a locator mended after the freeze is never matched; then the line's own fact field
+            # (the second) is compared, only where the matches above give no single locator
+            if len({x[0] for x in c}) != 1:
+                # (2026-12-07, Ezri, smelt batch 7: the frozen line carries its qualifier on the fact, «**(Charles)** io.wikipedia
+                # gives …», the hand line in its head, «$$$ LEMAIRE $$$ (Charles)», so the two never matched; the qualifier off
+                # both sides, as fact() does; Lemaire's L6, L76, L1880, L3352 and Mudie's L1729)
+                h0 = re.sub(r"^\*\*\([^)]*\)\*\* ", "", l.split(" · ")[1].strip())[:60] if len(l.split(" · ")) > 1 else ""
+                c2 = [x for x in hand.setdefault(f, hand_index(f)) if h0 and x[1] == h0]
+                if len({x[0] for x in c2}) == 1: c = c2
+            if len({x[0] for x in c}) != 1: label[i] = (MANKAS, f); unres_i.add(i); continue
+            loc = c[0][0]; fallback[i] = loc
         if loc[0].startswith("volume:"):
             label[i] = (work(loc[0][7:])[0], f); unres_i.add(i); continue   # a difekto to remedy (the editor, 2026-11-10)
         if loc[0].startswith("absence:"):   # an absence: the sigla and the extent searched, no page, no letter (2026-11-10)
@@ -324,6 +382,7 @@ def main():
         if not hit: miss.append(i); unres_i.add(i)
         label[i] = (f"{code}:{loc[1]}{hit[3] if hit else ''}", f)
         if hit and hit[3]: disp[i] = f"{code}:{loc[1]}<sub>{hit[3]}</sub>"   # the copy's form, the letter apart
+    report_first(label)
     with open(os.path.join(d, f"LABELS-{tag}.tsv"), "w", encoding="utf-8") as fh:
         fh.write("L\tlabel\tdowse file\n" + "".join(f"L{i}\t{lb}\t{f}\n" for i, (lb, f) in sorted(label.items())))
     out = [f"{label[i][0]} : L{i} : {l[2:]}" if i in label else l for i, l in enumerate(prof, 1)]
@@ -332,13 +391,15 @@ def main():
     out.insert(1, "\n" + head)
     open(os.path.join(d, f"PROFILE-LABELLED-{tag}.md"), "w", encoding="utf-8").write("\n".join(out))
     print(f"{stem} {tag}: {len(label)} lines labelled; {len(miss)} found in no dowse line (place and «?»)"
-          + (f"; no label for {', '.join(sorted(nocode))}" if nocode else ""))
+          + (f"; no label for {', '.join(sorted(nocode))}" if nocode else "")
+          + (f"; {len(fallback)} with the locator of the current dowse file, the frozen line having none: "
+             + ", ".join(f"L{i}" for i in sorted(fallback)[:20]) + (" …" if len(fallback) > 20 else "") if fallback else ""))
     # THEN THE «?» LEFT, each with its reason, for resolving (2026-10-19): no locator the tool reads (an old roster or
     # fold line, a locator by file path); no work code; or the line not found in its dowse file by anchor or fact.
     unres = []
     for i, (lb, f) in sorted(label.items()):
         if i not in unres_i: continue
-        l = prof[i - 1]; loc = locator(l)
+        l = prof[i - 1]; loc = fallback.get(i) or locator(l)
         why = ("no locator of the form ‹item›, PDF N / ¶ N / l. N" if not loc else
                "DIFEKTO por estonta riparo: volumo sen paĝo (la paĝo ne troviĝis); trovu la paĝon kaj skribu ĝin en la dowse" if loc[0].startswith("volume:") else
                f"no label: {nocode[loc[0]]}" if loc[0] in nocode else "not found in its dowse file by anchor or by fact")

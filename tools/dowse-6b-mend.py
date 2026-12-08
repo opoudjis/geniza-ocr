@@ -22,16 +22,21 @@ settings, never into the returns).
      SOURCE=LABEL for a source's own default (the 1886 journals' «sendependa», the precedent of 2026-11-01); --label for one
      line by eye; otherwise «sen fontindiko»;
    - the locators: a voice written before «l. K» put after it; «(prese) l. K», the printed page empty, the bare «l. K»;
+     the doubled printed page «(prese A (B)) l. K», the issue's page then the volume's, → «(prese A) l. K» (2026-12-08);
      --locator SOURCE:RETURN:LINE=LOC for a line whose locator is known (a reader's own correction note); a note's locator «(prese M, noto K)» or «(prese M) noto K»
      given its item key and PDF page when the source's offset is known (--note-pdf SOURCE=OFFSET, PDF = printed + OFFSET);
      a note line with no voice given «📣 (derivita ↤ ‹the note's citation›)» for a work, else «📣 (sen fontindiko)»;
    - the kind field: a date written after the kind put before it; no date: the year of a birth or death from the fact,
      else «[sen dato]»; a date's own words moved into the voice's notes; «**[prese N]** **[n]**» → «**[n]**»;
+   - --key-no-date (Miles, 2026-11-25, after Ezri's lesson): the key is « · kind · fact · anchor» alone, unique in its
+     return, never the head's date (a key with an issue's date breaks silently when an ISSUE-DATES row is widened);
    - table markup («colspan="2"|») out of an anchor; a second kind not on the list («+demisio») dropped, the fact keeping it.
    A fault no rule mends is listed, for a hand fix.
 3. --write: each source's facts-config.json written first if absent (`dowse-facts-assemble.py --first-config TAG`), then
    the entries appended to its «replace_lines» with a «_replace_note». Without --write, the counts and the label tallies,
    and with --show N, N new lines a source. Then run the check again (step 1 alone: no --write, the faults left).
+   --until-clean (with --write; 2026-12-08, Miles): the check shows at most 40 faults a return, so the check and the mend are
+   run again after each write, until a round finds no fault or mends nothing more, at most 10 rounds.
 Writes only with --write: the sources' facts-config.json. Ezri."""
 import argparse, collections, importlib.util, json, os, re, subprocess, sys
 from pathlib import Path
@@ -127,6 +132,12 @@ def mend(s, r, n, f, raw, assembled, a):
         rest = rest[:i] + [rest[i].split("|", 1)[1]] + rest[i + 2:]; why.append("la tabela marko for el la ankro")
     for i, p in enumerate(rest):   # an empty printed page, «(prese) l. K»: the bare «l. K», as its neighbours (2026-11-11)
         if re.fullmatch(r"\(prese\) (l\. \d+)", p.strip()): rest[i] = p.strip()[len("(prese) "):]; why.append("«(prese)» malplena for")
+        # the doubled printed page «(prese A (B)) l. K», the issue's page and then the volume's: the issue's alone, as the
+        # neighbouring returns write it (Miles, 2026-12-01: 32 of Internacia Bulteno's 40 hand fixes; built 2026-12-08)
+        m = re.fullmatch(r"\(prese (\d+) \(\d+\)\) (l\. \d+)", p.strip())
+        if m: rest[i] = f"(prese {m.group(1)}) {m.group(2)}"; why.append("la duobla presita paĝo: tiu de la numero")
+        elif re.search(r", PDF \d+ \(prese \d+ \(\d+\)\)", p):
+            rest[i] = re.sub(r"(, PDF \d+ )\(prese (\d+) \(\d+\)\)", r"\1(prese \2)", p); why.append("la duobla presita paĝo: tiu de la numero")
     loc = a.locators.get((s, r, n))   # --locator: a locator known (the reader's own correction note), put before the voice
     if loc and rest and not any(re.search(r"(^| )l\. \d+$|, PDF \d+|, ¶ \d+", p.strip()) for p in rest[:-1]):
         rest = rest[:-1] + [loc, rest[-1]]; why.append(f"la lokindiko «{loc}» aldonita")
@@ -181,7 +192,9 @@ def main():
     ap.add_argument("--label", nargs="*", default=[], metavar="SOURCE:RETURN:LINE=LABEL")
     ap.add_argument("--note-pdf", nargs="*", default=[], metavar="SOURCE=OFFSET")
     ap.add_argument("--locator", nargs="*", default=[], metavar="SOURCE:RETURN:LINE=LOCATOR")
+    ap.add_argument("--key-no-date", action="store_true")
     ap.add_argument("--show", type=int, default=0); ap.add_argument("--write", action="store_true")
+    ap.add_argument("--until-clean", action="store_true", help="with --write: check and mend again until no fault or nothing more mended")
     a = ap.parse_args()
     a.issue_rule = set(a.issue_rule)
     a.defaults = dict(x.split("=", 1) for x in a.default_label)
@@ -195,6 +208,19 @@ def main():
     srcs = [tuple(x.split("@", 1)) for x in a.sources]
     FR = load("fr", os.path.join(T, "file-return.py")); A = load("asm", os.path.join(T, "dowse-facts-assemble.py"))
     hf, kinds = FR._hf(); a.kinds = set(kinds) if not isinstance(kinds, dict) else set(kinds)
+    # --until-clean (built 2026-12-08, Miles; Miles 2026-12-02: the check shows at most 40 faults a return, so a return with
+    # more was mended in rounds by hand): with --write, the check and the mend again after each write, until a round finds no
+    # fault or mends nothing more (what is left is for a hand fix), at most 10 rounds
+    for rnd in range(1, 11 if a.until_clean and a.write else 2):
+        if rnd > 1: print(f"\n=== round {rnd} ===", flush=True)
+        nf, added = one_round(a, srcs, FR, A, hf)
+        if not (a.until_clean and a.write): break
+        if not nf: print(f"\nclean after {rnd} round(s)"); break
+        if not added: print(f"\n{nf} faults left after {rnd} round(s), none mendable by rule: for a hand fix"); break
+
+
+def one_round(a, srcs, FR, A, hf):
+    """one check and mend; with --write, the entries appended. -> (faults found, entries added)"""
     faults = check(srcs, FR)
     cache = {}
     def assembled(s, r):
@@ -215,7 +241,14 @@ def main():
         l3, _k = hf.take_kind(hf.form_repair(new)); rec, w2 = hf.parse(hf.to2(l3)); w2 = w2 or hf.strict(rec, True)
         if new == old or w2: left.append((s, r, n, f, w2 or "unchanged")); continue
         pre, d, rest = head_split(old)
-        key = pre + d + " · " + " · ".join(rest[:2])
+        if a.key_no_date:
+            # Ezri's lesson of 2026-11-25 (8 Brazila lines held back): a key holding the head's date breaks silently when an
+            # ISSUE-DATES row is widened; key on the kind, fact and anchor alone, and never fall back to the dated line
+            key = " · " + " · ".join(rest[:3])
+            if len(rest) < 3 or sum(key in x for _r, x in al) != 1:
+                left.append((s, r, n, f, "key not unique without the date")); continue
+        else:
+            key = pre + d + " · " + " · ".join(rest[:2])
         if sum(key in x for _r, x in al) != 1: key = old
         if sum(key in x for _r, x in al) != 1: left.append((s, r, n, f, "key not unique")); continue
         by[s].append([key, new, r, "; ".join(w for w in why if w)]); tally[s] += 1
@@ -228,6 +261,7 @@ def main():
     if a.show:
         for s, es in by.items():
             for k, nw, r, w in es[:a.show]: print(f"\n[{s} {r}] {w}\n  NEW {nw[-240:]}")
+    n_added = 0
     if a.write:
         for s, es in by.items():
             t = dict(srcs)[s]; cp = os.path.join(G, "dowse", s, "facts-config.json")
@@ -243,7 +277,8 @@ def main():
                 + "; ".join(sorted({w for _k, _n, _r, w in es}))[:900]
                 + (" · the independence labels by the editor's ruling of 2026-11-11 on a periodical's SECONDARY issues (the second option)" if s in a.issue_rule else ""))
             json.dump(cfg, open(cp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-            print(f"{s}: {len(add)} «replace_lines» added")
+            print(f"{s}: {len(add)} «replace_lines» added"); n_added += len(add)
+    return len(faults), n_added
 
 if __name__ == "__main__":
     main()

@@ -39,6 +39,10 @@ def norm_object(obj):
     o = obj        # case kept (the editor 2026-10-13)
     o = re.sub(r"\b1[6-9]\d\d\b|\b20\d\d\b", " ", o)
     o = re.sub(r"[^\w]+", " ", o)
+    # accents folded, case kept (build debt m24, 2026-12-08; the S5 triages' the S5 triages asked for the objects to be compared with accents folded: copies of one
+    # text missed their group for an accent, «Société» against «Societe», «Ĝenevo» against «Genevo»)
+    import unicodedata
+    o = "".join(c for c in unicodedata.normalize("NFD", o) if unicodedata.category(c) != "Mn")
     return re.sub(r"\s+", " ", o).strip()
 
 
@@ -59,6 +63,35 @@ def seconds(k):
             kind, _, obj = x[1:].partition(":")
             out.append((kind.strip(), norm_object(obj)))
     return out
+
+
+def guess_year(field):
+    """The year a guessed date names («[sen dato; divene ĉ. 1907 laŭ la paĝo 2637]», «≥ 1906»), else None (build debt m24)."""
+    if "divene" not in field: return None
+    m = re.search(r"divene[^\]]*?\b(1[6-9]\d\d|20\d\d)\b", field)
+    return int(m.group(1)) if m else None
+
+
+def far_of(r):
+    """The doer of a copy by naming: the kind's «far:», else the line's «⟦kopio el X⟧», slugged; «» for the person's own line
+    (build debt m24, 2026-12-08; de-beaufront-F36: G11 held René Lemaire's joining and Marcel Laignier's, two copies under
+    De Beaufront of «aliĝo: Esperanto», two people's acts)."""
+    m = re.search(r"\bfar: ([^;}]+)", r[3]) or re.search(r"⟦kopio el ([^⟧]+?)⟧", r[4])
+    if not m: return ""
+    import unicodedata
+    s = "".join(c for c in unicodedata.normalize("NFD", m.group(1).strip().lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+def near_guess(d_years, field, gap=3):
+    """An undated line whose guess lies more than `gap` years from every dated member joins no cluster (build debt m24;
+    de-beaufront-F36: G20 held a letter of 1891-01-29 and one guessed «ĉ. 1907 laŭ la paĝo», two letters)."""
+    g = guess_year(field)
+    return g is None or not d_years or any(abs(g - y) <= gap for y in d_years)
+
+
+def years_of(d):
+    return {int(x[:4]) for x in (d.lo, d.hi) if x} if d else set()
 
 
 def date_of(field):
@@ -130,6 +163,9 @@ def head_of(obj):
     h = re.split(r"[,:]", obj, maxsplit=1)[0].strip()
     m = re.match(r"^(.*?)\s*\(([^)]*)\)\s*$", h)
     name, q = (m.group(1), m.group(2).strip()) if m else (h, None)
+    # a doubt mark is no qualifier (2026-12-08, the smelt runbook's batch 10 (d), build debt m19: «KOFMAN (❓)» made «❓» the
+    # surname's only qualifier, and every bare «Kofman» took it: «kofman|❓» on a line that carries no doubt)
+    if q is not None and re.fullmatch(r"[❓?◊\s]*", q): q = None
     hf = _hf()
     key = hf.slug(hf.canon(name.upper())) if name else ""
     # a head in another script (a Cyrillic title) slugs to nothing, and every such title shared one key «»: different
@@ -149,10 +185,19 @@ def groups_entity(rows, corpus=None):
         for part in [r[3].split(";")[0]] + [x.strip()[1:] for x in r[3].split(";")[1:] if x.strip().startswith("+")]:
             k, _, o = part.partition(":"); key, q = head_of(o)
             if q: quals[key].add(q)
+    # a surname the harvest knows several bearers of (PERSONS, REASSIGN) takes no qualifier by default (2026-12-08, batch 7 (c),
+    # build debt m19: «Monsieur Blanjean» keyed «blanjean|Lucien», the one qualifier the corpus then used for BLANJEAN)
+    hf = _hf()
+    several = {hf.slug(k) for k in list(hf.PERSONS) + list(getattr(hf, "REASSIGN", {}))}
     def key_of(who, kind, obj):
         if kind not in ENTITY: return norm_object(obj)
         key, q = head_of(obj)
-        if q is None and len(quals[key]) == 1: q = next(iter(quals[key]))
+        # … nor a body by its acronym (build debt m16, 2026-12-08, traced: «interkonsento / uea|Roterdamo» for UEA's offices
+        # in Geneva, de-saussure-F129: one line of the corpus writes «UEA (Roterdamo)», its seat after 1955, so «Roterdamo» was
+        # UEA's only qualifier and every bare «UEA» took it): an acronym's qualifier is a seat or a date, not a person's name
+        raw = re.split(r"[,:]", obj, maxsplit=1)[0].strip()
+        acronym = bool(re.fullmatch(r"[A-ZĈĜĤĴŜŬ]{2,6}", raw))
+        if q is None and len(quals[key]) == 1 and key not in several and not acronym: q = next(iter(quals[key]))
         rest = re.split(r"[,:]", obj, maxsplit=1)[1] if re.search(r"[,:]", obj) else ""
         # a relational kind keys on the head alone; its rest (the occasion and its description) is matched fuzzily inside
         # the bucket (rel_clusters; the editor, 14:4x
@@ -173,7 +218,8 @@ def groups_entity(rows, corpus=None):
                 # a refuted claim is never a witness for the fact it denies (round 2 of the check, all three readers:
                 # «refutita aserto» grouped with its refutation): it groups only with refuted lines of its object
                 ref = " [refutita]" if "(refutita aserto)" in FL.ours(r[4]) else ""
-                buckets[(r[0], kind, key_of(r[0], kind, obj) + ref)].append((r, norm_object(obj)))
+                fr = far_of(r)
+                buckets[(r[0], kind, key_of(r[0], kind, obj) + ref + (f" [far: {fr}]" if fr else ""))].append((r, norm_object(obj)))
     out, noms = [], []
     for (who, kind, key), rs in buckets.items():
         if kind in RELATIONAL:
@@ -210,7 +256,7 @@ def groups_entity(rows, corpus=None):
         fulls = [{x[1] for x in c} for c in clusters]
         rest = defaultdict(list)
         for r, full in undated:
-            hit = [i for i, f in enumerate(fulls) if full in f]
+            hit = [i for i, f in enumerate(fulls) if full in f and near_guess({y for x in clusters[i] for y in years_of(x[2])}, r[2])]
             if len(hit) == 1: cl[hit[0]].append(r)
             else: rest[full].append(r)
         cl += list(rest.values())
@@ -316,6 +362,7 @@ def rel_clusters(rs):
         (ra, _, da), (rb, _, db) = a, b
         if da and db and da.unit == "day" and da.edtf == db.edtf: return True
         if da and db and not date_vocab.compatible(da, db): return False
+        if (da is None and not near_guess(years_of(db), ra[2])) or (db is None and not near_guess(years_of(da), rb[2])): return False   # m24
         return full[id(ra)] == full[id(rb)]
     clusters = []
     for it in items:

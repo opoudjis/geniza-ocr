@@ -3,6 +3,10 @@
 
     python3 tools/page-cache-prune.py --report <new .md>                     # lists only
     python3 tools/page-cache-prune.py --report <new .md> --delete [--orphans]  # deletes what the report calls DUE
+    … [--as-of YYYY-MM-DD]   # the week counted from that day: a batch's cache taken early, on the editor's word only
+
+--as-of (2026-11-13): the editor ruled cupel23's cache (signed 2026-11-07, due 2026-11-14) deleted a day early, the disk at
+56 GiB free before cupel24a's C0; the report's heading names the day used.
 
 WHY (run sheet C13: a batch's cached page images go one week after its signature, the editor 2026-10-14; the editor,
 2026-10-31 18:2x: the cache had not been cleared back past a week, «OraLibroDeLaEsperantoMovado_1887_kul46892 modified
@@ -54,10 +58,12 @@ def size(d):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--report", required=True)
     ap.add_argument("--delete", action="store_true"); ap.add_argument("--orphans", action="store_true")
+    ap.add_argument("--as-of", help="YYYY-MM-DD: count the week from this day, not today (a batch's cache taken early, on the "
+                                    "editor's word only; the day named in the report's heading)")
     a = ap.parse_args()
     if os.path.exists(a.report): sys.exit(f"{a.report} exists; not overwriting it")
     if a.delete and os.path.exists(os.path.join(G, "ocr", "locks", "chain.lock")): sys.exit("refusing: a chain is running")
-    today = datetime.date.today()
+    today = datetime.date.fromisoformat(a.as_of) if a.as_of else datetime.date.today()
     cut = (today - datetime.timedelta(days=7)).isoformat()
     signed, (lst, pdfs) = signed_dates(), full_list()
     rows = []

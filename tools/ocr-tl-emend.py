@@ -20,6 +20,10 @@ Fixes, in order (born-digital pages only: tl-kind.tsv, largest image < 50% of th
              that directory. Any private-use or U+FFFD glyph left after 2–3 stays as it is.
   4 xsys     x-system digraphs (cx gx hx jx sx; ux after a/e) → ĉ ĝ ĥ ĵ ŝ ŭ, only where the converted word is
              in the Esperanto lexicon (case kept)
+  4b words   per-corpus word lists, `<tables>/<corpus>.words.tsv` (word as in the layer · replacement · note; exact,
+             case-sensitive match, applied before 4): the x-system words the lexicon guard of 4 leaves (particles such as
+             «cxi», «cxu», «aux», compounds, names), each SIGHTED BY THE EDITOR like a glyph table (added 2026-11-28 for
+             IpI no. 42, the editor). Counted as «xsys».
   5 accent   NOT APPLIED (see `fix` in `emend`): restoring accents by lexicon damaged valid words and names on
              a sampled dry run. Kept for the record only.
 """
@@ -88,7 +92,19 @@ def load_table(path):
     return t
 
 
-def emend(text, table):
+def load_words(path):
+    t = {}
+    for l in open(path, encoding="utf-8"):
+        if l.startswith("#"):
+            continue
+        x = l.rstrip("\n").split("\t")
+        if len(x) >= 2 and x[0].strip() and x[1].strip():
+            t[x[0].strip()] = x[1].strip()
+    return t
+
+
+def emend(text, table, words=None):
+    words = words or {}
     n = collections.Counter()
     out = []
     for ch in text:
@@ -104,6 +120,8 @@ def emend(text, table):
 
     def fix(m):
         w = m.group(0)
+        if w in words:
+            n["xsys"] += 1; return words[w]
         v = xsys(w)
         if v:
             n["xsys"] += 1; return v
@@ -124,7 +142,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     born = sorted({(c, int(p)) for c, p, _, f in (l.rstrip("\n").split("\t") for l in open(a.kind, encoding="utf-8")) if float(f) < 0.5})
-    tables = {}
+    tables, wordlists = {}, {}
     rows, total, corp = [], collections.Counter(), collections.defaultdict(collections.Counter)
     for c, p in born:
         tf = os.path.join(a.root, c, f"page-{p:04d}.tl.txt")
@@ -134,8 +152,10 @@ def main():
         if c not in tables:
             tp = os.path.join(a.tables, c + ".tsv")
             tables[c] = load_table(tp) if os.path.exists(tp) else {}
+            wp = os.path.join(a.tables, c + ".words.tsv")
+            wordlists[c] = load_words(wp) if os.path.exists(wp) else {}
         raw = open(tf, encoding="utf-8", errors="ignore").read()
-        new, n = emend(raw, tables[c])
+        new, n = emend(raw, tables[c], wordlists[c])
         if new != raw:
             if not a.dry_run:
                 open(ef, "w", encoding="utf-8").write(new)

@@ -13,7 +13,7 @@ pack     every *.hits.tsv under geniza/dowse/ of at least --min-mb (default 10),
          (a source whose briefs are still being built), written as <file>.gz beside it and the .tsv removed only once the
          .gz has been read back whole and its size matches; --jobs gzip processes (default half the cores).
 unpack   a folder's *.hits.tsv.gz back to *.hits.tsv, the .gz removed once the .tsv is whole. Run before a redowse's prep.
-Never touches a file outside geniza/dowse/; the files are gitignored, so nothing here changes git.
+Never touches a file outside geniza/dowse/. Most hit tables are gitignored, but NOT ALL (Ezri's note, 2026-12-06 12:4x): record.hits.tsv and record-*.hits.tsv are tracked (ruling D6a (c)), so packing one deletes a tracked file and its .gz must be committed in its place (the 16 packed on 2026-11-30 went in with b158c3e79). After a pack, check `git status` for deleted *.hits.tsv and commit them with their .gz.
 """
 import argparse, glob, gzip, os, shutil, sys
 from concurrent.futures import ThreadPoolExecutor   # threads: zlib releases the GIL, and the sandbox refuses a process pool

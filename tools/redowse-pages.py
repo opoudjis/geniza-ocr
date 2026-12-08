@@ -8,7 +8,8 @@ D8, the third kind; the editor, 2026-10-25 15:5x).
     tools/redowse-pages.py pooled SCOPE.tsv TAG [--source …]          (D6c step 1 for any batch, one search: pooled())
     tools/redowse-pages.py merge MEASURE.tsv TAG [--source …]         (R5's config lines, printed: merge())
     tools/redowse-pages.py lost TAG [--write]                         (R5's step 8 on the harvest's missing lines: step8())
-    tools/redowse-pages.py status [--notice RN-…] [--tag TAG] --set TEXT [--write]   (R7, «Ezri's status»: status())
+    tools/redowse-pages.py status [--notice RN-…] [--tag TAG] --set TEXT [--write]   (R7, «Ezri's status»: status();
+                                         with --write also a row a notice in ocr/method/REDOWSE-PAGES-LEDGER.tsv, 2026-12-08)
 
 R1, triage: each notice of ocr/RECUPEL-NOTICES.tsv whose «Ezri's status» is empty or «pending», its item mapped to the
 dowsed sources whose brief-config.json «texts» list it. «no dowse yet» where no dowsed source reads it; «whole redowse
@@ -25,12 +26,17 @@ copy) against the current preferred text:
   keys, with no OCR tolerance, which is what a recupelled page should no longer need;
 - a page with lines whose anchors all stand and no person gained or lost gets R3 only (the re-pin); a page with no
   lines and no person, nothing.
+SINCE 2026-11-17 (the editor,, to tightening it): only a person GAINED sends a page to R4, and only one that
+is not a common word, that the readers' page did not hold in any case, and that no line on the page cites; a person or
+an anchor lost sends it to R3 only (a selective redowse keeps the earlier lines). The keys set aside are listed in the
+table's «gained set aside». `--loose` gives the earlier test, for comparison. A roster key of initials alone, titles
+aside («m-f», «n-b-b», «madame-e-b»), is no key at all (initials_only(), 2026-12-08).
 The lines after the item's first changed page are counted too: R3 re-pins them (their «l. N» moves).
 
 Without --write it prints the summary. --write writes dowse/REDOWSE-PAGES-MEASURE-<date>.md (by source, page by page,
 the persons and the lost anchors named) and .tsv, create-only. It writes nothing else: the notice file is Miles's, and
 the status column is set once a page is redowsed (R7). Ezri, 2026-10-25."""
-import argparse, csv, glob, importlib.util, json, os, re, subprocess, sys, unicodedata
+import argparse, collections, csv, datetime, glob, importlib.util, json, os, re, subprocess, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 NOTICES = os.path.join(G, "ocr", "RECUPEL-NOTICES.tsv")
@@ -73,8 +79,16 @@ def read_pages(src):
     ‹item› ===», then «=== page N ===»); the later file wins. The OGE notices of round 1b showed why the superseded copy's
     date will not do: the copy was kept at 12:09, the briefs built at 12:49, the new text written at 16:02."""
     out = {}
+    # a source of one text: its page files carry no «=== teksto: » head (2026-11-16, Dziennik Krakowski 1897), so the
+    # whole file is that text's
+    try: texts = json.load(open(os.path.join(G, "dowse", src, "brief-config.json"), encoding="utf-8")).get("texts", [])
+    except (OSError, ValueError): texts = []
+    one = os.path.basename(texts[0])[:-4] if len(texts) == 1 else None
     for f in sorted(glob.glob(os.path.join(G, "dowse", src, "facts-pages-*.txt")), key=os.path.getmtime):
         t = open(f, encoding="utf-8", errors="replace").read()
+        if one and not re.search(r"^=== teksto: ", t, flags=re.M):
+            for p, x in pages_of(t).items(): out[(one, p)] = x
+            continue
         for blk in re.split(r"^=== teksto: ", t, flags=re.M)[1:]:
             item, _, body = blk.partition(" ===\n")
             for p, x in pages_of(body).items(): out[(item.strip(), p)] = x
@@ -88,13 +102,23 @@ def pages_of(t):
     heads = list(PAGE.finditer(t))
     return {int(m.group(1)): t[m.end():(heads[i + 1].start() if i + 1 < len(heads) else len(t))] for i, m in enumerate(heads)}
 
+TITLES = {"madame", "mme", "monsieur", "mr", "mrs", "miss", "mlle", "mademoiselle", "sro", "sino", "sroj", "sinoj", "fino", "frl", "fraulino",
+          "dr", "dro", "doktoro", "frau", "herr", "fr", "sinjoro", "sinjorino", "prof", "profesoro", "pastro", "baron", "baronino",
+          "grafo", "grafino", "mag", "ing", "inzh"}
+def initials_only(k):
+    """a key of initials alone, titles aside («m-f», «n-b-b», «madame-e-b»): no person to send a page to R4 for (the editor,
+    2026-11-10, the batch trimmed to save points; built into the measure 2026-12-08, Miles)."""
+    k = re.sub(r"(?<![a-z])([sfd])-(inoj|ino|roj|ro)(?![a-z])", r"\1\2", k.lower())   # «s-ino», «d-ro» are one title
+    segs = [fold(s) for s in re.split(r"[-\s.]+", k) if fold(s)]
+    return bool(segs) and all(len(s) == 1 for s in segs if s not in TITLES)
+
 def roster_keys():
     p = sorted(glob.glob(os.path.join(G, "dowse", "ROSTER-FULL-CROSS-ARC-*.txt")))[-1]
     keys = set()
     for l in open(p, encoding="utf-8"):
         if l.startswith("#") or not l.strip(): continue
         k = l.split("|")[-1].strip()
-        if " " not in k and len(k) >= 4: keys.add(fold(k))
+        if " " not in k and len(k) >= 4 and not initials_only(k): keys.add(fold(k))
     return p, keys
 
 def sources_by_item():
@@ -141,10 +165,36 @@ def item_lines(src, item):
             out.append((int(m.group(1)), fl[1], l))
     return out
 
+_CASE = {}
+def common_word(k):
+    """a roster key that the measured items' texts write in lower case at least as often as capitalised: a common word
+    («esperantisto», «jaro», «fino»), not a person (2026-11-17; the counts are filled by case_counts() before the loop)."""
+    cap, low = _CASE.get(k, (0, 0))
+    if low >= cap and low > 0: return True
+    # an Esperanto word that a title or a sentence's start capitalises more often than not («Esperantisto» of «Pola
+    # Esperantisto», «Aprilo», «Fino»): in the Esperanto list and written in lower case at least 3 times and once in 20.
+    # A name the list holds («zamenhof», «grabowski», «leau») is never written in lower case, so it stays a person.
+    global _EPO
+    if _EPO is None:
+        p = os.path.join(ROOT, "tools", "lexicons", "esperanto.txt")
+        _EPO = {fold(l.strip()) for l in open(p, encoding="utf-8")} if os.path.exists(p) else set()
+    return k in _EPO and low >= 3 and low * 20 >= cap
+_EPO = None
+
+def case_counts(items):
+    """the folded words of the items' current preferred texts, counted capitalised and in lower case (common_word())."""
+    for it in items:
+        f = os.path.join(G, "sources", "ocr-preferred", it + ".txt")
+        if not os.path.exists(f): continue
+        for w in re.findall(r"[^\W\d_][\w'-]{3,}", open(f, encoding="utf-8", errors="replace").read()):
+            k = fold(w); c = _CASE.get(k, (0, 0))
+            _CASE[k] = (c[0] + 1, c[1]) if w[0].isupper() else (c[0], c[1] + 1)
+
 def measure(a):
     rows = [r for r in csv.DictReader((l for l in open(NOTICES, encoding="utf-8") if not l.startswith("#")), delimiter="\t")]
     rows = [r for r in rows if (r.get("Ezri's status") or "").strip() in ("", "pending") and (not a.notice or r["notice"] in a.notice)]
     by_item, sched = sources_by_item(), scheduled()
+    if not a.loose: case_counts({r["item"] for r in rows if r["item"] in by_item})
     rpath, keys = roster_keys()
     out, triage = [], []
     for r in rows:
@@ -153,15 +203,22 @@ def measure(a):
         if not srcs: triage.append((r["notice"], item, "", "no dowse yet")); continue
         for src, bt in srcs:
             if src in sched: triage.append((r["notice"], item, src, "whole redowse scheduled")); continue
-            if kind == "search-only reading added" or not sup:
+            # A SIGNED ITEM READ BEFORE ITS SIGNING (2026-11-16 15:4x; the editor, on the PRESENCE ONLY review's moved
+            # items: the editor asked for other items to be found so the moved ones could be batched with them): a «signed: ready to dowse» notice keeps no superseded copy («-»)
+            # and names no pages («117 pp»), but its item may have been dowsed while PRESENCE ONLY, on a text since read
+            # again. The test is then the readers' pages themselves (D8: they, not the copy, say what the dowse read): every
+            # page a reader was given, against the current text; a page no reader was given is not this measure's.
+            signed = kind == "signed: ready to dowse" and sup in ("", "-")
+            if not signed and (kind == "search-only reading added" or not sup):
                 triage.append((r["notice"], item, src, "search-only: R2 by the name search, not built")); continue
-            sp = os.path.join(G, sup)
-            if not os.path.exists(sp): triage.append((r["notice"], item, src, f"superseded copy missing: {sup}")); continue
+            sp = os.path.join(G, sup) if not signed else ""
+            if not signed and not os.path.exists(sp): triage.append((r["notice"], item, src, f"superseded copy missing: {sup}")); continue
             new_p = os.path.join(G, "sources", "ocr-preferred", item + ".txt")
             if src not in _read: _read[src] = read_pages(src)
-            old, new, was_read = pages(sp), pages(new_p), _read[src]
+            old, new, was_read = (pages(sp) if sp else {}), pages(new_p), _read[src]
             lines = item_lines(src, item)
-            chg = page_list(r["PDF pages changed"])
+            chg = sorted(p for (i, p) in was_read if i == item) if signed else page_list(r["PDF pages changed"])
+            if signed and not chg: triage.append((r["notice"], item, src, "signed: no reader was given its pages")); continue
             # the page as the readers had it, else (a page no reader was given) the superseded copy's
             olds = {p: was_read.get((item, p), old.get(p, "")) for p in chg}
             if chg and all(fold(olds[p]) == fold(new.get(p, "")) for p in chg):
@@ -171,17 +228,35 @@ def measure(a):
             triage.append((r["notice"], item, src, f"R2: {len(chg)} pages; {after} lines after PDF {first} to re-pin"))
             for p in chg:
                 o, n = olds[p], new.get(p, "")
-                if fold(o) == fold(n): act, on, lost_anchor, gained, lost = "read by the dowse", [], [], [], []
+                if fold(o) == fold(n): act, on, lost_anchor, gained, lost, aside = "read by the dowse", [], [], [], [], []
                 else:
                     on = [(an, l) for pp, an, l in lines if pp == p]
                     lost_anchor = [(an, l) for an, l in on if not anchor_stands(an.strip("«»"), n)]
                     ow, nw = names(o) & keys, names(n) & keys
                     gained, lost = sorted(nw - ow), sorted(ow - nw)
-                    if lost_anchor or gained or lost: act = "R4 re-read"
-                    elif on: act = "R3 re-pin only"
-                    else: act = "nothing"
+                    aside = []
+                    if a.loose:
+                        if lost_anchor or gained or lost: act = "R4 re-read"
+                        elif on: act = "R3 re-pin only"
+                        else: act = "nothing"
+                    else:
+                        # ONLY A PERSON GAINED SENDS A PAGE TO R4 (the editor 2026-11-17 18:2x,, after redowses forced by recupelling are very costly both later on and in the redowse itself: the loose test above sent
+                        # 1,642 pages, 1,450 legiloj, to R4, tripped by 1,930 roster keys, common words among them, «esperantisto»
+                        # on 103 pages). A key gained counts only if (a) it is not a common word (common_word(): written in lower
+                        # case at least as often as capitalised in the measured items' texts; the word lists cannot say, since
+                        # they hold names too: «zamenhof», «grabowski», «leau»); (b) the readers' page did not hold it in any
+                        # case (a capital at a sentence's start is no new person); (c) no line on the page already cites it.
+                        # A person or an anchor lost sends the page to R3 only: a selective redowse never takes the earlier lines
+                        # out (D8), so a loss loses nothing; the re-pin finds the line or flags it.
+                        ows = {fold(w) for w in re.findall(r"[^\W\d_][\w'-]{3,}", o)}
+                        cited = fold(" ".join(l for _an, l in on))
+                        real = [k for k in gained if k not in ows and not common_word(k) and k not in cited]
+                        aside, gained = [k for k in gained if k not in real], real
+                        if gained: act = "R4 re-read"
+                        elif on: act = "R3 re-pin only"
+                        else: act = "nothing"
                 out.append(dict(notice=r["notice"], source=src, item=item, page=p, lines=len(on), anchors_lost=len(lost_anchor),
-                                gained=gained, lost=lost, action=act, lost_lines=[l for _a, l in lost_anchor],
+                                gained=gained, lost=lost, aside=aside, action=act, lost_lines=[l for _a, l in lost_anchor],
                                 read=(item, p) in was_read))
     return rows, triage, out, rpath
 
@@ -206,6 +281,24 @@ def pooled_search(a, want, rpath, lex, base):
     if not os.path.exists(hits):
         cmd = (f"python3 {os.path.join(ROOT, 'tools', 'ocr-dowse.py')} --roster {rpath} --items @{base}-items.txt --lexicon {lex} "
                f"--strong-only --mode shared --write {base}-strong.md")
+        # TEXTS IN NO LEDGER (Miles, 2026-11-18; the editor, of 80 preferred texts the search could not reach: he called it a lapse and asked whether it could be fixed, then approved): --ledger names a ledger of those texts alone, for their rosters only
+        # (their class PRESENCE ONLY, unsigned); the born-digital lists left out, so that only the ledger's items are searched
+        if getattr(a, "ledger", None): cmd += f" --ledger {a.ledger} --born-digital none"
+        # ONLY THE SCOPE'S PAGES SEARCHED (2026-11-27, Ezri; the editor 11:0x, a search of a 344-page book
+        # for 4 of its pages, over 40 minutes): each item cut to its kept pages (the legiloj's and one either side) by
+        # ocr-dowse.py --pages, so the hits outside them are never made. Only when no item is «all» in any source (an item
+        # searched whole somewhere is searched whole); the pages file kept beside the items list, checked on a resume.
+        pages = {}
+        for w in need.values():
+            for i, pp in w.items():
+                pages[i] = None if pp is None or pages.get(i, set()) is None else pages.get(i, set()) | pp
+        if all(v is not None for v in pages.values()):
+            body = "".join(f"{i}\t{p}\n" for i in sorted(pages) for p in sorted(pages[i]) if p >= 1)
+            pf = base + "-pages.txt"
+            if not os.path.exists(pf): open(pf, "x", encoding="utf-8").write(body)
+            elif open(pf, encoding="utf-8").read() != body: sys.exit(f"{os.path.relpath(pf, ROOT)} exists with other pages: use a new tag")
+            cmd += f" --pages {pf}"
+            print(f"  only the scope's pages: {sum(len(v) for v in pages.values())} pages of {len(pages)} items", flush=True)
         print(f"the pooled search: {len(items)} items of {len(need)} sources", flush=True)
         r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
         print("  ocr-dowse.py: exit %d; %s" % (r.returncode, " | ".join((r.stdout + r.stderr).strip().split("\n")[-2:])), flush=True)
@@ -499,8 +592,39 @@ def status(a):
     missing = sorted(want - set(done))
     print(f"{len(done)} notices set to «{a.set}»" + (f"; not in the file: {', '.join(missing)}" if missing else ""))
     if clash: sys.exit("refusing, a status already set: " + "; ".join(clash))
+    # R7'S LEDGER (the proposal of 2026-10-24, R7; built 2026-12-08, Miles, the editor): a row a notice set, in
+    # ocr/method/REDOWSE-PAGES-LEDGER.tsv, from the «redowsed_pages» entries that name it (source, item, pages, tag), and
+    # the lines a source's facts file holds on those pages now; appended, a (notice, tag) row never twice
+    ent = collections.defaultdict(list)
+    for cfg in glob.glob(os.path.join(G, "dowse", "*", "facts-config.json")):
+        src = os.path.basename(os.path.dirname(cfg))
+        for e in json.load(open(cfg, encoding="utf-8")).get("redowsed_pages", []):
+            if e.get("notice") in done and (not a.tag or e.get("tag") == a.tag): ent[e["notice"]].append((src, e))
+    rows = []
+    for n in done:
+        for src, e in ent.get(n) or [("", {})]:
+            pg = e.get("pages", "")
+            pl = set(page_list(",".join(map(str, pg)) if isinstance(pg, list) else str(pg)))
+            now = sum(1 for p, _an, _l in item_lines(src, e.get("item", "")) if p in pl) if src and e.get("item") and \
+                os.path.exists(os.path.join(G, "profiles", "by-source", f"{src}-dowse.md")) else ""
+            rows.append([n, src, e.get("item", ""), ",".join(map(str, pg)) if isinstance(pg, list) else str(pg), e.get("tag", ""),
+                         str(now), a.set, datetime.date.today().isoformat()])
+    LP = os.path.join(G, "ocr", "method", "REDOWSE-PAGES-LEDGER.tsv")
+    have = {tuple(l.split("\t")[:5:4]) for l in open(LP, encoding="utf-8")} if os.path.exists(LP) else set()
+    new = [r for r in rows if (r[0], r[4]) not in have]
+    print(f"ledger: {len(new)} rows to add to {os.path.relpath(LP, ROOT)}" + (f" ({len(rows) - len(new)} there already)" if len(rows) > len(new) else ""))
     if a.write: open(NOTICES, "w", encoding="utf-8").write("\n".join(out)); print(f"wrote {os.path.relpath(NOTICES, ROOT)}")
-    else: print("(dry run: --write writes the notice file)")
+    else:
+        for r in new[:3]: print("  " + " | ".join(r))
+        print("(dry run: --write writes the notice file and the ledger)")
+    if a.write and new:
+        with open(LP, "a", encoding="utf-8") as f:
+            if not have:
+                f.write("# R7's ledger (tools/redowse-pages.py status --write): a row a notice set; «lines now» the source's facts lines"
+                        " on those pages at the time. The commit is in the status text.\n")
+                f.write("notice\tsource\titem\tpages\ttag\tlines now\tstatus\tset\n")
+            f.write("".join("\t".join(r) + "\n" for r in new))
+        print(f"wrote {len(new)} ledger rows")
 
 def read_tsv(p):
     """rows as dicts, plain tab-split (as dowse-diff.py reads hits tables: a CSV reader stops at a field over 131,072
@@ -661,8 +785,10 @@ def main():
     p.add_argument("--run", action="store_true", help="with --write: run each source's steps 1, 2 and 4 and the brief, then pool the readers' workflow args (dowse/workflow-readers-<tag>.json)")
     p.add_argument("--other-readings", action="store_true", help="the measure is a search table (search --items-file): each page's brief carries only its other readings round the forms gained (dowse-brief-fill.py --other-readings --other-readings-only, 2026-11-03)")
     q = sp.add_parser("pooled"); q.add_argument("scope"); q.add_argument("tag"); q.add_argument("--source", nargs="*")
+    q.add_argument("--ledger", help="a ledger of texts in no CURRENT ledger row, searched for their rosters only (2026-11-18)")
     m = sp.add_parser("measure"); m.add_argument("--date"); m.add_argument("--notice", nargs="*"); m.add_argument("--write", action="store_true")
     m.add_argument("--show", type=int, default=0, help="print the first N pages in full")
+    m.add_argument("--loose", action="store_true", help="the test before 2026-11-17: any key gained or lost, or an anchor lost, sends a page to R4 (kept for comparison only)")
     s = sp.add_parser("search"); s.add_argument("tag"); s.add_argument("--hits"); s.add_argument("--write", action="store_true")
     s.add_argument("--tight", action="store_true", help="the «exact» tier only, and not a person with a fact citing the page (2026-10-26)")
     s.add_argument("--items-file", help="items with no notice rows, searched in every reading: each page the source's readers were given, measured against the every-reading text (2026-11-03)")
@@ -698,9 +824,9 @@ def main():
         if os.path.exists(p): sys.exit(f"{os.path.relpath(p, ROOT)} exists: not overwritten (use a new date)")
     with open(tsv, "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
-        w.writerow(["notice", "source", "item", "PDF page", "lines", "anchors lost", "persons gained", "persons lost", "action"])
+        w.writerow(["notice", "source", "item", "PDF page", "lines", "anchors lost", "persons gained", "persons lost", "gained set aside", "action"])
         for o in out:
-            w.writerow([o["notice"], o["source"], o["item"], o["page"], o["lines"], o["anchors_lost"], ", ".join(o["gained"]), ", ".join(o["lost"]), o["action"]])
+            w.writerow([o["notice"], o["source"], o["item"], o["page"], o["lines"], o["anchors_lost"], ", ".join(o["gained"]), ", ".join(o["lost"]), ", ".join(o["aside"]), o["action"]])
     L = [f"# The selective redowse: the measure (R1–R2), {a.date}", "",
          f"*Generated by `tools/redowse-pages.py measure --write --date {a.date}` from `ocr/RECUPEL-NOTICES.tsv` (the notices whose "
          f"«Ezri's status» is empty or «pending»), the superseded copies and the current preferred texts, the facts files, and the roster "

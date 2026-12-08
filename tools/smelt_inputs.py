@@ -47,7 +47,12 @@ SHORT_FORM = ("`L‹n› (U‹n›) · dato · {speco: objekto} · fakto · ankr
               "(«LEsp 1901.3:191a») nomas la fonton: la verkon (la listo de la fontoj donas ĝian titolon), la jaron kaj la "
               "numeron, la presitan paĝon kaj la literon de la linio sur ĝi. Linio, kies fonto ankoraŭ ne havas siglon, portas "
               "sian lokindikon. La nomo de la persono, la temoj kaj la dosiero de la dowse estas forlasitaj. En via teksto nomu "
-              "fonton per ĝia titolo, ne per ĝia siglo." + VOICE_KEY)
+              "fonton per ĝia titolo, ne per ĝia siglo. En la etikedoj, «la linio ‹n› de la dowse» estas la numero, kiun la "
+              "legilo de la dowse donis al linio de sia propra returno: ĝi ne estas L-numero de ĉi tiu profilo, kaj vi ne "
+              "citu ĝin." + VOICE_KEY)
+# the same for a reader of the full frozen profile, where the labels keep the dowse's «L‹n›» as written (smelt-s2-prep.py s4_body)
+DOWSE_NOTE_FULL = (" En la etikedoj de la linioj (post la voĉo), «L‹n›» estas la numero, kiun la legilo de la dowse donis al linio "
+                   "de sia propra returno, ne L-numero de la profilo: ne citu ĝin kiel linion de la profilo.")
 S4_FULL = "`- $$$ NOMO $$$ (kvalifiko) **dato** · {speco: objekto} · fakto · ankro · lokindiko · [temoj] · voĉo (etikedoj)`; pli malnovaj linioj sen la speca kampo."
 SHORT_S4 = SHORT_FORM + "; pli malnovaj linioj, sen la speca kampo, staras en sia plena formo."
 S3_FULL = "Novaj linioj: `- $$$ NOMO $$$ (kvalifiko) **dato** · {speco: objekto} · fakto · ankro · lokindiko · [temoj] · voĉo (etikedoj)`."
@@ -96,10 +101,20 @@ def kept(text):
     least half its telling words present («Klubo Progreso» by «Progreso»; the check of 2026-10-30, Bourlet part 5). A
     row too many costs a line; a row missing costs a name's main form and a mark."""
     tw = _text_words(text)
+    low = re.sub(r"\s+", " ", text.lower())
+    sep = r"(?:[\s,.;:()«»\"'-]+\S+){0,3}?[\s,.;:()«»\"'-]+"
+    def near(form):
+        # A FORM OF TWO WORDS OR MORE NEAR TOGETHER (2026-11-17, the editor): its words in order, with
+        # an ending of up to three letters and up to three words between, not anywhere in the text («ESPERANTISTO 7383», a
+        # subscriber's number, had matched every text with «Esperantisto» and a 7383); 15-21% fewer rows on Beauchemin's
+        w = [x for x in re.findall(r"[\wĉĝĥĵŝŭ'-]+", form.lower()) if x]
+        if len(w) < 2: return True
+        return re.search(r"(?<![\w])" + sep.join(re.escape(x) + r"\w{0,3}" for x in w) + r"(?![\w])", low) is not None
     out = []
     for r in rows():
-        forms = [s for fld in ("name", "same_as", "main_form") for s in map(_sig, _cores(r.get(fld)))]
-        if any(s and (s <= tw if HALF is None else 2 * len(s & tw) >= len(s)) for s in forms): out.append(r)
+        forms = [(f, _sig(f)) for fld in ("name", "same_as", "main_form") for f in _cores(r.get(fld))]
+        if any(s and (s <= tw if HALF is None else 2 * len(s & tw) >= len(s)) and (HALF is not None or near(f)) for f, s in forms):
+            out.append(r)
     return out
 
 def register(text, out):
@@ -131,6 +146,14 @@ def labels(d, tag):
         finally: sys.argv = saved
     return {int(r["L"][1:]): r["label"] for r in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t")}
 
+# A NOTE'S «L‹n›» IS THE DOWSE READER'S OWN NUMBERING (2026-11-17, the S5 of batch 1 2026-11-16s, 20 faults «note-lref»: the
+# episode and biography readers took «kiel L91», «⟦… L438⟧» for the frozen profile's L-numbers and found the wrong line or
+# none): written out in the voice labels as the dowse's line, so that no reader cites it as the profile's
+def dowse_refs(voice):
+    voice = re.sub(r"\bL(\d+)\s*[–-]\s*L?(\d+)\b", r"la linioj \1–\2 de la dowse", voice)
+    return re.sub(r"\bL(\d+)\b", r"la linio \1 de la dowse", voice)
+
+
 def short(n, line, label=None, u=None):
     """Proposal 2: the line in the short form, headed «L‹n› (U‹n›):»."""
     f = FL.fields(line)
@@ -138,6 +161,7 @@ def short(n, line, label=None, u=None):
     loc = label if label and not label.endswith("?") else f["locator"]
     voice = re.sub(r"\s*⟵ `[^`]*`\s*$", "", f["voice"]).strip()
     for full, code in VOICE_CODES: voice = voice.replace(full, code)
+    voice = dowse_refs(voice)
     date = (f"({f['qual']}) " if f["qual"] else "") + (f["date"] or "—")
     return f"L{n}" + (f" (U{u})" if u else "") + ": " + " · ".join([date, f["kind"], f["fact"], f["anchor"], loc] + ([voice] if voice else []))
 

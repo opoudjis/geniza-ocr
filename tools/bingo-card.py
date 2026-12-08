@@ -4,7 +4,7 @@
 Reads the 106 portrait captions (sources/ocr/schuckAlbumo.captions.txt), maps each to a profile stem, and PROPOSES the
 card's tags from the profile's fact lines — every tag carrying the year and locator of the line that earned it:
 
-  † <year> death, on every timeline where known; the timeline ENDS there.   ‡ died before the end of 1908 (never faced the choice)
+  † <year> death, on every timeline where known; the timeline ENDS there.   ‡ died before the end of 1907 (never faced the choice; 1908 until 2026-11-25)
   🟨 voted for reform in the 1894 ballot (anything but point I)
   Ⓚ  Lingva Komitato          Ⓐ  Akademio
   🟦 Ido adherent ([B] with an Ido marker)      💙 Ido sympathiser ([X]-only with an Ido marker)
@@ -20,6 +20,10 @@ card's tags from the profile's fact lines — every tag carrying the year and lo
 Outputs, in geniza/bingo-card/ (moved there 2026-10-31, the editor): bingo-card-v<ver>.csv, bingo-card-v<ver>.md, and P-SRC / P-GAP v<ver> (sources cited by the
 evidence lines; cells with no evidence / ❓ / HAND-PASS). No colour without a fact line behind it: a proposal with no line is
 written as «?» and flagged. The script reads; the human reads the diff.
+
+The parts: the album (bingo-card-v<ver>.csv), the supplement (-supplement.csv), the Lingva Komitato to 1907 (-lk1905.csv) and,
+from v1.0.7, the eminentuloj added from Nia Diligenta Kolegaro (-ndk.csv, «Table 4»; --part-step). --set-step carries the fourth
+part and, from v1.0.10, sets its rows too; the older steps (--resequence, --volapuk-step, --lk-step, --row-step) refuse a card that has one (Not built yet).
 """
 import collections, csv, importlib.util, os, re, sys, unicodedata
 from collections import OrderedDict, defaultdict
@@ -392,6 +396,8 @@ def propose(stem, caption=""):
     if stem in CARD_BUCKET and os.path.exists(os.path.join(PROFILES, stem + "-ambiguous.md")):
         AMB = [x for x in lines_of(stem + "-ambiguous") if x.get("kind") == "morto"]
     for ln in L + AMB:
+        # a refuted death report is no death (Mudie 1916, Lemaire 1915, Tenneson 1905; 2026-12-03, as harvest-facts.py refuted())
+        if "(refutita aserto)" in ln["text"]: continue
         head = ln["text"].split(" · ")[0]
         # 2026-09-19 22:48 (editor) — a BOUNDED death is not a † year
         if re.search(r"(DEATH BOUNDED|death bounded|between .{0,40} and .{0,40}(19|20)\d\d|terminus (ante|post) quem|died after|after 19\d\d\)|no death (date|year)|death (year|date) (unknown|open|not held))", head, re.I): continue
@@ -432,7 +438,7 @@ def propose(stem, caption=""):
             deaths.append((ln["year"], ln, "death line [E2]"))
     if "†" in caption and not deaths:
         tags.append(("†", 1906, "the album's own † (dead by 1906)", "album caption — year unknown, ≤ 1906"))
-        tags.append(("‡", 1906, "the album's own †", "died before the end of 1908 — never faced the choice")); death_year = 1906
+        tags.append(("‡", 1906, "the album's own †", "died before the end of 1907 — never faced the choice")); death_year = 1906
     death_year = None
     # the «morto» lines of this person decide alone where there are any: the patterns below them were written for the
     # older English heads and, reading the facts themselves, catch other people's deaths (Boirac: EdE on Miletz,
@@ -444,7 +450,8 @@ def propose(stem, caption=""):
         dy, ln, why = sorted(arc or deaths, key=lambda x: x[0])[0]
         death_year = dy
         tags.append(("†", dy, ln["loc"][:90], f"{why} — † {dy}"))
-        if dy <= 1908: tags.append(("‡", dy, ln["loc"][:90], "died before the end of 1908 — never faced the choice"))
+        # ‡ by the end of 1907 (the editor, 2026-11-25 17:5x: he noted the crisis came on 18 January 1908 and so ruled that the ‡ mark should stand for the end of 1907): a death in 1908 came after the Delegation's choice was known, so it is a plain †
+        if dy <= 1907: tags.append(("‡", dy, ln["loc"][:90], "died before the end of 1907 — never faced the choice"))
     # Ⓚ / Ⓐ
     if re.search(r"\bL\. ?K\.", caption):
         tags.append(("Ⓚ", 1906, "the album's own «L. K.» mark (printed key p. 14)", "album caption"))
@@ -696,7 +703,7 @@ SUPP_COUNTRY = {"de-wahl": "Russia (Estonia)", "zinoviev": "Russia (Ukraine)", "
 ORDER = ["🟩", "🟢", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "⬜", "⬛", "🔴", "⭕", "⭘", "🟪", "🟠", "‡", "†", "Ⓚ", "Ⓐ", "◈", "◐"]
 LEGEND = {"🟩": "joined Esperanto, dated; stayed unless a later square says otherwise", "🟢": "returned", "🟨": "voted for reform 1894", "🟦": "Ido adherent", "💙": "Ido sympathiser", "🟧": "other-auxlang adherent",
           "🧡": "other-auxlang sympathiser", "⬜": "confirmed lapse", "⬛": "renounced — publicly renounced world languages (the editor, 2026-11-06), adhering nowhere else (the man's act; ⬜ is the lapse the committee inferred)", "🔴": "struck for disloyalty",
-          "⭕": "struck, no disloyalty formula", "⭘": "resigned (the man's own eksiĝo)", "💛": "yellow heart — sympathy for reform before the 1894 vote", "💚": "green heart — sympathy for the language as it was, before the 1894 vote", "🟪": "Volapük adherent, dated", "🟠": "invented an auxlang of their own, dated", "‡": "died before end-1908", "†": "death year known, after 1908", "Ⓚ": "Lingva Komitato", "Ⓐ": "Akademio", "◈": "unifier (proposed a union / reconciliation of the camps)", "◐": "double membership (kept an Esperanto-institution seat after a camp square — the purge lag per man)"}
+          "⭕": "struck, no disloyalty formula", "⭘": "resigned (the man's own eksiĝo)", "💛": "yellow heart — sympathy for reform before the 1894 vote", "💚": "green heart — sympathy for the language as it was, before the 1894 vote", "🟪": "Volapük adherent, dated", "🟠": "invented an auxlang of their own, dated", "‡": "died before end-1907", "†": "death year known, after 1907", "Ⓚ": "Lingva Komitato", "Ⓐ": "Akademio", "◈": "unifier (proposed a union / reconciliation of the camps)", "◐": "double membership (kept an Esperanto-institution seat after a camp square — the purge lag per man)"}
 def tag_table(taglists):
     counts = {g: sum(1 for t in taglists if any(x[0] == g for x in t)) for g in ORDER}
     out = "| tag | meaning | people |\n|---|---|---|\n"
@@ -730,6 +737,8 @@ LK_HAND = {"de saussure": "de-saussure", "saussure": "de-saussure", "bein": "bei
            "sepulveda cuadra": "sepulveda", "sepúlveda cuadra": "sepulveda", "capé": "cape", "cape": "cape", "zabilon d'her": "zabilon-d-her", "van melckebeke": "van-melckebeke",
            "de ladevèze": "de-ladeveze", "ladevèze": "de-ladeveze", "de wahl": "de-wahl", "wahl": "de-wahl", "kanaloŝŝi-lefler": "kanalossi-lefler", "kanaloŝŝy-lefler": "kanalossi-lefler", "benoist": "benoit", "mackenzie": "mac-kenzie", "blumenthal": "blumenthal", "belmont": "blumenthal", "busutil": "busuttil", "dragumis": "dragoumis", "uitterdyk": "uitterdijk", "thornsteinsson": "thorsteinsson", "seynaeve": "seynaeve", "runeberg": "runeberg", "capé-montrosier": "cape", "cape-montrosier": "cape", "blanc": "blanc", "coutinho": "coutinho"}
 LK_1907 = {"asada": "Japan", "evstifejev": "Russia", "mann": "Britain", "de-saussure": "Switzerland"}
+# the roll's country overridden (the editor 2026-12-03 08:5x: he ruled that although Jean Allum entered himself under the garbled place name LYSESTVELTER, he actually lived in Boulogne-sur-Mer and should be listed there; the editor ruled that the name Lysestvelter was invented and never real; the foreword says so)
+LK_PLACED = {"allum": "France"}
 def lk_roll1(allstems):
     """[(stem or None, printed name, country, line)] from ROLL 1 of the BK-IV transcription."""
     path = os.path.join(GEN, "profiles", "by-source", "bk-iv-lingva-komitato-rolls-2026-09-08.md")
@@ -820,7 +829,9 @@ EXACT = re.compile(r"\s*\**(1[89]\d\d)(-\d\d){0,2}\**\s*$")
 def join_of(L):
     """(the date as written, «» or «≤», the evidence) for the initial 🟩, or None"""
     def best(pred):   # nothing before 1887, the Unua Libro (a misread year, «1803», is no act of the language)
-        c = [(int(m.group(1)), ln) for ln in L if pred(ln) for m in [EXACT.match(ln["ystr"])] if m and int(m.group(1)) >= 1887]
+        # (a refuted claim, «(refutita aserto)», joins no one: Ostwald «an Esperantist before the Delegation», Ender
+        # «won by Grabowski»; 2026-12-03, as harvest-facts.py refuted())
+        c = [(int(m.group(1)), ln) for ln in L if pred(ln) and "(refutita aserto)" not in ln["text"] for m in [EXACT.match(ln["ystr"])] if m and int(m.group(1)) >= 1887]
         return min(c, key=lambda x: x[0]) if c else None
     adr = best(lambda ln: ln["kind"] == "aperoj" and ln["obj"].startswith("Adresaro de Zamenhof"))
     fromfile = [(y, {"loc": loc}) for who in {ln["who"] for ln in L} for y, loc in adresaro_years().get(who, [])]
@@ -1021,7 +1032,9 @@ VOLAPUK = {
     "wallon": ("≤ 1890", "Volapükabled zenodik 1890, no. 1251, «Wallon Paul in Gleiwitz» (volapukabled-1890-anno-0053, PDF 2, l. 120); Paul Polykarp Wallon the card's Karp Wallon (the editor 2026-11-08 02:2x)"),
     "einstein": ("1883", "began to study it, by his own count (Volapükabled talik 1888, PDF 7)"), "grabowski": ("1886", "the profile: about a year before Esperanto"),
     "de-wahl": ("≤ 1888", "teacher's diploma, May 1888"), "deligny": ("≤ 1887", "leading Volapük courses at Saint-Omer, end of 1887"),
-    "lauren": ("≤ 1888", "Allmänna Svenska Volapükföreningen, 1887–1888"), "gustafsson": ("≤ 1888", "Allmänna Svenska Volapükföreningen, 1887–1888"),
+    "lauren": ("≤ 1888", "Allmänna Svenska Volapükföreningen, 1887–1888"),
+    # gustafsson («≤ 1888», Allmänna Svenska Volapükföreningen) withdrawn 2026-11-14 (Miles, on Ezri's question): every Volapük line under the
+    # stem names K. G. Gustafsson, an engineer of Stockholm, not the card's F. W. Gustafsson of Helsinki (card v1.0.4)
     "marignoni": ("≤ 1889", "EdE, «Eksvolapükisto»"), "meier": ("≤ 1889", "EdE, «Volapükisto»"), "devjatnin": ("≤ 1891", "EdE, «Antaŭe li estis Volapükisto»"),
     "bicknell": ("≤ 1897", "EdE, «Eksvolapükisto»"), "bulthuis": ("≤ 1899", "EdE; diploma, 12 May 1899"), "midthus": ("≤ 1900", "EdE, «Studis Volapükon antaŭ 1900»"),
     "motteau": ("≤ 1901", "EdE, «Antaŭe Volapükisto»"), "beauchemin": ("≤ 1901", "«jam studietis Volapükon», reported late 1901; RULED a terminus ante quem"),
@@ -1141,7 +1154,7 @@ _NAME_PROFILE = {   # the fullest form its own profile prints; «brzostowski» a
     "brzostowski": "Aleksandro Boleslavo Brzostowski", "blumenthal": "Leopold Blumental (Leo Belmont)", "avilov": "Fjodor Dmitriĉ Avilov", "ostrovskij": "Ilja Davidoviĉ Ostrovskij",
     "davidov": "Jonko Davidov", "gernet": "Vladimir Aleksandroviĉ Gernet", "dragoumis": "Emmanuel Dragoumis", "krikortz": "S. E. Krikortz", "skeel-giorling": "Frederik Skeel-Giörling", "lauren": "Augustinus Theodor Laurén",
     "de-wahl": "Edgar de Wahl", "zinoviev": "A. A. Zinoviev", "lojko": "Ivan Markoviĉ Lojko", "dor": "Henri Dor", "lallemant": "Félix Lallemant", "saquet": "Saquet", "postnikov": "Fjodor Aleksejeviĉ Postnikov",
-    "emeric": "J. Emeric", "gustafsson": "F. W. Gustafsson", "benoit": "René Benoît", "guilbeau": "Edgard Guilbeau", "blanc": "G. Blanc", "gauntlett": "Edward Gauntlett", "mac-kenzie": "D. R. Mackenzie",
+    "emeric": "J. Emeric", "gustafsson": "F. W. Gustafsson", "benoit": "René Benoît", "guilbeau": "Edgard Guilbeau", "blanc": "Gaspard Blanc", "gauntlett": "Edward Gauntlett", "mac-kenzie": "D. R. Mackenzie",
     "morin": "Anselmo Morin", "abesgus": "M. M. Abesgus", "cederblad": "Hilda Cederblad",
 }
 FULL_NAME = {k: (v, s) for t, s in ((_NAME_EO, "Esperanto Wikipedia"), (_NAME_EDE, "Enciklopedio de Esperanto"), (_NAME_PROFILE, "profile")) for k, v in t.items()}
@@ -1629,6 +1642,886 @@ def row_step(old, new, births_tsv):
     return 0
 
 
+# --set-step (2026-11-12, Miles; the editor): rows set by hand between two versions, each checked against the
+# sequence it replaces, so a row changed since by another step stops the run. Keyed by the new version: (date, the title's note, rows);
+# a row: «was» the old sequence, «seq» the new, «name» (full name, its source) if it changes, «ev_drop» the evidence parts' prefixes to
+# drop, «ev_add» the parts to put first. Since v1.0.0 (v0.5.3 with «ilc → qls» by hand), the steps are no longer cut from the profiles.
+_SAU = "berlina-komentario-bk-iv-20160329-akdok"
+SET_STEP = {"1.0.1": ("2026-11-12",
+    "D. R. Mackenzie of Kanazawa as Daniel Rial McKenzie, * 1861, † 1935 (Victoria University Library & Archives, Toronto, 2009_007; "
+    "the Kwansei Gakuin Archives); René de Saussure 🔴 1920, expelled from the Akademio, and with it the Lingva Komitato, for his propaganda "
+    "of Esperantido (the editor); J. Allum as Jean Allum (Fernand Jean Mathias), * 1880, † 1928 (Hunnes, Norvega Esperantisto 1969, no. 2; the editor: the birth and death "
+    "dates for Allum to be given too); portraits of McKenzie, Hilda Thisell (her studio portrait), Joseph Evrot and Josef Krumpholc", {
+    "allum": {"was": "🟩 ≤ 1904 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → †≥ 1910", "seq": "* 1880 → 🟩 ≤ 1904 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → † 1928",
+              "name": ("Jean Allum (Fernand Jean Mathias)", "Norvega Esperantisto 1969"), "ev_drop": ("†≥:",),   # the editor 23:4x
+              "ev_add": ["*: Lars Kåre Hunnes, with A. Holzhaus, «La unuaj Norvegaj Esperantistoj (1891—1905)», Norvega Esperantisto 1969, no. 2, printed p. 17: "
+                         "«ALLUM Fernand Jean Mathias (1880-1928), komercisto, poste konsulo dana k norvega, Boulogne-sur-Mer» (sources/web-2026-11-12-bitarkivo-norvega-esperantisto-1969/"
+                         "Norvega-Esperantisto-1969-n2-tesseract-epo-nor.txt ll. 402-404; OSR «Matbias») [profiles/by-source/norvega-esperantisto-1969-allum-hand-lines-2026-11-12.md]",
+                         "†: the same register, «(1880-1928)», the year only; †≥ 1910 was the Tutmonda Jarlibro's list of 1 Jan 1910 [the same hand lines]"]},
+    "mac-kenzie": {"was": "🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → †≥ 1905", "seq": "* 1861 → 🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → † 1935",
+                   "name": ("Daniel Rial McKenzie", "Victoria University Library & Archives"), "ev_drop": ("†≥:",),
+                   "ev_add": ["*: Victoria University Library & Archives (Toronto), Photograph Collection, 2009_007, his graduation portrait (B. A. 1887): "
+                              "«Daniel Rial McKenzie», «McKenzie (1861-1935) was a missionary to Japan» (sources/web-2026-11-12-mckenzie-vicu-kwansei/vicu-resourcespace-ref669.txt "
+                              "ll. 124-125; the editor's find, 2026-11-12) [profiles/mac-kenzie.md]",
+                              "†: Yuko Ikeda, Kwansei Gakuin Archives, 2019-02: Yuko Ikeda gave his death as 1935, aged 74, with burial at Aoyama Cemetery, Tokyo "
+                              "(sources/web-2026-11-12-mckenzie-vicu-kwansei/kwansei-lesprit-chronological_03.txt l. 36); 1861-1935 also by Victoria University; "
+                              "†≥ 1905 was the Boulogne roll [profiles/mac-kenzie.md]"]},
+    "de-saussure": {"was": "* 1868 → 🟩 1906 → 🟠 1907 → Ⓚ 1907 → ◈ 1908 → Ⓐ 1908 → 🟩 1908 → ◐ 1910 → 🟠 1910 → 🟩 1910 → · 1913 → · 1917 → · 1922 → † 1943",
+                    "seq": "* 1868 → 🟩 1906 → 🟠 1907 → Ⓚ 1907 → ◈ 1908 → Ⓐ 1908 → 🟩 1908 → ◐ 1910 → 🟠 1910 → 🟩 1910 → · 1913 → · 1917 → 🔴 1920 → · 1922 → † 1943",
+                    "ev_drop": ("◐: RULED 2026-10-31: span to 1920 at least",),
+                    "ev_add": ["🔴: RULED 2026-11-12, the editor : expelled from the Akademio, by article VII of its rules, for his propaganda of "
+                               "Esperantido, and so from the Lingva Komitato: in August 1920 (Korĵenkov, Historio de Esperanto, 2005, PDF 70); «La eksigo de De Saussure "
+                               f"okazis nur en 1920» ({_SAU}, PDF 262, l. 17416); in 1920 (Künzli 2006, kunzli-2006-39-encycl-interlingvistiko, PDF 29, l. 1984); the "
+                               "Akademio's decision as announced in January 1921, that he «ne plu estos membro de la Akademio nek de la Lingva Komitato» "
+                               f"({_SAU}, PDF 164, l. 11879); 1921 in Forster 1982 (PDF 165, l. 7291) [profiles/de-saussure.md]",
+                               "◐: RULED 2026-10-31: span to 1920 at least: not struck in 1912 (the Academy's decision at Kraków), on the LK roll of 1 Jan 1920; "
+                               "RULED 2026-11-12: ended by the 🔴 of 1920 [LK check]"]},
+}),
+# 1.0.2 (2026-11-14, Miles; the editor, through Ezri and then directly: the card to carry Emeric's dates, and his name repaired, the
+# movement's «J. Emeric» being a form the Esperantists knew him by in error): one row, the marks unchanged.
+    "1.0.2": ("2026-11-14",
+    "J. Emeric of the Lingva Komitato as Fergus Emeric de St. Dalmas, the name repaired (the movement's «J. Emeric» a miscopied «F.»), "
+    "* 1877 (the Retreat, York, case book, GB 193 RET/6/5/1/24a/84), †≥ 1926 (a bookseller's letter to him at Downpatrick, 27 October 1926; "
+    "no death found)", {
+    "emeric": {"was": "🟩 1903 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → †≥ 1908", "seq": "* 1877 → 🟩 1903 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → †≥ 1926",
+               "name": ("Fergus Emeric de St. Dalmas (J. Emeric)", "the Retreat, York, case book (Borthwick Institute)"), "ev_drop": ("†≥:",),
+               "ev_add": ["name: RULED 2026-11-14, the editor: one man; the Lingva Komitato's «J. Emeric» (Boulogne 1905; «Emeric (J.)», oge-1, PDF 311, "
+                          "printed p. 213, l. 14416, 1 Jan 1908; struck 1911) and the Adresaro's «I. Emeric» (series 24, 1903, n-ro 7981) are Fergus Emeric de "
+                          "St. Dalmas of Kuala Lipis (n-ro 8774, «Emeric de St-Dalmas»), the initial miscopied from «F.»; the British Esperantist, June 1906, "
+                          "has «Mr. F. Emeric» among the Komitato's English members (britaesperantisto_1906_n018_jun, PDF 4, l. 1098) "
+                          "[profiles/by-source/emeric-st-dalmas-search-2026-11-14.md]",
+                          "*: the Retreat, York, Case Book Males, «EMERIC, Fergus», civil servant in Malay States, admitted 25 Oct 1912: «date of birth "
+                          "8 Nov 1877» (Borthwick Institute, Archives Hub GB 193 RET/6/5/1/24a/84, "
+                          "http://archiveshub.jisc.ac.uk/data/gb193-ret/ret/6/5/1/24a/84; the editor's find, 2026-11-14); findmypast gives 1878 "
+                          "[profiles/by-source/emeric-st-dalmas-search-2026-11-14.md]",
+                          "†≥: Kegan Paul, Trench, Trubner & Co. to «Fergus Emeric, Esq., c/o Dr. M. J. Nolan, Downpatrick, Co. Down», 27 Oct 1926 "
+                          "(Lennon Wylie, «Lost Large Collection 1»; the editor's find, out of period, not fetched); no death found (findmypast, the GRO of "
+                          "Northern Ireland, the PRONI will calendars: the editor's searches, 2026-11-14); †≥ 1908 was the LK roll of 1 Jan 1908 "
+                          "[profiles/by-source/emeric-st-dalmas-search-2026-11-14.md]"]},
+}),
+# 1.0.3 (2026-11-14, Miles; the editor: the information box of the prosopography's PDFs to cite the Adresaro by the entry's number,
+# not the volume, and Emeric to have both of his entries, the wrong one and the right one): Emeric's evidence names both entries in
+# the form the box reads («Adresaro Y, serio S, n-ro N»); the sequence unchanged.
+    "1.0.3": ("2026-11-14",
+    "Emeric's two entries in Zamenhof's Adresaro of 1903 (series 24) named by number: n-ro 7981, «I. Emeric», and n-ro 8774, «Emeric de St-Dalmas»", {
+    "emeric": {"was": "* 1877 → 🟩 1903 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → †≥ 1926", "seq": "* 1877 → 🟩 1903 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → †≥ 1926",
+               "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 7981, «PAHANG (Possessions anglaises d'Asie), Kuala Lipis. - I. Emeric.», the initial miscopied "
+                          "(adresaro-1903-serio-24, ¶ 283, l. 565); Adresaro 1903, serio 24, n-ro 8774, «PAHANG, Federitaj Ŝtatoj de Malay (Azio). - Emeric de "
+                          "St-Dalmas; Kuala Lipis.», his name right (adresaro-1903-serio-24, ¶ 1075, l. 2149; the editor: both entries, 2026-11-14) "
+                          "[profiles/by-source/emeric-st-dalmas-search-2026-11-14.md]"]},
+}),
+# 1.0.4 (2026-11-14, Miles; Ezri's brief, from the editor's finds): F. W. Gustafsson of the Lingva Komitato named in full, his birth and
+# death from the Finnish papers of June 1910, and his 🟪 withdrawn, its lines being K. G. Gustafsson's of Stockholm (Ezri: Ezri asked for the purple entries dated 1888 or earlier to be checked).
+    "1.0.4": ("2026-11-14",
+    "F. W. Gustafsson of the Lingva Komitato as Fredrik Wilhelm Gustafsson of Helsinki, * 1860, † 1910 in the railway accident at Pitäjänmäki "
+    "(Helsingin Sanomat, 14 and 15 June 1910; Find a Grave, memorial 198770811); his 🟪 ≤ 1888 withdrawn, the Swedish Volapük lines being "
+    "K. G. Gustafsson's, an engineer of Stockholm", {
+    "gustafsson": {"was": "🟪 ≤ 1888 → 🟩 1892 → Ⓚ 1905 → † 1910", "seq": "* 1860 → 🟩 1892 → Ⓚ 1905 → † 1910",
+                   "name": ("Fredrik Wilhelm Gustafsson", "Find a Grave, memorial 198770811; Helsingin Sanomat, 15.06.1910"), "ev_drop": ("🟪:",),
+                   "ev_add": ["name: Find a Grave, memorial 198770811, «Fredrik Wilhelm Gustafsson», born Helsinki, director at Fennia, killed in the "
+                              "train crash near Pitäjänmäki (sources/web-2026-11-14-gustafsson-findagrave/findagrave-198770811-pasted.txt; the editor's "
+                              "find, 2026-11-14, by way of FamilySearch); the Komitato's «F. W. Gustafsson» by Helsingin Sanomat, 14.06.1910 (below) "
+                              "[profiles/by-source/gustafsson-fw-editor-finds-2026-11-14.md]. The 🟪 ≤ 1888 of v1.0.3 withdrawn: every Volapük line "
+                              "under the stem, 1887–1889, names «K. G. Gustafsson», an engineer of Stockholm (Volapükisten 1888 and 1889; Rund um die "
+                              "Welt 1888–89), not F. W. Gustafsson of Helsinki, at Fennia from 1882 to 1897 [profiles/gustafsson.md, ll. 6–19; "
+                              "Ezri's question, 2026-11-14]",
+                              "*: Helsingin Sanomat, 15.06.1910, no. 134, p. 1, the death notice: «Tirehtööri F. W. Gustafsson syntynyt maalisk. 30 "
+                              "p:nä 1860, kuoli kesäk. 13 p:nä 1910» [Director F. W. Gustafsson, born 30 March 1860, died 13 June 1910] "
+                              "(sources/web-2026-11-14-gustafsson-digi/digi-752184-p1.txt l. 75); born 30 March 1860, Helsinki, by Find a Grave "
+                              "[profiles/by-source/gustafsson-fw-editor-finds-2026-11-14.md]",
+                              "†: 13 June 1910, in the collision of the Karis local train and a goods train between Huopalahti and Pitäjänmäki "
+                              "(Sockenbacka); Helsingin Sanomat, 14.06.1910, no. 133, p. 5: «Tirehtööri F. W. Gustafsson wainajan äkillinen manalle "
+                              "meno on suuri tappio myös Suomen esperantoliikkeelle … Ansioittensa wuoksi tällä alalla hänet oli m. m. walittu "
+                              "jäseneksi esperantistien keskusseuraan, Lingva Komitato» [The sudden passing of the late director F. W. Gustafsson is "
+                              "a great loss also to the Finnish Esperanto movement … For his merits in this field he had been elected, among other "
+                              "things, a member of the Esperantists' central body, the Lingva Komitato] (sources/web-2026-11-14-gustafsson-digi/"
+                              "digi-752183-p5.txt l. 153) [profiles/by-source/gustafsson-fw-editor-finds-2026-11-14.md]"]},
+}),
+# 1.0.5 (2026-11-16, Miles; Ezri's relay of 08:30 and 10:3x, the editor 15:0x; aligned to the
+# prosopography's 0.2, the editor 16:5x): every card person's own entry in Zamenhof's Adresaro, sorted by Ezri from the entries
+# he sent in and his namesakes', named in the information box's form; A. Kofman's 1893 entry; Ebner's 🟩 to its series year.
+    "1.0.5": ("2026-11-16",
+    "Thirty-one card people's own entries in Zamenhof's Adresaro named by number (Ezri's sorting of the entries from those they sent in and from their namesakes'), A. Kofman's among them (1893, n-ro 2952, «Kofmann, Abram», Odessa; «Kofman I.» of Targonsk not his); Adolf Ebner's 🟩 1897 → 1893, his own entry of 1893 (n-ro 3093)", {
+    'moscheles': {"was": '* 1833 → 🟩 ≤ 1902 → Ⓚ 1905 → ⭘ 1914 → † 1917', "seq": '* 1833 → 🟩 ≤ 1902 → Ⓚ 1905 → ⭘ 1914 → † 1917',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 8182, «LONDON, S. W., Anglujo, 80, Elm Park road. - Felix Moscheles.» (adresaro-1903-serio-24, ¶ 484, l. 967); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'hoveler': {"was": '* 1859 → 🟩 1904 → Ⓚ 1909 → · 1909 → Ⓐ 1911 → † 1918', "seq": '* 1859 → 🟩 1904 → Ⓚ 1909 → · 1909 → Ⓐ 1911 → † 1918',
+        "ev_add": ["🟩: Adresaro 1904, serio 25, n-ro 9909, «LONDON, Anglujo, 45, Christchurch road. - H. F. Höveler.» (adresaro-1904-serio-25-1, ¶ 650, l. 1299); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'millidge': {"was": '* 1865 → 🟩 1903 → Ⓚ 1905 → Ⓐ 1923 → † 1941', "seq": '* 1865 → 🟩 1903 → Ⓚ 1905 → Ⓐ 1923 → † 1941',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 7809, «LONDON, Anglujo. 313, Frie?rw road, Dulwich. - E. Millidge.» (adresaro-1903-serio-24, ¶ 111, l. 221); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «E. Millidge») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'geoghegan': {"was": '* 1866 → 🟩 1887 → Ⓚ 1905 → · 1908 → · 1927 → † 1943', "seq": '* 1866 → 🟩 1887 → Ⓚ 1905 → · 1908 → · 1927 → † 1943',
+        "ev_add": ["🟩: Adresaro 1889, serio 1, n-ro 264, «Geoghegan, R. Birkenhead, 14 Prince's Terrace, Claughton. An.» (adresaro-1889-serio-01, ¶ 265, l. 529); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Geoghegan, R. Birkenhead») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'vargas': {"was": '* 1864 → 🟩 ≤ 1902 → Ⓚ 1905 → † 1951', "seq": '* 1864 → 🟩 ≤ 1902 → Ⓚ 1905 → † 1951',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 8636, «SANTA ROSA DE NECOXTLA, Estado Veracruz, Meksiko. - D^^ro Ambrosio Vargas.» (adresaro-1903-serio-24, ¶ 937, l. 1873); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'villareal': {"was": '* 1850 → 🟩 1901 → Ⓚ 1905 → † 1923', "seq": '* 1850 → 🟩 1901 → Ⓚ 1905 → † 1923',
+        "ev_add": ["🟩: Adresaro 1901, serio 22, n-ro 6564, «Lima, Peruo. - Docteur Federico Villareal, professeur.» (adresaro-1901-serio-22, ¶ 997, l. 1993); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'seynaeve': {"was": '* 1877 → 🟩 1901 → Ⓚ 1905 → · 1908 → 💙 1909 → · 1909 → · 1909 → ◐ 1909 → ⭕ 1911 → † 1966', "seq": '* 1877 → 🟩 1901 → Ⓚ 1905 → · 1908 → 💙 1909 → · 1909 → · 1909 → ◐ 1909 → ⭕ 1911 → † 1966', "ev_drop": ("🟩: joined: the Adresaro's series year",),
+        "ev_add": ["🟩: Adresaro 1901, serio 22, n-ro 6355, «Courtrai, Belgujo. - 3, rue de l'Avenir. - Maurice Saynaeve.» (adresaro-1901-serio-22, ¶ 789, l. 1577); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: printed «Maurice Saynaeve», Courtrai) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'sebert': {"was": '* 1839 → 🟩 1898 → Ⓚ 1905 → · 1908 → · 1912 → · 1930 → † 1930', "seq": '* 1839 → 🟩 1898 → Ⓚ 1905 → · 1908 → · 1912 → · 1930 → † 1930',
+        "ev_add": ["🟩: Adresaro 1901, serio 22, n-ro 5763, «Paris, Francujo. - 14, rue Brémontier. - Général H. Sebert, membre de l'Institut.» (adresaro-1901-serio-22, ¶ 197, l. 393); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'peltier': {"was": '* 1870 → 🟩 ≤ 1895 → Ⓚ 1905 → · 1908 → 💙 ≤ 1909 → † 1909', "seq": '* 1870 → 🟩 ≤ 1895 → Ⓚ 1905 → · 1908 → 💙 ≤ 1909 → † 1909',
+        "ev_add": ["🟩: Adresaro 1901, serio 22, n-ro 6521, «Paris, Francujo. - 18, rue Lhomond. - abbè É!mile Peltier.» (adresaro-1901-serio-22, ¶ 954, l. 1907); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «abbé Émile Peltier») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'moch': {"was": '* 1859 → 🟩 1889 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → 🟦 1912 → · 1912 → · 1912 → 🔴 1912 → · 1922 → ⬛ 1933 → † 1935', "seq": '* 1859 → 🟩 1889 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → 🟦 1912 → · 1912 → · 1912 → 🔴 1912 → · 1922 → ⬛ 1933 → † 1935',
+        "ev_add": ["🟩: Adresaro 1895, serio 17, n-ro 3821, «Paris, Francujo. - 49, rue Galilée. - Gaston Moch (ekskapitano de artilerio).» (adresaro-1895-serio-17, ¶ 220, l. 439); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Gaston Moch (ekskapitano de artilerio)», 49, rue Galilée) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'ebner': {"was": '* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → †≥ 1914', "seq": '* 1875 → 🟩 1893 → Ⓚ 1905 → ⭘ 1914 → †≥ 1914',
+        "ev_add": ["🟩: Adresaro 1893, serio 16, n-ro 3093, «EŬROPO. Germanujo. Nickelsdorf p. Grünhayn, Ostpr.: Ad. Ebner, cand. med.» (adresaro-1893-serio-16, ¶ 94, l. 187); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Ad. Ebner, cand. med.»); the earlier than the 🟩 1897 of v1.0.4 (the Esperanto Wikipedia's line, kept below), so the mark moves to the series year, as an Adresaro entry gives it for Midthus, Seynaeve and Saint Martin [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'villanueva': {"was": '* 1857 → 🟩 1902 → Ⓚ 1905 → Ⓐ 1908 → † 1934', "seq": '* 1857 → 🟩 1902 → Ⓚ 1905 → Ⓐ 1908 → † 1934',
+        "ev_add": ["🟩: Adresaro 1902, serio 23, n-ro 7017, «Murcia, Hispanujo. - Calle de D. Mariano-Vergara, 12. - Profesoro D. Antonio Sópez y Villanueva» (adresaro-1902-serio-23, ¶ 440, l. 879); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: printed «Antonio Sópez y Villanueva», Murcia) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'gallois': {"was": '* 1853 → 🟩 1902 → Ⓚ 1905 → · 1909 → ⭕ 1911 → ⬜ 1911 → † 1937', "seq": '* 1853 → 🟩 1902 → Ⓚ 1905 → · 1909 → ⭕ 1911 → ⬜ 1911 → † 1937',
+        "ev_add": ["🟩: Adresaro 1902, serio 23, n-ro 7091, «Riolunato, Modena, Italujo. - Grupo Esperantista. - Grafo Albert Gallois.» (adresaro-1902-serio-23, ¶ 514, l. 1027); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Grafo Albert Gallois») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'miletz': {"was": '* 1865 → 🟩 ≤ 1901 → Ⓚ 1905 → ⭕ 1908 → † 1915', "seq": '* 1865 → 🟩 ≤ 1901 → Ⓚ 1905 → ⭕ 1908 → † 1915',
+        "ev_add": ["🟩: Adresaro 1902, serio 23, n-ro 7187, «Budapest, Hungarujo. - Viola n. 7. - Josefo Miletz.» (adresaro-1902-serio-23, ¶ 610, l. 1219); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Josefo Miletz», Viola n. 7) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'lengyel': {"was": '* 1868 → 🟩 1898 → Ⓚ 1905 → · 1908 → Ⓐ 1910 → † 1932', "seq": '* 1868 → 🟩 1898 → Ⓚ 1905 → · 1908 → Ⓐ 1910 → † 1932',
+        "ev_add": ["🟩: Adresaro 1899, serio 20, n-ro 4983, «Szegzá!rd, Hungarujo. - Paul Lengyel.» (adresaro-1899-serio-20, ¶ 323, l. 645); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Paul Lengyel», Szegzárd) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'busuttil': {"was": '* 1855 → 🟩 1903 → Ⓚ 1905 → † 1928', "seq": '* 1855 → 🟩 1903 → Ⓚ 1905 → † 1928',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 8384, «MISIDA, Malta. - D^^ro Gustav Busuttil.» (adresaro-1903-serio-24, ¶ 686, l. 1371); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «D-ro Gustav Busuttil») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'grabowski': {"was": '* 1857 → 🟪 1886 → 🟩 1887 → 💛 1893 → ⬜ 1894 → 🟠 1896 → 🟢 1904 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → † 1921', "seq": '* 1857 → 🟪 1886 → 🟩 1887 → 💛 1893 → ⬜ 1894 → 🟠 1896 → 🟢 1904 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → † 1921',
+        "ev_add": ["🟩: Adresaro 1889, serio 1, n-ro 296, «Grabowski, Antoni, teĥnika direktoro de la fabriko p. t. Derbenev-Dmitrovka. Ivanovo-Voznesenk, gub. Vladimir. R.» (adresaro-1889-serio-01, ¶ 297, l. 593); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Grabowski, Antoni») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'bein': {"was": '* 1872 → 🟩 ≤ 1902 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → ⭘ 1912 → ⬛ 1931 → 🟢 1956 → † 1959', "seq": '* 1872 → 🟩 ≤ 1902 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → ⭘ 1912 → ⬛ 1931 → 🟢 1956 → † 1959',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 9074, «WARSZAWA, Smolna, 23. - D^^r Kazimierz Bein.» (adresaro-1903-serio-24, ¶ 1375, l. 2749); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «D-r Kazimierz Bein») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'oreskov': {"was": '* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → †≥ 1933', "seq": '* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → †≥ 1933',
+        "ev_add": ["🟩: Adresaro 1893, serio 15, n-ro 2971, «Oreŝkov, G., estro de la poŝto. Gorna-Ore?hovitza. Bulgarujo. [H. Popov.]» (adresaro-1893-serio-15, ¶ 73, l. 145); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Oreŝkov, G., estro de la poŝto») [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'nylen': {"was": '* 1870 → 🟪 ≤ 1889 → 🟩 1892 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → · 1912 → · 1928 → † 1958', "seq": '* 1870 → 🟪 ≤ 1889 → 🟩 1892 → Ⓚ 1905 → Ⓐ 1908 → · 1908 → · 1912 → · 1928 → † 1958',
+        "ev_add": ["🟩: Adresaro 1893, serio 12, n-ro 2255, «Nylén, A. P., studento. Gierdtorp, Hellestad. Svedujo.» (adresaro-1893-serio-12, ¶ 202, l. 403); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Nylén, A. P., studento», Gierdtorp, Hellestad) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'langlet': {"was": '* 1872 → 🟩 ≤ 1891 → · 1909 → ⬜ 1909 → † 1960', "seq": '* 1872 → 🟩 ≤ 1891 → · 1909 → ⬜ 1909 → † 1960',
+        "ev_add": ["🟩: Adresaro 1892, serio 2, n-ro 1256, «Langlet, W. Phil. stud. Sysslomansgatan 3. Upsala. Svedujo.» (adresaro-1892-serio-02-1, ¶ 257, l. 513); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Langlet, W. Phil. stud.», Upsala (Waldemar)) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'thorsteinsson': {"was": '* 1880 → 🟩 1899 → Ⓚ 1905 → † 1979', "seq": '* 1880 → 🟩 1899 → Ⓚ 1905 → † 1979',
+        "ev_add": ["🟩: Adresaro 1900, serio 21, n-ro 5151, «Reykjavik, Islando. - Veltusundi 3. - Thorstein Thorsteinsson, stud. art.» (adresaro-1900-serio-21, ¶ 127, l. 253); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'midthus': {"was": '* 1841 → 🟪 ≤ 1900 → 🟩 1898 → Ⓚ 1905 → ‡ 1906', "seq": '* 1841 → 🟪 ≤ 1900 → 🟩 1898 → Ⓚ 1905 → ‡ 1906', "ev_drop": ("🟩: joined: the Adresaro's series year",),
+        "ev_add": ["🟩: Adresaro 1898, serio 19, n-ro 4485, «Lysekloster, Bergen, Norvegujo. - Haldor Midthus, Loerer. [Klubo Upsala.]» (adresaro-1898-serio-19, ¶ 152, l. 303); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'lauren': {"was": '* 1869 → 🟪 ≤ 1888 → 🟩 ≤ 1895 → † 1940', "seq": '* 1869 → 🟪 ≤ 1888 → 🟩 ≤ 1895 → † 1940',
+        "ev_add": ["🟩: Adresaro 1897, serio 18, n-ro 4150, «Uleaborg, Finnlando, Rusujo. - Augustinus Theodor Lauren, Provisor (Apotekare). - [G. Englund.]» (adresaro-1897-serio-18-1, ¶ 155, l. 309); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'dor': {"was": '* 1835 → 🟩 1902 → Ⓚ 1905 → · 1908 → † 1912', "seq": '* 1835 → 🟩 1902 → Ⓚ 1905 → · 1908 → † 1912',
+        "ev_add": ["🟩: Adresaro 1902, serio 23, n-ro 6805, «Lyon, Fraucujo. - 55, Montée de la Boucle. - Doktoro Dor.» (adresaro-1902-serio-23, ¶ 228, l. 455); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Doktoro Dor», Lyon) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'radvan-ripinski': {"was": '🟩 ≤ 1897 → †≥ 1914', "seq": '🟩 ≤ 1897 → †≥ 1914',
+        "ev_add": ["🟩: Adresaro 1898, serio 19, n-ro 4480, «Lodejnoje Pole, Oloneckoj gub., Rusujo. - (Razjezĵaja ul., dom El. Fedinoj.) - E(vgenij) V(iktoroviĉ) Radvan Ripinskij, stolonaĉalnik ujezdnago policejskago upravlenia. - [K. Ostanjeviĉ.]» (adresaro-1898-serio-19, ¶ 147, l. 293); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «E(vgenij) V(iktoroviĉ) Radvan Ripinskij, stolonaĉalnik», Lodejnoje Pole) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'lloyd': {"was": '* 1846 → 🟩 1903 → Ⓚ 1905 → ‡ 1906', "seq": '* 1846 → 🟩 1903 → Ⓚ 1905 → ‡ 1906',
+        "ev_add": ["🟩: Adresaro 1903, serio 24, n-ro 8099, «LIVERPOOL, Anglujo, 49 A, Grove str. - R. J. Lloyd.» (adresaro-1903-serio-24, ¶ 401, l. 801); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «R. J. Lloyd», Liverpool) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'sabadell': {"was": '* 1859 → 🟩 1901 → Ⓚ 1905 → † 1932', "seq": '* 1859 → 🟩 1901 → Ⓚ 1905 → † 1932',
+        "ev_add": ["🟩: Adresaro 1906, serio 27, n-ro 14047, «BARCELONA, Hispanujo, Deputacion, 280. - Alfonso Sabadell.» (adresaro-1906-serio-27-2, ¶ 62, l. 123); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: his name and town) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'blanc': {"was": '🟩 1902 → Ⓚ 1905 → ‡ ≤ 1906', "seq": '🟩 1902 → Ⓚ 1905 → ‡ ≤ 1906',
+        "ev_add": ["🟩: Adresaro 1902, serio 23, n-ro 7553, «Perugia, Italujo. - Profesoro G. Blanc» (adresaro-1902-serio-23, ¶ 976, l. 1951); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Profesoro G. Blanc», Perugia) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'saint-martin': {"was": '* 1865 → 🟩 1901 → Ⓚ 1905 → ⭕ 1908 → 🟦 1914 → † 1947', "seq": '* 1865 → 🟩 1901 → Ⓚ 1905 → ⭕ 1908 → 🟦 1914 → † 1947', "ev_drop": ("🟩: joined: the Adresaro's series year",),
+        "ev_add": ["🟩: Adresaro 1901, serio 22, n-ro 6359, «Montréal, Kanado. - 79, St. Christophe. - A. Saint Martin.» (adresaro-1901-serio-22, ¶ 793, l. 1585); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «A. Saint Martin», Montréal) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+    'kofman': {"was": '* 1865 → 🟩 1892 → Ⓚ 1905 → 🟦 1909 → ◐ 1909 → ⭘ 1914 → · 1918 → 🟢 1921 → 🟦 1922 → 🟧 1929 → † 1940', "seq": '* 1865 → 🟩 1892 → Ⓚ 1905 → 🟦 1909 → ◐ 1909 → ⭘ 1914 → · 1918 → 🟢 1921 → 🟦 1922 → 🟧 1929 → † 1940',
+        "ev_add": ["🟩: Adresaro 1893, serio 15, n-ro 2952, «Kofmann, Abram. Njeĵinskaja ul. No. 34. Odessa. Rusujo. [222].» (adresaro-1893-serio-15, ¶ 54, l. 107); his own entry, sorted from the entries he sent in and his namesakes' by Ezri, 2026-11-16 (bingo-card/ADRESARO-OWN-ENTRIES-2026-11-16.tsv: «Kofmann, Abram», Odessa (Ezri, 08:3x: ruled by the editor of Targonsk, 1889 n-ro 450, is not his)) [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+}),
+# 1.0.6 (2026-11-16 19:3x, Miles; Ezri 19:0x, through the editor: Ezri asked that 1897 be kept until someone has read the date printed on series 16): Adolf Ebner's 🟩 back to 1897; his Adresaro entry kept as evidence, its year in doubt.
+    "1.0.6": ("2026-11-16",
+    "Adolf Ebner's 🟩 back to 1897 (the EdE 1933 and the Ora Libro 1937): his own Adresaro entry, series 16, n-ro 3093, kept as evidence, but its 1893 is the series' year as the dowse gave it, not a date printed on the entry, until the printed date of series 16 is read", {
+    'ebner': {"was": '* 1875 → 🟩 1893 → Ⓚ 1905 → ⭘ 1914 → †≥ 1914', "seq": '* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → †≥ 1914',
+        "ev_drop": ("🟩: Adresaro 1893, serio 16, n-ro 3093",),
+        "ev_add": ["🟩: KEPT 1897 (Ezri, 2026-11-16 19:0x): Adresaro, serio 16, n-ro 3093, «EŬROPO. Germanujo. Nickelsdorf p. Grünhayn, Ostpr.: Ad. Ebner, cand. med.» (adresaro-1893-serio-16, ¶ 94, l. 187) is his own entry (the 1898 Lingvo Internacia subscriber «d-ro med. Ad. Ebner en Nickelsdorf» ties the town to the medicine), but its 1893 is the series' year as the dowse gave it (⟦la jaro de la serio de la Adresaro⟧), not printed on the entry; the EdE 1933 and the Ora Libro 1937 have him an Esperantist from 1897, and «cand. med.» at 18 is early. 1897 stands until the printed date of series 16 is read; if it is 1893, the entry stands and the 1897 accounts are his own memory [profiles/by-source/adresaro-own-entries-sort-2026-11-16.md]"]},
+}),
+# 1.0.8 (2026-11-25 20:2x, Miles; the editor 20:1x; his rule of 2026-11-14, he ruled that G. Blanc is to be written as Gaspard Blanc, saying he was tired of names given only as initials): the name only, the marks unchanged. The forename from his profile's own lines (Revue
+# Universitaire 1900, p. 58, «M. GASPARD BLANC, professeur de langues vivantes»; the Tutmonda Jarlibro 1904, «Blanc Gaspard», Rome;
+# Minnaja 2005); bingo-card/FULL-NAMES-2026-11-16b.tsv has had it since 2026-11-16, but the card's own column still held the initial
+    "1.0.8": ("2026-11-25",
+    "Gaspard Blanc by his forename (the editor)", {
+    'blanc': {"was": '🟩 1902 → Ⓚ 1905 → ‡ ≤ 1906', "seq": '🟩 1902 → Ⓚ 1905 → ‡ ≤ 1906',
+        "name": ("Gaspard Blanc", "profile (Revue Universitaire 1900, p. 58; Tutmonda Jarlibro Esperantista 1904; Minnaja 2005); the editor, 2026-11-14 and 2026-11-25")},
+# Zinovjev's birth and death (2026-11-25 22:1x, Miles; the editor 21:4x: he judged the evidence not especially strong but plausible, and accepted Aleksei Zinoviev, born 1845; on the identification, the editor accepted the identification as probable; Ezri's write-up 22:0x,
+# zinoviev-family-and-fate-2026-11-25.md, and her hand lines, profiles/by-source/zinoviev-tolstoj-hand-lines-2026-11-25-dowse.md):
+# both probable, on the identification of the Poltava Esperantist with Prof. A. Z. Zinoviev's son, the Tula governor's brother.
+    'zinoviev': {"was": '🟩 1887 → Ⓚ 1905 → ◈ 1908 → 💙 1908 → ◐ 1908 → · 1908 → ⭘ 1913 → · 1922 → †≥ 1913',
+        "seq": '* 1845 → 🟩 1887 → Ⓚ 1905 → ◈ 1908 → 💙 1908 → ◐ 1908 → · 1908 → ⭘ 1913 → † 1915 → · 1922',
+        "ev_drop": ("†≥:",),
+        "ev_add": ["*: PROBABLE (the editor, 2026-11-25 21:4x; on the identification): the VGD genealogy site's list of the children of Prof. Aleksei Zinovievich Zinoviev (1801-1884), «АЛЕКСЕЙ 1845» (https://baza.vgd.ru/1/43158/0.htm, unsourced); the Poltava Esperantist is very probably this son, the brother of Nikolai Alekseevich, governor of Tula (Tolstoy's «брат губернатора», the Jubilee edition, vol. 68, p. 21, note 4; Sofia Tolstaya's diaries 1891-1897, editors' note p. 224, «инженер»; Korolenko's memoirs, 1962, pp. 329, 627, the Poltava duma; his own visits to Yasnaya Polyana, «A. Z.», Lingvo Internacia 1898, no. 2 (26), pp. 20-22; and his week in Stockholm in July 1897 «ĉe lia frato, la tiama ministro de Rusujo en Svedujo», the envoy Ivan Alekseevich, the professor's eldest son, Lingvo Internacia 1897, no. 8-9, printed p. 141 (lingvo-internacia-1897-3, PDF 41, l. 2719; the editor, 22:1x, and the issue)) [zinoviev-family-and-fate-2026-11-25.md; profiles/by-source/zinoviev-tolstoj-hand-lines-2026-11-25-dowse.md]",
+                   "†: PROBABLE, on the same identification: Tolstoy, Полное собрание сочинений (Jubilee edition), vol. 68 (Moscow 1954), p. 21, note 4: «Алексей Алексеевич Зиновьев, архитектор, кончил самоубийством в 1915 г., застигнутый войной в Германии» (sources/web-2026-11-25-tolstoy-zinoviev/tolstoy-pss-t68.pdf, PDF page 23); the place and month not known; it accounts for his resignation from the LK (Feb 1914) as the last trace and for his son's Paris death act of 1928 giving both parents dead; the · 1922 is a mention of him in the mondo organ, not a sign of life [zinoviev-family-and-fate-2026-11-25.md; profiles/by-source/zinoviev-tolstoj-hand-lines-2026-11-25-dowse.md]"]},
+}),
+# 1.0.10 (2026-12-01 18:1x, Miles; the editor 17:4x-18:1x: the editor called for a review of the bingo card, approved to the joining years;
+# the editor chose 1896 because the other year was only an inference; the editor judged 1905 the better-supported year; approved): twelve 🟩 years moved to the year the person's own or several
+# agreeing accounts give, the earlier evidence kept below the new line (bingo-card/JOIN-YEARS-REVIEW-2026-12-01.md and its -rerun).
+    "1.0.10": ("2026-12-01",
+    "twelve joining years (🟩) set by the review of 2026-12-01 (bingo-card/JOIN-YEARS-REVIEW-2026-12-01.md): Dambrauskas, Brzostowski and Belmont 1887, Langlet 1890, Evstifejev ≤ 1890, F. A. Postnikov 1891, Midthus 1896, Villareal 1900, Bulthuis and Skeel-Giörling 1901, Mann ≤ 1902, Hankel 1905", {
+    'dambrauskas': {"was": '* 1860 → 🟩 1889 → Ⓚ 1905 → · 1924 → † 1938', "seq": '* 1860 → 🟩 1887 → Ⓚ 1905 → · 1924 → † 1938',
+        "ev_add": ["🟩: 1887 (the review of 2026-12-01; the editor): «Sro Prof. A. Dombrowski fariĝis Esperantisto en 1887» (schuckalbumo, PDF 17, printed p. 13, l. 517); «mia dudekjara (1887-1907)» service, his own preface (antauen-esperantistoj-1909-anno-0053, PDF 18, printed p. 48, l. 1336); 24 joining lines of 1887 on the profile, and Zamenhof's subscriber no. 4 in 1888; the Adresaro of 1889 (n-ro 186) pins only «by 1889» [profiles/dambrauskas.md]"]},
+    'brzostowski': {"was": '* 1848 → 🟩 1889 → · 1908 → † 1920', "seq": '* 1848 → 🟩 1887 → · 1908 → † 1920',
+        "ev_add": ["🟩: 1887 (the review of 2026-12-01; the editor): «Kun E li konatiĝis en 1887 … kaj konsideris sin unua E-isto en Polujo» (enciklopedio-de-esperanto-1933, PDF 121, printed p. 115, ll. 4123-4124); «De la jaro 1887 Brzostowski studas tre zorgeme…» (universo-1910-anno-0104, PDF 22, printed p. 114, l. 859); the Adresaro of 1889 pins only «by 1889» [profiles/brzostowski.md]"]},
+    'blumenthal': {"was": '* 1865 → 🟩 ≤ 1889 → Ⓚ 1905 → † 1941', "seq": '* 1865 → 🟩 1887 → Ⓚ 1905 → † 1941',
+        "ev_add": ["🟩: 1887 (the review of 2026-12-01; the editor): «ĉar li aliĝis al Esperanto jam en aŭgusto 1887» (lingvo-internacia-1904-3, PDF 4, printed p. 104, l. 204); his own account, «En jaro 1887, en monato Aŭgusto, kiam la…», buying the Unua Libro (lingvo-internacia-1904-8, PDF 10, printed p. 360, l. 468); 18 joining lines of 1887 [profiles/belmont.md]"]},
+    'langlet': {"was": '* 1872 → 🟩 ≤ 1891 → · 1909 → ⬜ 1909 → † 1960', "seq": '* 1872 → 🟩 1890 → · 1909 → ⬜ 1909 → † 1960',
+        "ev_add": ["🟩: 1890 (the review of 2026-12-01; the editor): «Esp: 1890 (Adr. No1256)» (gorecka-korjenkov-nia-diligenta-kolegaro-2018, PDF 167, printed p. 166, l. 15117); «learnt Esperanto in 1890» (sutton-concise-encyclopedia-original-literature-esperanto-2008, PDF 53, printed p. 43, l. 3258); Korĵenkov's column, «1872-1890-1960» (korzhenkov-sezonoj-2020-10-oktobro-6, ¶ 9, l. 26); his own Adresaro entry of 1892 kept below [profiles/langlet.md]"]},
+    'evstifejev': {"was": '* 1866 → 🟪 ≤ 1904 → 🟩 1892 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → †≥ 1920', "seq": '* 1866 → 🟪 ≤ 1904 → 🟩 ≤ 1890 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → †≥ 1920',
+        "ev_add": ["🟩: ≤ 1890 (the review of 2026-12-01; the editor): «Malnova E-isto, (jam ĉ. 1890)» (enciklopedio-de-esperanto-1933, PDF 213, printed p. 207, l. 7338); «jam aktiva ĉ. la jaro 1890» (wikipedia-eo-nikolaj-evstifejev, ¶ 1); 9 joining lines of about 1890; the Adresaro of 1892 kept below [profiles/evstifejev.md]"]},
+    'postnikov': {"was": '* 1872 → 🟩 1893 → † 1952', "seq": '* 1872 → 🟩 1891 → † 1952',
+        "ev_add": ["🟩: 1891 (the review of 2026-12-01; the editor): «esperantistiĝis en 1891 en Kamen-Ribolov, regiono de Juĵno-Ussurijsk», and by his own word «li lernis la tutan gramatikon de esperanto dum unu tago» (esperanto-ondo-golden-1996-postnikov, ¶ 6, l. 17); the Adresaro of 1893 (n-ro 2817), the evidence ruled 2026-11-05, kept below [profiles/fjodor-a-postnikov.md]"]},
+    'midthus': {"was": '* 1841 → 🟪 ≤ 1900 → 🟩 1898 → Ⓚ 1905 → ‡ 1906', "seq": '* 1841 → 🟪 ≤ 1900 → 🟩 1896 → Ⓚ 1905 → ‡ 1906',
+        "ev_add": ["🟩: RULED 1896 (the editor, 2026-12-01 18:1x): «1896 Somere MIDTHUS Haldor (1841-1906)», and «Estis membro de Upsala Esp. förening kaj abonanto de LI 1896-1906» (Hunnes, Norvega Esperantisto 1969, no. 2, printed p. 16, sources/web-2026-11-12-bitarkivo-norvega-esperantisto-1969/Norvega-Esperantisto-1969-n2-tesseract-epo-nor.txt ll. 356-360); «Haldor Midthus, kiu esperantistiĝis en 1896» (Lapenna, Esperanto en perspektivo, tekstaro ¶ 3613, l. 10838); the 1898 of «jam 57-jara … aŭdis la unuan fojon» is inferred from his age; his Adresaro entry of 1898 kept below [profiles/midthus.md]"]},
+    'villareal': {"was": '* 1850 → 🟩 1901 → Ⓚ 1905 → † 1923', "seq": '* 1850 → 🟩 1900 → Ⓚ 1905 → † 1923',
+        "ev_add": ["🟩: 1900 (the review of 2026-12-01; the editor): «Mi ekkonis Esperanton leginte artikolon de CHARLES MERAY» (antauen-esperantistoj-1911-anno-0053, PDF 3, l. 219), Méray's article in Laisant's mathematical review of 1900, and, writing in 1901, that he had not known even the name of Esperanto «until last year» (antauen-esperantistoj-1909-anno-0058, PDF 5, printed p. 115, l. 312); his own Adresaro entry of 1901 kept below [profiles/villareal.md]"]},
+    'bulthuis': {"was": '* 1865 → 🟪 ≤ 1899 → 🟩 1904 → Ⓚ 1910 → † 1945', "seq": '* 1865 → 🟪 ≤ 1899 → 🟩 1901 → Ⓚ 1910 → † 1945',
+        "ev_add": ["🟩: 1901 (the review of 2026-12-01; the editor): his own questionnaire, «6. 30-a de Decembro 1901» (oge-2, PDF 351, printed p. 239, l. 16059); «post legado de la broŝuro de Uitterdijk, en 1901, li ekpropagandis Esperanton» (oralibro, PDF 90, printed p. 74, l. 3382); the EdE 1933, Uitterdijk's textbook (PDF 129, printed p. 123, l. 4393); the Adresaro of 1904 kept below [profiles/bulthuis.md]"]},
+    'skeel-giorling': {"was": '* 1876 → 🟩 ≤ 1904 → Ⓚ 1905 → † 1910', "seq": '* 1876 → 🟩 1901 → Ⓚ 1905 → † 1910',
+        "ev_add": ["🟩: 1901 (the review of 2026-12-01; the editor): «Jam de la jaro 1901 li senĉese laboradis por la…» (germana-esperantisto-1910-anno-0004, PDF 258, l. 30336; ondodeesperanto-1910-12, PDF 7, l. 466), his obituaries; he came to it through the peace movement (dana-esperantisto-1910-anno-0061, PDF 3, l. 226); 1893 in two lines, not taken; his SFPE candidacy of 1903 and the first act of 1904 kept below [profiles/skeel-giorling.md]"]},
+    'mann': {"was": '* 1881 → 🟩 ≤ 1904 → Ⓚ 1907 → † 1972', "seq": '* 1881 → 🟩 ≤ 1902 → Ⓚ 1907 → † 1972',
+        "ev_add": ["🟩: ≤ 1902 (the review of 2026-12-01; the editor): in November 1910 he «confesses that he has been an Esperantist for eight years» (amerikaesperantisto-1910-v08-n04-nov, PDF 29, printed p. 97, l. 1996), and in December 1912, «for some ten years past» (britaesperantisto-1912-n096-dec, PDF 23, l. 3251): about 1902; the first dated act of 1904 kept below [profiles/mann.md]"]},
+    'hankel': {"was": '* 1844 → 🟩 1903 → Ⓚ 1909 → Ⓐ 1911 → † 1929', "seq": '* 1844 → 🟩 1905 → Ⓚ 1909 → Ⓐ 1911 → † 1929',
+        "ev_add": ["🟩: 1905 (the editor, 2026-12-01 18:1x): her own word, «Am 1. Februar 1905 begann ich, 61 Jahre…» (cirkau-la-mondo-1910-anno-0005, PDF 24, printed p. 24, l. 1639), and «naskiĝis Esperantistino la 28ⁿ de Februaro 1905» (klubaj-raportoj-vieno, PDF 299, printed p. 7, l. 47629; german-austria-esperantisto-1911-1913-onb, PDF 15, printed p. 7, l. 1282); NDK, «somere 1905 en Schwerin» (PDF 124, printed p. 123, l. 11248); the UEA's obituary (esperanto-uea-1929-n342-feb, PDF 11, l. 1628); Sutton 2008; the EdE 1933's «En 1903 lernis E-n kaj transloĝiĝante», with the Ora Libro and Li kaj ni after it, kept below [profiles/hankel.md]"]},
+})}
+
+
+def set_step(old, new):
+    """--set-step OLD NEW (2026-11-12): the card of version OLD with the rows of SET_STEP[NEW] set, each only if its sequence is still the one it
+    replaces; the tag totals and the country tables' «struck» column following (a row missing from a section's totals is added in the key's
+    order; a change to any other country column stops the run). Writes bingo-card-v<NEW>.csv, -supplement.csv, -lk1905.csv and .md; refuses if
+    any exists."""
+    if new not in SET_STEP: sys.exit(f"no SET_STEP for {new}")
+    date, note, ROWS = SET_STEP[new]
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, suf: os.path.join(out_dir, f"bingo-card-v{v}{suf}")
+    sufs = [".csv", "-supplement.csv", "-lk1905.csv", ".md"]
+    there = [P(new, s) for s in sufs + ["-ndk.csv"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    tables = {".csv": "album", "-supplement.csv": "supplement", "-lk1905.csv": "table3"}
+    tag = lambda q: {w for t in q.split(" → ") for w in t.split(" ") if w and not re.match(r"^(\d{4}|≤|≥|\*)$", w)}
+    struck = lambda q: bool(tag(q) & {"🔴", "⭕"})
+    other_cols = lambda q: (bool(tag(q) & {"🟦", "💙"}), "‡" in tag(q))   # the columns this step does not recount
+    MAP, log, seen, cdelta = {}, [], set(), collections.defaultdict(collections.Counter)
+    out = {}
+    # the fourth part too (2026-12-01, v1.0.10, Hankel's 🟩; was «Not built yet»): its rows set like the others', its .md section
+    # checked against part_step's form below before anything is written
+    four = os.path.exists(P(old, "-ndk.csv"))
+    tables["-ndk.csv"] = "table4"
+    for s in sufs[:3] + (["-ndk.csv"] if four else []):
+        R = list(csv.DictReader(open(P(old, s), encoding="utf-8")))
+        for r in R:
+            st = r["stem"]
+            if st not in ROWS: continue
+            e = ROWS[st]
+            if r["tags_in_sequence"] != e["was"]: sys.exit(f"nothing written: {st} in {s} is «{r['tags_in_sequence']}», not «{e['was']}»")
+            if other_cols(e["was"]) != other_cols(e["seq"]) or ("🟠" in tag(e["was"])) != ("🟠" in tag(e["seq"])) or ("🧡" in tag(e["was"]) or "🟧" in tag(e["was"])) != ("🧡" in tag(e["seq"]) or "🟧" in tag(e["seq"])):
+                sys.exit(f"nothing written: {st}: a change to a country column this step does not recount (Not built yet)")
+            name0 = r["full_name"]
+            r["tags_in_sequence"] = e["seq"]
+            if "name" in e: r["full_name"], r["name_source"] = e["name"]
+            parts = [p for p in r["evidence"].split(" ‖ ") if p and not p.startswith(tuple(e.get("ev_drop", ())))]
+            r["evidence"] = " ‖ ".join(e.get("ev_add", []) + parts)
+            MAP[(st, e["was"])] = (e["seq"], r["full_name"])
+            cdelta[tables[s]][r["country"]] += struck(e["seq"]) - struck(e["was"])
+            seen.add(st); log.append(f"{s}: {st}: {e['was']}  ⇒  {e['seq']}" + (f"; name {name0} → {r['full_name']}" if r["full_name"] != name0 else ""))
+        out[s] = R
+    if set(ROWS) - seen: sys.exit("nothing written: not in the card: " + ", ".join(sorted(set(ROWS) - seen)))
+    L, col, table, delta = [], None, None, collections.defaultdict(collections.Counter)
+    for line in open(P(old, ".md"), encoding="utf-8"):
+        if line.startswith("|"):
+            cells = line.rstrip("\n").split(" | ")
+            hd = [c.strip().strip("|").strip() for c in cells]
+            if "tags in sequence" in hd:
+                col = hd.index("tags in sequence")
+                table = {"| plate": "album", "| stem": "supplement"}.get(cells[0].strip(), "supplement")
+                if "as the roll prints him" in hd: table = "table3"
+            elif col is not None and len(cells) > col and cells[col].strip() and not cells[col].startswith("-"):
+                at = next((i for i, c in enumerate(cells) if re.fullmatch(r"`[^`]+`", c.strip().strip("|").strip())), None)
+                st = cells[at].strip().strip("|").strip().strip("`") if at is not None else ""
+                tail = " |" if cells[col].rstrip().endswith(" |") else ""
+                orig = cells[col].rstrip()[:-2].strip() if tail else cells[col].strip()
+                got = MAP.get((st, orig))
+                if st in ROWS and got is None: sys.exit(f"nothing written: {st}'s row in the .md is «{orig}»")
+                if got:
+                    cells[col] = got[0] + tail; cells[at + 1] = got[1]
+                    for g_ in tag(orig) | tag(got[0]): delta[table][g_] += (g_ in tag(got[0])) - (g_ in tag(orig))
+                    line = " | ".join(cells) + "\n"
+        else:
+            col = None if line.strip() else col
+        if line.startswith("# The Schuck-album bingo card — v" + old):
+            line = line.replace("— v" + old, "— v" + new, 1).rstrip("\n") + f" · v{new}, {date}, from v{old}: {note}\n"
+        L.append(line)
+    adds = {"the album's": ["album"], "the supplement's": ["supplement"], "both tables together": ["album", "supplement"],
+            "table 3's": ["table3"], "all three tables": ["album", "supplement", "table3"]}
+    head, res, pending, crow, found = None, [], set(), None, set()
+    for line in L:
+        if line.startswith("### Totals"):
+            if pending: sys.exit(f"nothing written: no place for {pending} in the totals before «{line.strip()}»")
+            head = next((k for k in adds if k in line), None)
+            pending = {g for g in ORDER if head and sum(delta[t][g] for t in adds[head])}
+            crow = None
+        m = re.match(r"^\| (\S+) \| ([^|]+) \| (\d+) \|$", line.rstrip("\n"))
+        if m and head and m.group(1) in ORDER:
+            g = m.group(1)
+            for p in sorted((p for p in pending if ORDER.index(p) < ORDER.index(g)), key=ORDER.index):
+                res.append(f"| {p} | {LEGEND[p]} | {sum(delta[t][p] for t in adds[head])} |\n"); pending.discard(p)
+            if g in pending: pending.discard(g)
+            line = f"| {g} | {m.group(2)} | {int(m.group(3)) + sum(delta[t][g] for t in adds[head])} |\n"
+        if head and line.startswith("| country (1906 borders)"):
+            hd = [c.strip() for c in line.strip().strip("|").split("|")]; crow = hd.index("struck 🔴/⭕")
+        elif head and crow is not None and line.startswith("| ") and not line.startswith("|---"):
+            c = [x.strip() for x in line.strip().strip("|").split("|")]
+            k = c[0].strip("*")
+            dv = sum(cdelta[t][x] for t in adds[head] for x in cdelta[t]) if k == "total" else sum(cdelta[t][k] for t in adds[head])
+            if dv:
+                v = int(c[crow].strip("*")) + dv
+                c[crow] = f"**{v}**" if c[crow].startswith("**") else str(v)
+                line = "| " + " | ".join(c) + " |\n"
+                found.add((head, k))
+        elif not line.strip(): crow = None
+        res.append(line)
+    if pending: sys.exit(f"nothing written: no place for {pending} in the last totals")
+    need = {(h, k) for h in adds for t in adds[h] for k, v in cdelta[t].items() if v}
+    need |= {(h, "total") for h, _k in need}
+    if need - found: sys.exit(f"nothing written: no country row for the struck column: {sorted(need - found)}")
+    md_new = "".join(res)
+    if four:   # the fourth part's .md section must be what part_step would write from the new rows (2026-12-01)
+        if md_new.count("\n## Table 4 — ") != 1 or md_new.count("\n## P-SRC") != 1: sys.exit("nothing written: no single Table 4 / P-SRC heading")
+        a_, b_ = md_new.index("\n## Table 4 — "), md_new.index("\n## P-SRC")
+        m_ = re.match(r"\n## Table 4 — (.+) \(\d+\)\n\n`\[(.*)\]`\n", md_new[a_:b_])
+        if not m_: sys.exit("nothing written: Table 4's heading or note not in part_step's form")
+        allrows = [r for s in sufs[:3] for r in out[s]] + out["-ndk.csv"]
+        sec_new = _part4_section(m_.group(1), m_.group(2), out["-ndk.csv"], allrows)
+        if sec_new != md_new[a_:b_]:
+            # A ROW OF THE FIRST THREE PARTS SET (2026-12-08, Miles, v1.0.13: Schneeberger's 🟪 moves Table 4's «all four tables»
+            # totals, which the patch above does not reach): where OLD's own Table 4 section is what part_step writes from OLD's rows
+            # (never edited by hand), the section is written again from the new rows; else refused as before
+            md_old = open(P(old, ".md"), encoding="utf-8").read()
+            ao, bo = md_old.index("\n## Table 4 — "), md_old.index("\n## P-SRC")
+            old_rows = [r for s in sufs[:3] for r in csv.DictReader(open(P(old, s), encoding="utf-8"))]
+            old4 = list(csv.DictReader(open(P(old, "-ndk.csv"), encoding="utf-8")))
+            if _part4_section(m_.group(1), m_.group(2), old4, old_rows + old4) != md_old[ao:bo]:
+                sys.exit("nothing written: Table 4 as set is not the section part_step would write from the new rows")
+            md_new = md_new[:a_] + sec_new + md_new[b_:]
+            log.append("Table 4's section written again from the new rows (its «all four tables» totals)")
+    for s in out:
+        with open(P(new, s), "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(out[s][0].keys())); w.writeheader(); w.writerows(out[s])
+    open(P(new, ".md"), "w", encoding="utf-8").write(md_new)
+    print("\n".join(log))
+    print(f"v{old} → v{new}: {len(log)} rows set; the totals' deltas: " + "; ".join(f"{t} {dict((k, v) for k, v in c.items() if v)}" for t, c in delta.items() if any(c.values()))
+          + "; the struck column: " + "; ".join(f"{t} {dict((k, v) for k, v in c.items() if v)}" for t, c in cdelta.items()))
+    return 0
+
+
+# --part-step (2026-11-25, Miles; the editor 17:0x: he settled the final list by adding Valienne, Hankel, Stamatiadis, A. Postnikov and Sakharov, bringing the total to 154; 17:1x approved to a part of their own, like LK 1905; 17:5x approved to the rows of bingo-card/NDK-ADDITIONS-ROWS-2026-11-25.md;
+# the editor asked that the ‡ mark stand for 1907 the editor wanted this used in place of a doubled Esperanto mark; 18:0x the heading «Aldonaj eminentuloj el Nia Diligenta
+# Kolegaro»; the editor confirmed that Ottoman Empire was the right country): a new part, written whole from the rows below, the three parts before it copied
+# unchanged, and the ‡ legend moved to 1907. Keyed by the new version: (date, the title's note, the part's suffix, its heading,
+# the note under it, rows).
+_NDK = "bingo-card/NDK-ADDITIONS-ROWS-2026-11-25.md"
+PART_STEP = {"1.0.7": ("2026-11-25",
+    "a fourth part, «Aldonaj eminentuloj el Nia Diligenta Kolegaro»: Henri Vallienne, Marie Hankel, Anakreon Stamatiadis, "
+    "Aleksandr A. Postnikov and Aleksandr A. Saĥarov, chosen from the Esperantists of Gorecka and Korĵenkov's Nia Diligenta "
+    "Kolegaro (2018) by their standing in the movement by 1908 (bingo-card/NDK-CARD-JOIN-2026-11-25.md); ‡ now a death by the "
+    "end of 1907 (the crisis came on 18 January 1908), so Vallienne, dead at the end of 1908, has †",
+    "-ndk", "Aldonaj eminentuloj el Nia Diligenta Kolegaro",
+    "Chosen 2026-11-25 by the editor from the Esperantists of Gorecka and Korĵenkov, Nia Diligenta Kolegaro (2018) who were not "
+    "on the card: the editor’s criterion was people prominent enough in the Esperanto movement by 1908 that Schuck might have looked for their photographs, never by later "
+    "renown. The choice and its reasons: bingo-card/NDK-CARD-JOIN-2026-11-25.md; the rows and their evidence: " + _NDK + ".",
+    [
+    {"stem": "vallienne", "full_name": "Henri Vallienne", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Henri Vallienne",
+     "country": "France", "tags_in_sequence": "* 1854 → 🟩 1903 → † 1908",
+     "evidence": "*: 19 Nov 1854, Saumur (lingvo-internacia-1908-12, PDF 29, printed p. 579, l. 1271; enciklopedio-de-esperanto-1933, PDF 1005, printed p. 999, l. 34369; NDK) ‖ "
+                 "🟩: «En julio 1903 li aŭdis…» (lingvo-internacia-1908-12, PDF 29, printed p. 579, l. 1285; britaesperantisto-1909-n050-feb, PDF 11, printed p. 31, l. 1830); «fariĝis esperantisto en la jaro 1903» (franca-esperantisto-1909-anno-0051, PDF 7, printed p. 23, l. 693); NDK and La Revuo 1908-5 have 1902 ‖ "
+                 "†: at the end of 1908 (belgasonorilo-1908, PDF 106, printed p. 75; labelgasonorilo-1909-n099-jan, PDF 9, l. 930); not ‡, which ends with 1907 (the editor, 2026-11-25); against Ido in 1908 (anno-e6y-19080061, PDF 7, printed p. 159, l. 353) [" + _NDK + "]"},
+    {"stem": "hankel", "full_name": "Marie Hankel", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Marie Hankel",
+     "country": "Germany", "tags_in_sequence": "* 1844 → 🟩 1903 → Ⓚ 1909 → Ⓐ 1911 → † 1929",
+     "evidence": "*: 2 Feb 1844 (NDK; berlina-komentario-bk-iv-20160329-akdok, PDF 231, l. 15878) ‖ "
+                 "🟩: «En 1903 lernis E-n» (enciklopedio-de-esperanto-1933, PDF 346, printed p. 340, l. 12281); the Ora Libro (oralibro, PDF 59, printed p. 47, l. 2068); Li kaj ni 1985, PDF 22; NDK and the Vienna club report (klubaj-raportoj-vieno, PDF 299, printed p. 7, l. 47629) have 1905 ‖ "
+                 "Ⓚ: «S-ino Prof. Hankel, S-roj Elb, D-ro Schramm kaj Rektoro Velten … fariĝis membroj de la Lingva Komitato» (germana-esperantisto-1909-anno-0004, PDF 100, printed p. 100, l. 13576, Sept 1909) ‖ "
+                 "Ⓐ: oge-4, PDF 103, printed p. 95, l. 4516 ‖ †: berlina-komentario-bk-iv-20160329-akdok, PDF 125, printed p. 125, l. 9412; NDK [" + _NDK + "]"},
+    {"stem": "stamatiadis", "full_name": "Anakreon Stamatiadis", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Anakreon Stamatiadis",
+     "country": "Ottoman Empire (Samos)", "tags_in_sequence": "* 1868 → 🟩 1904 → Ⓚ 1923 → Ⓐ 1929 → † 1964",   # v1.0.7 as built; «Samos (Ott.)» from v1.0.11, by --country-step (COUNTRY_STEP below)
+     "evidence": "*: 1 Sept 1868, Florence (enciklopedio-de-esperanto-1933, PDF 871, l. 29944; NDK) ‖ "
+                 "🟩: «Al E li aliĝis en 1904» (enciklopedio-de-esperanto-1933, PDF 871, l. 29947); oralibro, PDF 115, printed p. 97, l. 4462; NDK; Adresaro, serio 26, n-ro 12151, «SAMOS. Azia Turkujo. - D^ro^ Anacreon Stamatiades» ‖ "
+                 "Ⓚ: «La Akademio prezentas D-ron An. Stamatiadis kiel novan kandidaton por la Lingva Komitato» (berlina-komentario-bk-iv-20160329-akdok, PDF 178, printed p. 178, l. 12623, 25 Feb 1923), the vote not read; a member by 1932 (the same, PDF 302) ‖ "
+                 "Ⓐ: «Estas elektitaj: — S-roj Baghy: 74 voĉoj; Setälä: 61; Stamatiadis: 57» (the same, PDF 192, printed p. 192, l. 13550, May 1929) ‖ "
+                 "†: korzhenkov-sezonoj-2024-08-augusto-3, ¶ 17 («1868-1904-1964»); NDK ‖ country: the Principality of Samos, autonomous but Ottoman (the editor, 2026-11-25) [" + _NDK + "]"},
+    {"stem": "aleksandr-a-postnikov", "full_name": "Aleksandr Aleksejeviĉ Postnikov", "name_source": "Nia Diligenta Kolegaro (2018)", "printed": "Aleksandr Postnikov",
+     "country": "Russia", "tags_in_sequence": "* 1880 → 🟩 1907 → † 1925",
+     "evidence": "*: 23 Apr 1880 (NDK) ‖ 🟩: «Esp: 1907» (korzhenkov-historio-2005, PDF 124, printed p. 123); NDK ‖ "
+                 "†: executed 19 June 1925 (the same page; Sezonoj, «Jubileoj kaj memordatoj en junio 2020») ‖ "
+                 "the brother of the supplement's Feodor A. Postnikov (NDK) [" + _NDK + "]"},
+    {"stem": "saharov", "full_name": "Aleksandr Andrejeviĉ Saĥarov", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Aleksandr Saĥarov",
+     "country": "Russia", "tags_in_sequence": "* 1865 → 🟩 1904 → † 1942",
+     "evidence": "*: 1865 (enciklopedio-de-esperanto-1933, PDF 828, printed p. 822, l. 28518); NDK, 19 Apr 1865 ‖ "
+                 "🟩: «E-istiĝis en 1904 pro letero de S. Poljanskij» (the same, l. 28519); NDK; Adresaro 1904, serio 25, n-ro 10167, «ARDATOV, Simbirskoj gub., Rusujo. - A. A. Saĥarov, podatnoj inspektor.» (adresaro-1904-serio-25-1, ¶ 908); "
+                 "not the Adresaro's «Saĥarov, A. Vjazniki» of 1892 (serio 2, n-ro 1413), another man, still at Vjazniki in the Tutmonda Jarlibro of 1904 ‖ "
+                 "†: tekstaro-esperanto-en-perspektivo.numbered, ¶ 1325, l. 3974; korzhenkov-sezonoj-2020-04-aprilo-2020, ¶ 9 («1942/43») [" + _NDK + "]"},
+    ])}
+_PART_FIELDS = ["stem", "full_name", "name_source", "printed", "country", "source", "n_fact_lines", "tags_in_sequence", "evidence"]
+
+
+def _seq_tags(q):
+    """a written sequence as tag tuples for tag_table() and country_table(): the glyph and its year; the birth left out, «†≥» as †"""
+    out = []
+    for seg in q.split(" → "):
+        t = seg.split()
+        if not t or t[0] == "*": continue
+        out.append(("†" if t[0].startswith("†") else t[0], t[-1], "", ""))
+    return out
+
+
+def _refuse_part4(old):
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    if os.path.exists(os.path.join(out_dir, f"bingo-card-v{old}-ndk.csv")):
+        sys.exit(f"nothing written: v{old} has a fourth part (-ndk.csv), which this step does not carry (Not built yet; --set-step does)")
+
+
+def part_step(old, new):
+    """--part-step OLD NEW (2026-11-25): the card of version OLD, its three parts copied unchanged, with the part PART_STEP[NEW]
+    added (bingo-card-v<NEW><suffix>.csv) and in the .md as «Table 4» before P-SRC, with its totals and those of all four parts
+    (counted from the parts' written sequences), the title's note, and the ‡ legend at 1907. Refuses if any output exists, or
+    if OLD already has the part."""
+    import shutil
+    if new not in PART_STEP: sys.exit(f"no PART_STEP for {new}")
+    date, note, suf, heading, intro, ROWS = PART_STEP[new]
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, s: os.path.join(out_dir, f"bingo-card-v{v}{s}")
+    three = [".csv", "-supplement.csv", "-lk1905.csv"]
+    there = [P(new, s) for s in three + [suf + ".csv", ".md"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    if os.path.exists(P(old, suf + ".csv")): sys.exit(f"nothing written: v{old} already has {suf}.csv")
+    oncard = {r["stem"] for s in three for r in csv.DictReader(open(P(old, s), encoding="utf-8"))}
+    dup = [r["stem"] for r in ROWS if r["stem"] in oncard]
+    if dup: sys.exit("nothing written: already on the card: " + ", ".join(dup))
+    for r in ROWS:
+        f = os.path.join(PROFILES, r["stem"] + ".md")
+        if not os.path.exists(f): sys.exit(f"nothing written: no profile {r['stem']}.md")
+        r["n_fact_lines"] = sum(1 for l in open(f, encoding="utf-8") if l.startswith("- $$$"))
+        r["source"] = "Nia Diligenta Kolegaro (2018); the editor, 2026-11-25"
+    md = open(P(old, ".md"), encoding="utf-8").read()
+    for a, b, need in [("‡ died ≤ 1908", "‡ died ≤ 1907", True), ("died before end-1908", "died before end-1907", True),
+                       ("death year known, after 1908", "death year known, after 1907", False)]:
+        if need and a not in md: sys.exit(f"nothing written: «{a}» not in the v{old} .md")
+        md = md.replace(a, b)
+    if md.count("\n## P-SRC") != 1: sys.exit("nothing written: no single «## P-SRC» heading to put the part before")
+    L = md.split("\n")
+    if not L[0].startswith("# The Schuck-album bingo card — v" + old): sys.exit("nothing written: the .md's title is not v" + old)
+    L[0] = L[0].replace("— v" + old, "— v" + new, 1) + f" · v{new}, {date}, from v{old}: {note}"
+    md = "\n".join(L)
+    allrows = [r for s in three for r in csv.DictReader(open(P(old, s), encoding="utf-8"))] + ROWS
+    sec = (f"\n## Table 4 — {heading} ({len(ROWS)})\n\n`[{intro}]`\n\n"
+           f"### Totals — table 4's {len(ROWS)}\n\n" + tag_table([_seq_tags(r["tags_in_sequence"]) for r in ROWS]) + "\n"
+           + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in ROWS]) + "\n"
+           + f"### Totals — all four tables ({len(allrows)}; counted from the four parts' written sequences, where a death by 1907 is ‡ alone)\n\n"
+           + tag_table([_seq_tags(r["tags_in_sequence"]) for r in allrows]) + "\n"
+           + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in allrows]) + "\n"
+           + "| stem | full name | country | source | lines | tags in sequence |\n|---|---|---|---|---|---|\n"
+           + "".join(f"| `{r['stem']}` | {r['full_name']} | {r['country']} | {r['source']} | {r['n_fact_lines']} | {r['tags_in_sequence']} |\n" for r in ROWS))
+    md = md.replace("\n## P-SRC", sec + "\n## P-SRC", 1)
+    for s in three: shutil.copyfile(P(old, s), P(new, s))
+    with open(P(new, suf + ".csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=_PART_FIELDS); w.writeheader(); w.writerows({k: r[k] for k in _PART_FIELDS} for r in ROWS)
+    open(P(new, ".md"), "w", encoding="utf-8").write(md)
+    print(f"v{old} → v{new}: the three parts copied; {suf}.csv written, {len(ROWS)} rows; the card {len(allrows) - len(ROWS)} → {len(allrows)}")
+    for r in ROWS: print(f"  {r['stem']} ({r['n_fact_lines']} lines): {r['tags_in_sequence']}")
+    return 0
+
+
+# --part-add (2026-12-01, Miles; the editor 14:5x: he agreed to restore the person, saying he would rewrite the blog post to match and that this would tell the man’s story in small; 15:1x ruled by the editor; 15:3x ruled by the editor; approved to the build with Mundial 🟠 1930 and the young portrait):
+# rows added to a part a card already has (the fourth, -ndk). Keyed by the new version: (date, the title's note, the part's suffix,
+# the sentence added to the part's note, rows).
+_LORENZ = "bingo-card/LORENZ-ROW-2026-12-01.md"
+PART_ADD = {"1.0.9": ("2026-12-01",
+    "Francisko Valdomiro Lorenz added to the fourth part, «Aldonaj eminentuloj el Nia Diligenta Kolegaro», as its sixth (the editor: "
+    "the editor agreed to restore him to the card; his row and its evidence: " + _LORENZ + "); «🟧 qet» for René de Saussure's projects (the editor: qet, strictly "
+    "Esperanto II, standing for all of de Saussure’s projects)",
+    "-ndk",
+    "Francisko Valdomiro Lorenz, one of the four left open on 2026-11-25, added 2026-12-01 (the editor); his row "
+    "and its evidence: " + _LORENZ + ".",
+    [
+    {"stem": "f-v-lorenz", "full_name": "Francisko Valdomiro Lorenz", "name_source": "Nia Diligenta Kolegaro (2018)", "printed": "Francisko Valdomiro Lorenz",
+     "country": "Brazil", "source": "Nia Diligenta Kolegaro (2018); the editor, 2026-12-01",
+     "tags_in_sequence": "* 1872 → 🟪 1887 → 🟩 1889 → 🟧 1901 → 🟦 1908 → 🟢 1910 → 🟦 1912 → 🟢 1915 → 🟧 qet 1930 → 🟠 1930 → 🟦 1931 → 🟢 1937 → † 1957",
+     "evidence": "*: 24 Dec 1872, Zbyslav near Čáslav (gorecka-korjenkov-nia-diligenta-kolegaro-2018, PDF 182, printed p. 181, l. 16615; Korĵenkov's columns 2017-12 and 2022-12; Neves's Parnaso, PDF 43) ‖ "
+                 "🟪: «Eksvolapukisto (1887). Instruis unue Volapukon» (NDK, PDF 183, printed p. 182, l. 16688); lamarto-1914-05, PDF 5, l. 246 ‖ "
+                 "🟩: «Esp: 1889 (Adr. No 1276)» (NDK, PDF 183, l. 16688); Korĵenkov's columns 2017-05 and 2022-12 ‖ "
+                 "🟧 1901: the Blue Language of Léon Bollack, «jam adepto» (lamarto-1914-05, PDF 5, l. 258); kept as an adherent (the editor, 2026-12-01) ‖ "
+                 "🟦 1908: «sed en 1908 konvertiĝis al Ido» (NDK, PDF 183, l. 16701) ‖ "
+                 "🟢 1910: «stále oddaným stoupencem původního esperanta» (bohemaesperantisto-1910-j05-n03-dec, PDF 14, l. 730); enciklopedio-de-esperanto-1933, PDF 603, printed p. 597, l. 20921; oralibro, PDF 104, printed p. 88, l. 4043 ‖ "
+                 "🟦 1912: his article for Ido in O Astro, São Paulo, October 1912 (unuopaj-tekstoj-d); lesperantiste-1914-3, PDF 29, l. 1573; progreso7, PDF 157, l. 6522 ‖ "
+                 "🟢 1915: his letter of 1 Aug 1915, «mi detruis la restantajn ekzemplerojn de mia gramatiko kaj vortareto» (brazila-esperantisto-1915-anno-0055, PDF 3-4, printed p. 2, l. 155-183); esperanto-uea-1915-n183-nov5, PDF 10, printed p. 130, l. 793 ‖ "
+                 "🟧 qet 1930: «En 1930 aliĝis al Nov-Esperanto» (enciklopedio-de-esperanto-1933, PDF 603, l. 20922); his letter of 10 Nov 1931 (Neves, PDF 44-45); qet for all of René de Saussure's projects (the editor, 2026-12-01) ‖ "
+                 "🟠 1930: Mundial, «Lorenz Franc. V. (Mundial 1930), S. Feliciano (Brasile)» (Schola et Vita 1931, n. 11-12, PDF 50, printed p. 332); drezen-historio-mondolingvo-1931, PDF 197, l. 11677 ‖ "
+                 "🟦 1931: «me adheras la S.I.B.» (his letter of 10 Nov 1931; Neves, PDF 44-45) ‖ "
+                 "🟢 1937: «V letech 1936-37 … začal se aktivně věnovat esperantské literatuře» (the Czech compilation on esperanto-aeh.eu, Ezri's hand line); NDK, «Fine de la 1930aj jaroj F. V. Lorenz revenis al Eo» (PDF 183, l. 16709); Esperanto sem mestre, FEB, 1938 (NDK, PDF 184, printed p. 183, l. 16771); ruled 1937 (the editor, 2026-12-01) ‖ "
+                 "†: 24 May 1957 (NDK, PDF 183; Korĵenkov's column 2017-05; Neves, PDF 43) [" + _LORENZ + "]"},
+    ])}
+
+
+def _part4_section(heading, intro, part_rows, allrows):
+    """the .md's Table 4 section as part_step writes it, from the part's rows and all four parts' rows"""
+    return (f"\n## Table 4 — {heading} ({len(part_rows)})\n\n`[{intro}]`\n\n"
+            f"### Totals — table 4's {len(part_rows)}\n\n" + tag_table([_seq_tags(r["tags_in_sequence"]) for r in part_rows]) + "\n"
+            + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in part_rows]) + "\n"
+            + f"### Totals — all four tables ({len(allrows)}; counted from the four parts' written sequences, where a death by 1907 is ‡ alone)\n\n"
+            + tag_table([_seq_tags(r["tags_in_sequence"]) for r in allrows]) + "\n"
+            + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in allrows]) + "\n"
+            + "| stem | full name | country | source | lines | tags in sequence |\n|---|---|---|---|---|---|\n"
+            + "".join(f"| `{r['stem']}` | {r['full_name']} | {r['country']} | {r['source']} | {r['n_fact_lines']} | {r['tags_in_sequence']} |\n" for r in part_rows))
+
+
+def part_add(old, new):
+    """--part-add OLD NEW (2026-12-01): the card of version OLD, its three parts copied unchanged, with the rows of PART_ADD[NEW] added
+    to its fourth part, and the .md's Table 4 section written again (its count, totals, the totals of all four parts, its rows, a
+    sentence added to its note) and the title's note. Checks first that the section written from OLD's rows is OLD's section to the
+    character, so a hand edit or another step since stops the run. Refuses if any output exists, if OLD has no such part, or if a
+    row is already on the card."""
+    import shutil
+    if new not in PART_ADD: sys.exit(f"no PART_ADD for {new}")
+    date, note, suf, intro_add, ROWS = PART_ADD[new]
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, s: os.path.join(out_dir, f"bingo-card-v{v}{s}")
+    three = [".csv", "-supplement.csv", "-lk1905.csv"]
+    there = [P(new, s) for s in three + [suf + ".csv", ".md"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    if not os.path.exists(P(old, suf + ".csv")): sys.exit(f"nothing written: v{old} has no {suf}.csv to add to")
+    part = list(csv.DictReader(open(P(old, suf + ".csv"), encoding="utf-8")))
+    rest = [r for s in three for r in csv.DictReader(open(P(old, s), encoding="utf-8"))]
+    oncard = {r["stem"] for r in rest + part}
+    dup = [r["stem"] for r in ROWS if r["stem"] in oncard]
+    if dup: sys.exit("nothing written: already on the card: " + ", ".join(dup))
+    for r in ROWS:
+        f = os.path.join(PROFILES, r["stem"] + ".md")
+        if not os.path.exists(f): sys.exit(f"nothing written: no profile {r['stem']}.md")
+        r["n_fact_lines"] = str(sum(1 for l in open(f, encoding="utf-8") if l.startswith("- $$$")))
+    md = open(P(old, ".md"), encoding="utf-8").read()
+    if md.count("\n## Table 4 — ") != 1 or md.count("\n## P-SRC") != 1: sys.exit("nothing written: no single Table 4 / P-SRC heading")
+    a, b = md.index("\n## Table 4 — "), md.index("\n## P-SRC")
+    m = re.match(r"\n## Table 4 — (.+) \(\d+\)\n\n`\[(.*)\]`\n", md[a:b])
+    if not m: sys.exit("nothing written: Table 4's heading or note not in part_step's form")
+    heading, intro = m.group(1), m.group(2)
+    if _part4_section(heading, intro, part, rest + part) != md[a:b]:
+        sys.exit(f"nothing written: Table 4 as written from v{old}'s rows is not v{old}'s section (edited since?)")
+    L = md[:a].split("\n")
+    if not L[0].startswith("# The Schuck-album bingo card — v" + old): sys.exit("nothing written: the .md's title is not v" + old)
+    L[0] = L[0].replace("— v" + old, "— v" + new, 1) + f" · v{new}, {date}, from v{old}: {note}"
+    md = "\n".join(L) + _part4_section(heading, intro + " " + intro_add, part + ROWS, rest + part + ROWS) + md[b:]
+    for s in three: shutil.copyfile(P(old, s), P(new, s))
+    with open(P(new, suf + ".csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=_PART_FIELDS); w.writeheader(); w.writerows(part + [{k: r[k] for k in _PART_FIELDS} for r in ROWS])
+    open(P(new, ".md"), "w", encoding="utf-8").write(md)
+    n0 = len(rest) + len(part)
+    print(f"v{old} → v{new}: the three parts copied; {suf}.csv {len(part)} → {len(part) + len(ROWS)} rows; the card {n0} → {n0 + len(ROWS)}")
+    for r in ROWS: print(f"  {r['stem']} ({r['n_fact_lines']} lines): {r['tags_in_sequence']}")
+    return 0
+
+
+# --part5-step (2026-12-07, Miles; the editor 14:4x: he announced a final widening of the card, to be covered in a blog post, adding in a new colour and category people often named in the press of the time but not yet included, under two cut-off dates; the editor set the cutoff at 1908, adding the 800 or so plus Witteryck, Félicien de Ménil and Gasse, but leaving out Baudouin de Courtenay; «1898 cutoff, +250 c. schmidt lederer
+# borovko majnov»; 15:3x ruled by the editor; 15:4x the heading «Aldonaj eminentuloj el la tiama gazetaro laŭ citnombro», «I'd put it
+# in» (Witteryck's 🟠), agreed with the recommendation of an orange mark for 1894, would label the 1894 mark as Idiom Neutral; 16:0x Majnov remains on the card; 21:3x «And yeah, put
+# Chaykovskaya in»): a fifth part, written whole from the rows below, the four parts before it copied unchanged. Table 4's section
+# is checked first to read back from OLD's rows to the character. Keyed by the new version: (date, the title's note, the part's
+# suffix, its heading, the note under it, rows).
+_BROAD = "bingo-card/BROADENING-ROWS-2026-12-07.md"
+PART5_STEP = {"1.0.12": ("2026-12-07",
+    "a fifth part, «Aldonaj eminentuloj el la tiama gazetaro laŭ citnombro», the last broadening: Antoon Jozef Witteryck, Félicien Menu de "
+    "Ménil and Emile Gasse, named in more than 800 lines of the press up to 1908; Christian Schmidt, Nikolaj Borovko and Vladimir de "
+    "Majnov, in more than 250 up to 1898 (bingo-card/OFF-CARD-PROFILES-2026-12-06.md, sections 5-7; Siegfried Lederer, whose lines "
+    "to 1898 are Volapük's, left out); and Antonina Ĉajkovskaja, whose acts the press credited to her husband (the editor: she "
+    "to be put in); ruled an orange mark for Idiom Neutral for the reformed Volapük Academy's Idiom Neutral",
+    "-gazetaro", "Aldonaj eminentuloj el la tiama gazetaro laŭ citnombro",
+    "Chosen 2026-12-07 by the editor from the people most often named in the period press who were not on the card, by two cutoffs: "
+    "more than 800 lines up to 1908, and more than 250 up to 1898 (bingo-card/OFF-CARD-PROFILES-2026-12-06.md, sections 5-7). "
+    "this addition must truly be the final one. Not Baudouin de Courtenay, left out Baudouin de Courtenay because he was only a sympathiser; not Lederer, 369 of whose 426 lines to 1898 "
+    "name Volapük (drop Lederer, in that case). Antonina Ĉajkovskaja by another measure (include Chaykovskaya): her own role in 1894 «was "
+    "decisive», and the press credited her acts to her husband. The rows and their evidence: " + _BROAD + ".",
+    [
+    {"stem": "witteryck", "full_name": "Antoon Jozef Witteryck", "name_source": "the Esperanto Wikipedia, «Antoon Jozef Witteryck»; La Belga Sonorilo's imprint, «A J. Witteryck»", "printed": "A. J. Witteryck",
+     "country": "Belgium", "source": "the period press to 1908, 1,290 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1865 → 🟪 1890 → 🟠 ≥ 1890 → 🟩 1901 → Ⓚ 1909 → Ⓐ 1910 → † 1934",
+     "evidence": "*: from his death «69 jara», 3 July 1934 (enciklopedio-de-esperanto-1933, PDF 1047, l. 38060); 1864 or 1865, a civil record not read ‖ "
+                 "🟪: «En 1890 Witteryck eksciis pri la ekzisto de internacia helpa lingvo kaj tuj lernis Volapukon» (belga-esperantisto 1912 no. 44, PDF 4, printed p. 200, l. 218); his own account (witteryck-waarheid-esperanto-ido, ¶ 6, ¶ 115; belga-esperantisto 1913 no. 51, PDF 8, printed p. 50, l. 333) ‖ "
+                 "🟠 ≥ 1890: «Baldaŭ post 1890 … Witteryck mem tuj ekverkis novan internacian lingvon» (his own account, as above); nothing shows it published; ruled in (the editor, 2026-12-07) ‖ "
+                 "🟩: 7 Oct 1901, «konatiĝis kun Esperanto, hazarde legante francan ĵurnalon» (belga-esperantisto 1910 no. 17, PDF 15, l. 94); an «adepte» of the SPPE, Dec 1901 (lesperantiste-1901-12, PDF 8, printed p. 296, l. 500) ‖ "
+                 "Ⓚ: elected for Flemish, 1 July 1909 (oge-2, PDF 57, l. 2042); enciklopedio-de-esperanto-1933, l. 38061 ‖ Ⓐ: oge-3, PDF 220, l. 9450 ‖ "
+                 "†: 3 July 1934, Assebrouck (enciklopedio-de-esperanto-1933, PDF 1047, l. 38060; oralibro, PDF 83, printed p. 67, l. 3061) ‖ "
+                 "no Ido mark: the Belgian League's meeting of 20 Sept 1908 (belga-esperantisto 1908 no. 1-2, PDF 17, l. 68); not among Lemaire's followers (enciklopedio-de-esperanto-1933, PDF 71, printed p. 65, l. 2386); printing La Belga Sonorilo after its turn is the printer's imprint ‖ "
+                 "the count: 825 of the 1,290 lines are printer's, publisher's, seller's, address or advert lines; his spelling-variant profiles not folded [" + _BROAD + "]"},
+    {"stem": "felicien-de-menil", "full_name": "Félicien Menu de Ménil", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Félicien de Ménil",
+     "country": "France", "source": "the period press to 1908, 955 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1860 → 🟩 1901 → Ⓚ 1914 → † 1930",
+     "evidence": "*: 16 July 1860, Boulogne-sur-Mer (enciklopedio-de-esperanto-1933, PDF 630, printed p. 624, l. 21791; Korĵenkov's columns 2020-07, 2025-07) ‖ "
+                 "🟩: «fariĝis esperantisto en 1901» (enciklopedio-de-esperanto-1933, l. 21792; oralibro, PDF 65, printed p. 53, l. 2318); Bourlet's course at the Touring-Club, 29 Apr 1901 (tekstaro-leteroj-de-zamenhof, ¶ 167, l. 534) ‖ "
+                 "Ⓚ: the Paris group's candidate, 1914 (oge-6, PDF 263, printed p. 177, l. 11417); 40 votes, Boirac's report to the Tenth Congress (oge-7, PDF 44, l. 1781); on the roll of 1 Jan 1920 for French (oge-7, PDF 199, printed p. 153, l. 10207) ‖ "
+                 "†: enciklopedio-de-esperanto-1933, PDF 630, l. 21791; Korĵenkov 2021-09 ‖ "
+                 "no Ido mark: «la mortigo mem de la reformista ideo», May 1910 (franca-esperantisto 1910, PDF 1, l. 74); his satire on the reforms, April 1909 (esperanto-uea 1909 no. 55, PDF 4) [" + _BROAD + "]"},
+    {"stem": "gasse", "full_name": "Emile Gasse", "name_source": "the period press (L'Espérantiste 1900-11, «Emile P. Gasse»)", "printed": "Emile Gasse",
+     "country": "France", "source": "the period press to 1908, 818 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1881 → 🟩 1900 → † 1974",
+     "evidence": "*: 26 Oct 1881, Paris (enciklopedio-de-esperanto-1933, PDF 274, printed p. 268, l. 9519) ‖ "
+                 "🟩: «E-iĝis en marto 1900 (la unua en Normandujo)» (enciklopedio-de-esperanto-1933, l. 9520); oralibro, PDF 97, printed p. 81, l. 3687 ‖ "
+                 "†: 20 March 1974, Hyères, «Le Fondinto ĉe la Grupo, S-ro Emile GASSE, mortis en sia 93a vivojaro, la 20an de Marto en Hyères, Francujo» («Denove funebras la Grupo en Le Havre», Normanda Esperanto-Bulteno n-ro 113, June 1974, PDF 6, no text layer; sources/web-2026-12-07-gasse-nekrologo/, found by the editor, downloaded by Ezri, 2026-12-07); the ÖNB's authority «Gasse, Émile, 1881-1974»; the Esperanto Wikipedia (oldid 8709597, from Wikidata Q12346977) has 29 April 1974, Hyères, the day unreferenced, the year referenced to the GND, 104456587X; no death line in the profile, the Enciklopedio of 1933 has him living ‖ "
+                 "no Ido mark: his proposals on derivation to the Lingva Komitato, Aug 1908 (oge-1, PDF 128, printed p. 80, l. 5605); the Akademio's commission on his criticisms, 1913 (oge-5, PDF 86, printed p. 158, l. 3227) [" + _BROAD + "]"},
+    {"stem": "christian-schmidt", "full_name": "Christian Schmidt", "name_source": "the Enciklopedio de Esperanto 1933", "printed": "Christian Schmidt",
+     "country": "Germany", "source": "the period press to 1898, 486 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "🟪 ≤ 1885 → 🟩 1888 → 🟨 1894 → 🟧 idn 1894 → 🟦 1908 → † 1909",
+     "evidence": "no *: no birth line in the profile ‖ "
+                 "🟪: no. 207 of the recommended Volapük teachers, Nov 1885 (volapukabled 1885, PDF 3, printed p. 259, l. 444); «tidal» diploma no. 51, Aug 1887 (Temerov, Lised tidalas Volapüka, l. 155) ‖ "
+                 "🟩: the Nürnberg Volapük club brought over to Esperanto, 1888 (enciklopedio-de-esperanto-1933, PDF 338, printed p. 332, l. 12016; lesperantiste-1909-10, PDF 11, printed p. 203, l. 885-887) ‖ "
+                 "🟨: «Schmidt Chr. (440)» under «Por la punkto 4 (akcepti la projektitajn reformojn, sed fari en ili …)» (Esperanto 1894.3, PDF 14, l. 784), the number checked against the roll of March 1894, «440—441. Schmidt, Nürnberg» (Esperanto 1894.1, PDF 35, «B. Abonitaj ĉe la Administracio», l. 2664; Miles, 2026-12-07, on the editor's ruling; the machine's «(426)» was Schmidt G. of the Nürnberg club's 401-439); «Chr. Schmidt deklaris sin por la reformoj proponitaj de Zamenhof» (progreso-2a-yaro, PDF 520, printed p. 494, l. 28985); for the new project with changes in the final vote of Nov 1894 (Zakrzewski 1913, PDF 55, printed p. 47, l. 2337) ‖ "
+                 "🟧 idn: after the Nürnberg group's fall «troviĝas en la naturalismiĝanta iama Volapuka Akademio» (Li kaj ni 1985, PDF 28, printed p. 337); a member of the Akademi internasional de lingu universal, 1 Jan 1903 (Couturat and Leau 1907, PDF 248, printed p. 486, l. 12185); ruled 1894, «idn» (the editor, 2026-12-07) ‖ "
+                 "🟦: «S-ro Chr. Schmidt (Nürnberg) aliĝis al la reformo» (lesperantiste-1908-10, PDF 23, printed p. 215, l. 1677); his club, 16 Nov 1908 (lesperantiste-1909-1, PDF 23, l. 1574-1581) ‖ "
+                 "†: lesperantiste-1909-10, PDF 11, printed p. 203, l. 908 [" + _BROAD + "]"},
+    {"stem": "borovko", "full_name": "Nikolaj Afrikanoviĉ Borovko", "name_source": "the Esperanto Wikipedia", "printed": "Nikolaj Borovko",
+     "country": "Russia (Ukraine)", "source": "the period press to 1898, 369 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1863 → 🟩 1889 → 💚 1893 → † 1913",
+     "evidence": "*: 1863, Zaslav, Volhynia (enciklopedio-de-esperanto-1933, PDF 100, printed p. 94, l. 3353; NDK, PDF 166, l. 15096, in Langlet's entry) ‖ "
+                 "🟩: in Siberian exile, 1889 (Korĵenkov's columns 2018-02, 2023-02; Sutton 2008, PDF 48, printed p. 38, l. 2956); the Ora Libro's «de 1893» later ‖ "
+                 "💚: April 1893, no proposal to change the language, «ĉar tio estas tre glita vojo» (esperanto-1893-2, PDF 1, printed p. 51, l. 5); with de Beaufront and Meier against the proposals (ruslanda-esperantisto-1905-1, PDF 14, printed p. 12); against the reforms in 1894 (esperanto 1912 no. 125, PDF 6, printed p. 166, l. 463), no square, as for Grabowski ‖ "
+                 "†: 1913, Simferopol (enciklopedio-de-esperanto-1933, l. 3353; oralibro; NDK) ‖ "
+                 "his count: about 363 of his 369 lines to 1898 are his; the one his wife's alone, «La terura nokto» (1892), dedicated to him ‖ "
+                 "town: Odesa, as Petersburg (1895-1897) ties with it in his residence lines; the movement knew him by Odesa [" + _BROAD + "]"},
+    {"stem": "majnov", "full_name": "Vladimir Vladimiroviĉ de Majnov", "name_source": "the profiles (majnov.md)", "printed": "Vladimir de Majnov",
+     "country": "Russia", "source": "the period press to 1898, 346 lines; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1871 → 🟪 1888 → 🟩 ≤ 1889 → 💚 1890 → 🟪 1890 → 🟢 1892 → † 1942",
+     "evidence": "*: 1 Jan 1871, Semjonovka, Voronezh (two profile lines, unlabelled) ‖ "
+                 "🟪 1888: Volapük teacher's diploma no. 654, April 1888 (volapukabled 1888, PDF 2, printed p. 378, l. 96); higher teacher no. 194, Jan 1889 (volapukabled 1889, PDF 4, l. 377) ‖ "
+                 "🟩: the first dated act (tekstaro-originala-verkaro, ¶ 1312, l. 4085) ‖ "
+                 "💚: April 1890, against a league to change the language (esperanto-1890-4, PDF 4, l. 265-269) ‖ "
+                 "🟪 1890: his letter to Schleyer, «s-ro C. en X.» made him a Volapükist again (volapukabled 1890, PDF 3, l. 289); his Volapük bureau, 1891 (volapukabled 1891, PDF 4, printed p. 532, l. 596-599) ‖ "
+                 "🟢: a guest of Espero's committee, 11 May 1892 (esperanto-1892-2, PDF 43, printed p. 93, l. 2681); Tolstoj's letter of 30 May 1892, «пропагандист языка эсперанто» (memorlibro-zamenhof-1960, PDF 36, l. 3857); «malnova amiko de Esperanto», 1898 (lesperantiste-1898-11, PDF 8, printed p. 138, l. 470); the relapse ruled kept (the editor, 2026-12-07) ‖ "
+                 "†: A. Veksler, Старо-Невский проспект (2021), via Google Books ‖ "
+                 "his count: 346 lines to 1898, 111 naming Volapük, 235 the rest (the editor, 2026-12-07) [" + _BROAD + "]"},
+    {"stem": "chajkovskaja", "full_name": "Antonina Justinovna Borovko, naskita Ĉajkovskaja", "name_source": "the Enciklopedio de Esperanto 1933 («Borovko-Ĉajkovskaja Antonina Justinovna»), her own surname", "printed": "Antonina Ĉajkovskaja",
+     "country": "Russia (Ukraine)", "source": "her own role in 1893-1894; the editor, 2026-12-07",
+     "tags_in_sequence": "* 1872 → 🟩 1887 → 💚 1893 → † 1948",
+     "evidence": "*: 1872, Simferopol (enciklopedio-de-esperanto-1933, PDF 100, printed p. 94, l. 3365; NDK, PDF 167, l. 15102, in Langlet's entry; wikipedia-eo-antonina-justinovna-borovko-ajkovskaja, ¶ 1, l. 2) ‖ "
+                 "🟩: at fifteen she wrote to Zamenhof in 1887 that she had learnt the language and was teaching it to her friends (tekstaro-revuo-2002-2007-s1091, ¶ 3, l. 8; miresperanto-historio-tri-brilaj-paroj, ¶ 15, l. 44; wikipedia-eo, ¶ 2, l. 5); the Enciklopedio's «E-istino de 1890» (l. 3366) later; no. 1555 of La Esperantisto's list, «Ĉajkovskaja, Antonina», Ananjev (esperanto-1892-2, PDF 13, l. 791) ‖ "
+                 "💚: in 1893 «ŝi iniciatis, eldonis kaj dissendis alvokon, aprobitan de Z, kontraŭ la reformoj en E», after Trompeter refused to print it (enciklopedio-de-esperanto-1933, l. 3367-3368; oralibro, PDF 89, printed p. 73, l. 3326); against all reforms in the Ligo's vote of Nov 1894 (zakrzewski-historio-de-esperanto-1913, PDF 55, printed p. 47, l. 2328), no square, as for Grabowski ‖ "
+                 "†: 1948 (NDK, l. 15102; wikipedia-eo, ¶ 1; miresperanto-historio-tri-brilaj-paroj, ¶ 14, l. 41) ‖ "
+                 "among Espero's founders at Odesa, 1894 (esperanto-1894-3, l. 133-145); she guided Langlet and Etzel through the Crimea in Esperanto, 1895 (enciklopedio-de-esperanto-1933, l. 3369) ‖ "
+                 "chosen by another measure than the count (the editor, 2026-12-07); her two profiles merged the same day [" + _BROAD + "]"},
+    ])}
+
+# v1.0.13 (2026-12-08, Miles; the editor 15:4x, on the counts taken again by the 12-07 method, OFF-CARD-PROFILES section 8:
+# Lucien Blanjean admitted and the limit lowered to 750, a picture to be found for him, the reason being to clear the
+# long tail, which he now does; the change would make a new version of the bingo card): v1.0.12's fifth part with
+# Lucien Blanjean added after Gasse, the 1908 cut lowered from 800 to 750. Built from v1.0.11 as v1.0.12 was (part5_step takes a
+# card of four parts), so the title's note names v1.0.12's change as well.
+# … and two rows set first (the editor 16:1x; the QUEUE's «three things left», (c) and (d)): set_step
+# does not carry a fifth part, so v1.0.13 is built in two steps through a version that lives only in a scratch folder: BINGO_OUT=DIR
+# --set-step 1.0.11 1.0.12a (DIR holding v1.0.11's five files), then BINGO_IN=DIR --part5-step 1.0.12a 1.0.13
+SET_STEP["1.0.12a"] = ("2026-12-08",
+    "Friedrich Schneeberger 🟪 1888 (the editor, 2026-12-05); Nikolaj Evstifejev's 🟩 ≤ 1890 before his "
+    "🟪 ≤ 1904, by date (the editor, 2026-12-08)", {
+    "schneeberger": {"was": "* 1875 → 🟩 1903 → Ⓚ 1905 → 🟦 1908 → · 1911 → 🔴 1911 → · 1922 → † 1926",
+                     "seq": "* 1875 → 🟪 1888 → 🟩 1903 → Ⓚ 1905 → 🟦 1908 → · 1911 → 🔴 1911 → · 1922 → † 1926",
+                     "ev_add": ["🟪: 1887/88, «En 1887/88 Vp. lernis ankaŭ †Friedrich Schneeberger (1875-1926) en Biel-Bienne/BE» (Künzli, "
+                                "Universalaj Lingvoj en Svislando, 2006, 09_ENCYCL_VOLAPUEK.txt:184-187); Tazio Carlevaro, «Volapükamufalif in Jveiz», "
+                                "Literatura Foiro 054 (1979), «verŝajne», ≤ 1890, the Solothurn club founded 1889 and broken up 1890 "
+                                "(kunzli-schneeberger-swiss-ido-defection-2026-09-03.md § A.2); RULED 2026-12-05 00:4x, the editor"]},
+    "evstifejev": {"was": "* 1866 → 🟪 ≤ 1904 → 🟩 ≤ 1890 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → †≥ 1920",
+                   "seq": "* 1866 → 🟩 ≤ 1890 → 🟪 ≤ 1904 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → †≥ 1920",
+                   "ev_add": ["order: 🟩 ≤ 1890 before 🟪 ≤ 1904, by date: nothing shows him a Volapükist before his Esperanto of about 1890, "
+                              "the Volapük reported only in 1904 (RULED 2026-12-08, the editor, to Miles's "
+                              "order the squares by date unless it is known that he was a Volapükist first)"]},
+    })
+_OFFCARD8 = "bingo-card/OFF-CARD-PROFILES-2026-12-06.md, section 8"
+_BLANJEAN = {"stem": "lucien-blanjean", "full_name": "Lucien Blanjean", "name_source": "the period press (La Belga Sonorilo, «Lucien Blanjean», «Luc. Blanjean»)", "printed": "Lucien Blanjean",
+     "country": "Belgium", "source": "the period press to 1908, 773 lines; the editor, 2026-12-08",
+     "tags_in_sequence": "🟪 ≤ 1888 → 🟩 1896 → 🟦 1908",
+     "evidence": "no *, no †: no birth or death line in the profile ‖ "
+                 "🟪: «Luc. Blanjean, malnova defendanto de la afero de lingvo internacia, estis volapukisto» (belgaesperantisto 1908 no. 1-2, PDF 16, printed p. 12, l. 64); "
+                 "«laboradis por la enkonduko de artefarita lingvo … de pli ol 20 jaroj», 1908 (belgasonorilo-1908, PDF 24, printed p. 17, l. 1514) ‖ "
+                 "🟩: «lernis Esperanton antaŭ dek jaroj», June 1906 (labelgasonorilo-1906-n046-jun, PDF 6, printed p. 110, l. 405); teaching Esperanto at the "
+                 "Brussels Polyglot Club, 1899 (lesperantiste-1900-1, PDF 7, printed p. 3, l. 308); the first Antwerp course, Oct 1902 (labelgasonorilo-1914-n167-maj, PDF 6, l. 462) ‖ "
+                 "🟦: «favoraj al la reformoj de la Delegacio», with Lemaire, Lecointe, Seynaeve and Jamin (lesperantiste-1908-11, PDF 5, printed p. 221, l. 320); "
+                 "his motion of 20 Sept 1908 to dissolve the Belgian League, «por ke ĉiu iru sian vojon», rejected (belgasonorilo-1908, PDF 25, printed p. 18, l. 1577); "
+                 "off the League's committee, Oct 1908 (lesperantiste-1908-10, PDF 15, printed p. 207, l. 996) ‖ "
+                 "a censor of La Belga Sonorilo from 1902 (enciklopedio-de-esperanto-1933, PDF 69, l. 2305); vice-president of the Belgian League and president of Pioniro, Brussels, 1908 "
+                 "(labelgasonorilo-1908-n092-sep, PDF 11, printed p. 9, l. 886) ‖ "
+                 "the count: 773 lines to 1908, 654 on 2026-12-07 before his lines were split from his namesakes' (" + _OFFCARD8 + "); the cut lowered to 750 for him "
+                 "(the editor, 2026-12-08)"}
+_r12 = PART5_STEP["1.0.12"]
+PART5_STEP["1.0.13"] = ("2026-12-08",
+    "v1.0.12's fifth part, «Aldonaj eminentuloj el la tiama gazetaro laŭ citnombro» (2026-12-07: Witteryck, de Ménil, Gasse; Schmidt, "
+    "Borovko, Majnov; Ĉajkovskaja; the key's «≥»), with Lucien Blanjean added and the 1908 cut lowered from 800 to 750, the counts taken "
+    "again by the 12-07 method (" + _OFFCARD8 + "; the editor: Lucien Blanjean admitted, the limit "
+    "750; the reason is to clear the long tail, and he now qualifies as well)",
+    _r12[2], _r12[3],
+    _r12[4].replace("more than 800 lines up to 1908", "more than 750 lines up to 1908 (800 until v1.0.13)", 1)
+    + " Lucien Blanjean added in v1.0.13, the cut lowered to 750, the counts taken again by the same method (" + _OFFCARD8 + "): the editor admitted "
+    "Lucien Blanjean and set the limit at 750; the reason is to clear the long tail, and he now qualifies as well.",
+    [dict(r) for r in _r12[5][:3]] + [dict(_BLANJEAN)] + [dict(r) for r in _r12[5][3:]])
+assert "more than 750 lines up to 1908" in PART5_STEP["1.0.13"][4]
+
+
+def _part5_section(heading, intro, part_rows, allrows):
+    """the .md's Table 5 section, from the part's rows and all five parts' rows (as _part4_section, one part more)"""
+    return (f"\n## Table 5 — {heading} ({len(part_rows)})\n\n`[{intro}]`\n\n"
+            f"### Totals — table 5's {len(part_rows)}\n\n" + tag_table([_seq_tags(r["tags_in_sequence"]) for r in part_rows]) + "\n"
+            + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in part_rows]) + "\n"
+            + f"### Totals — all five tables ({len(allrows)}; counted from the five parts' written sequences, where a death by 1907 is ‡ alone)\n\n"
+            + tag_table([_seq_tags(r["tags_in_sequence"]) for r in allrows]) + "\n"
+            + country_table([(r["country"], _seq_tags(r["tags_in_sequence"])) for r in allrows]) + "\n"
+            + "| stem | full name | country | source | lines | tags in sequence |\n|---|---|---|---|---|---|\n"
+            + "".join(f"| `{r['stem']}` | {r['full_name']} | {r['country']} | {r['source']} | {r['n_fact_lines']} | {r['tags_in_sequence']} |\n" for r in part_rows))
+
+
+def part5_step(old, new):
+    """--part5-step OLD NEW (2026-12-07): the card of version OLD, its four parts copied unchanged, with the part PART5_STEP[NEW]
+    added (bingo-card-v<NEW><suffix>.csv) and in the .md as «Table 5» before P-SRC, with its totals and those of all five parts.
+    Checks first that Table 4's section reads back from OLD's rows to the character. Refuses if any output exists, if OLD has no
+    fourth part or already has the fifth, or if a row is already on the card."""
+    import shutil
+    if new not in PART5_STEP: sys.exit(f"no PART5_STEP for {new}")
+    date, note, suf, heading, intro, ROWS = PART5_STEP[new]
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, s: os.path.join(out_dir, f"bingo-card-v{v}{s}")
+    src = os.environ.get("BINGO_IN", out_dir)   # where OLD is read from (a test writes NEW elsewhere)
+    Q = lambda v, s: os.path.join(src, f"bingo-card-v{v}{s}")
+    three = [".csv", "-supplement.csv", "-lk1905.csv"]
+    four = three + ["-ndk.csv"]
+    there = [P(new, s) for s in four + [suf + ".csv", ".md"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    if not os.path.exists(Q(old, "-ndk.csv")): sys.exit(f"nothing written: v{old} has no fourth part (-ndk.csv)")
+    if os.path.exists(Q(old, suf + ".csv")): sys.exit(f"nothing written: v{old} already has {suf}.csv")
+    rest = [r for s in three for r in csv.DictReader(open(Q(old, s), encoding="utf-8"))]
+    part4 = list(csv.DictReader(open(Q(old, "-ndk.csv"), encoding="utf-8")))
+    oncard = {r["stem"] for r in rest + part4}
+    dup = [r["stem"] for r in ROWS if r["stem"] in oncard]
+    if dup: sys.exit("nothing written: already on the card: " + ", ".join(dup))
+    for r in ROWS:
+        f = os.path.join(PROFILES, r["stem"] + ".md")
+        if not os.path.exists(f): sys.exit(f"nothing written: no profile {r['stem']}.md")
+        r["n_fact_lines"] = str(sum(1 for l in open(f, encoding="utf-8") if l.startswith("- $$$")))
+    md = open(Q(old, ".md"), encoding="utf-8").read()
+    if md.count("\n## Table 4 — ") != 1 or md.count("\n## P-SRC") != 1 or "\n## Table 5 — " in md:
+        sys.exit("nothing written: no single Table 4 / P-SRC heading, or a Table 5 already")
+    a, b = md.index("\n## Table 4 — "), md.index("\n## P-SRC")
+    m = re.match(r"\n## Table 4 — (.+) \(\d+\)\n\n`\[(.*)\]`\n", md[a:b])
+    if not m: sys.exit("nothing written: Table 4's heading or note not in part_step's form")
+    if _part4_section(m.group(1), m.group(2), part4, rest + part4) != md[a:b]:
+        sys.exit(f"nothing written: Table 4 as written from v{old}'s rows is not v{old}'s section (edited since?)")
+    L = md.split("\n")
+    if not L[0].startswith("# The Schuck-album bingo card — v" + old): sys.exit("nothing written: the .md's title is not v" + old)
+    L[0] = L[0].replace("— v" + old, "— v" + new, 1) + f" · v{new}, {date}, from v{old}: {note}"
+    md = "\n".join(L)
+    allrows = rest + part4 + ROWS
+    md = md.replace("\n## P-SRC", _part5_section(heading, intro, ROWS, allrows) + "\n## P-SRC", 1)
+    for s in four: shutil.copyfile(Q(old, s), P(new, s))
+    with open(P(new, suf + ".csv"), "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=_PART_FIELDS); w.writeheader(); w.writerows({k: r[k] for k in _PART_FIELDS} for r in ROWS)
+    open(P(new, ".md"), "w", encoding="utf-8").write(md)
+    print(f"v{old} → v{new}: the four parts copied; {suf}.csv written, {len(ROWS)} rows; the card {len(allrows) - len(ROWS)} → {len(allrows)}")
+    for r in ROWS: print(f"  {r['stem']} ({r['n_fact_lines']} lines): {r['tags_in_sequence']}")
+    return 0
+
+
+def _refuse_part5(old):
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    if os.path.exists(os.path.join(out_dir, f"bingo-card-v{old}-gazetaro.csv")):
+        sys.exit(f"nothing written: v{old} has a fifth part (-gazetaro.csv), which this step does not carry (Not built yet)")
+
+
+# --country-step (2026-12-03, Miles; the editor 08:3x-09:2x: ruled by the editor: the Samos
+# flag approved; Jean Allum, entered under the garbled LYSESTVELTER, to be put down under Boulogne-sur-Mer, where he really
+# was; approved all of them, approved the last six as proposed): a person's country changed, each checked against the country it replaces, a line
+# added to his evidence. In the first three parts' country tables his counts move from the old country's row to the new one's, the
+# rows sorted again as country_table sorts them (each table first checked to read back to the character); Table 4's section is
+# written again by _part4_section, checked first against OLD's. Only for people with no camp square and no 🟠, whose counts are
+# people, struck and ‡ alone (Not built yet for the others). Keyed by the new version: (date, the title's note, {stem: (was, new,
+# the evidence line)}).
+_RULE3 = "bingo-card/PLACES-RULE3-2026-12-03.md"
+COUNTRY_STEP = {"1.0.11": ("2026-12-03",
+    "the towns under the portraits by one rule, the residence most often attested in a person's lines up to 1908, with «en 1908» "
+    "where he lived elsewhere that year, and two exceptions, Allum and Emeric (the plates; the rulings: " + _RULE3 + "; the foreword's "
+    "«La urboj»); Jean Allum placed in France, at Boulogne-sur-Mer, not under the roll's Norway (the Lysestvelter address was made up); "
+    "Anakreon Stamatiadis under the flag of Samos, as India and Canada have their own (the editor); the people's other "
+    "names from the names register, Henri Vallienne's «Marie Léonce Vallienne» and Zamenhof's German «Samenhof» among them (the book's "
+    "table of the people by their lines)", {
+    "allum": ("Norway", "France",
+              "country: France, not the roll's Norway (RULED 2026-12-03, the editor: he ruled that although Jean Allum entered himself under the garbled place name LYSESTVELTER, he actually lived in Boulogne-sur-Mer and should be listed there; the Lysestvelter address was made up): the "
+              "Lingva Komitato's roll of 1905 has him under NORVEGUJO at «Lysestvelter», his own invention by descent; Hunnes has him "
+              "«komercisto, poste konsulo dana k norvega, Boulogne-sur-Mer» (Norvega Esperantisto 1969, no. 2, printed p. 17, above) [" + _RULE3 + "]"),
+    "stamatiadis": ("Ottoman Empire (Samos)", "Samos (Ott.)",
+                    "country: «Samos (Ott.)», the Principality of Samos under its own flag, as India and Canada have theirs, still Ottoman by "
+                    "suzerainty (the editor, 2026-12-03: Samos to have its own flag as India and Canada do, "
+                    "since Stamatiadis advertised himself as from the Princlando; approved using the Samos flag) [" + _RULE3 + "]"),
+})}
+
+
+def _move_country(block, was, new, v):
+    """a country table's text (head, rule, rows, total) with the counts v moved from row «was» to row «new», sorted as country_table sorts"""
+    L = block.rstrip("\n").split("\n")
+    head, rule, rows, tot = L[0], L[1], L[2:-1], L[-1]
+    if not tot.startswith("| **total** |"): sys.exit(f"nothing written: a country table without its total: «{tot}»")
+    D = {}
+    for ln in rows:
+        c = [x.strip() for x in ln.strip().strip("|").split("|")]
+        D[c[0]] = [int(x) for x in c[1:]]
+    key = lambda kv: (-kv[1][0], kv[0])
+    emit = lambda D_: [f"| {c} | " + " | ".join(str(x) for x in v_) + " |" for c, v_ in sorted(D_.items(), key=key)]
+    if emit(D) != rows: sys.exit(f"nothing written: a country table does not read back as country_table writes it (under «{head}»)")
+    if was not in D: sys.exit(f"nothing written: no row «{was}» in a country table")
+    D[was] = [a - b for a, b in zip(D[was], v)]
+    if min(D[was]) < 0: sys.exit(f"nothing written: «{was}» would go below 0")
+    if D[was][0] == 0:
+        if any(D[was]): sys.exit(f"nothing written: «{was}» has no people left but other counts")
+        del D[was]
+    D[new] = [a + b for a, b in zip(D.get(new, [0] * 6), v)]
+    return "\n".join([head, rule] + emit(D) + [tot]) + "\n"
+
+
+def country_step(old, new):
+    """--country-step OLD NEW (2026-12-03): the card of version OLD with the countries of COUNTRY_STEP[NEW] set, each only if it is still the
+    one it replaces; the country tables and the people tables following. Writes the four parts and the .md of NEW; refuses if any exists."""
+    if new not in COUNTRY_STEP: sys.exit(f"no COUNTRY_STEP for {new}")
+    date, note, ROWS = COUNTRY_STEP[new]
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, s: os.path.join(out_dir, f"bingo-card-v{v}{s}")
+    sufs = [".csv", "-supplement.csv", "-lk1905.csv", "-ndk.csv"]
+    there = [P(new, s) for s in sufs + [".md"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    tables = {".csv": "album", "-supplement.csv": "supplement", "-lk1905.csv": "table3", "-ndk.csv": "table4"}
+    out, old_rows, moved, seen = {}, {}, [], set()
+    strip = lambda c: re.sub(r"\s*\(.*\)$", "", c)
+    for s in sufs:
+        R = list(csv.DictReader(open(P(old, s), encoding="utf-8")))
+        old_rows[s] = [dict(r) for r in R]
+        for r in R:
+            st = r["stem"]
+            if st not in ROWS: continue
+            was, now, ev = ROWS[st]
+            if r["country"] != was: sys.exit(f"nothing written: {st}'s country in {s} is «{r['country']}», not «{was}»")
+            g = "".join(x[0] for x in _seq_tags(r["tags_in_sequence"]))
+            if any(x in g for x in "🟦💙🟧🧡🟠"): sys.exit(f"nothing written: {st} has a camp square or 🟠 (Not built yet)")
+            r["country"] = now
+            r["evidence"] = r["evidence"] + " ‖ " + ev
+            moved.append((st, tables[s], strip(was), strip(now), [1, 0, 0, 0, int("🔴" in g or "⭕" in g), int("‡" in g)], was, now))
+            seen.add(st)
+        out[s] = R
+    if set(ROWS) - seen: sys.exit("nothing written: not in the card: " + ", ".join(sorted(set(ROWS) - seen)))
+    md = open(P(old, ".md"), encoding="utf-8").read()
+    if md.count("\n## Table 4 — ") != 1 or md.count("\n## P-SRC") != 1: sys.exit("nothing written: no single Table 4 / P-SRC heading")
+    a, b = md.index("\n## Table 4 — "), md.index("\n## P-SRC")
+    m = re.match(r"\n## Table 4 — (.+) \(\d+\)\n\n`\[(.*)\]`\n", md[a:b])
+    if not m: sys.exit("nothing written: Table 4's heading or note not in part_step's form")
+    three = sufs[:3]
+    if _part4_section(m.group(1), m.group(2), old_rows["-ndk.csv"], [r for s in three for r in old_rows[s]] + old_rows["-ndk.csv"]) != md[a:b]:
+        sys.exit(f"nothing written: Table 4 as written from v{old}'s rows is not v{old}'s section (edited since?)")
+    adds = {"the album's": ["album"], "the supplement's": ["supplement"], "both tables together": ["album", "supplement"],
+            "table 3's": ["table3"], "all three tables": ["album", "supplement", "table3"]}
+    L, res, head, i, done = md[:a].split("\n"), [], None, 0, collections.Counter()
+    while i < len(L):
+        line = L[i]
+        if line.startswith("### Totals"): head = next((k for k in adds if k in line), None)
+        if head and line.startswith("| country (1906 borders)"):
+            j = i
+            while j < len(L) and L[j].strip(): j += 1
+            block = "\n".join(L[i:j]) + "\n"
+            for st, t, w, n, v, _w, _n in moved:
+                if t in adds[head]: block = _move_country(block, w, n, v); done[st] += 1
+            res += block.rstrip("\n").split("\n"); i = j; continue
+        for st, t, w, n, v, w0, n0 in moved:
+            if t != "table4" and f"| `{st}` |" in line:
+                if line.count(f" | {w0} | ") != 1: sys.exit(f"nothing written: {st}'s row in the .md has not one «{w0}» cell")
+                line = line.replace(f" | {w0} | ", f" | {n0} | ", 1); done[st + " row"] += 1
+        res.append(line); i += 1
+    for st, t, *_ in moved:
+        if t != "table4":
+            need = sum(1 for k in adds if t in adds[k])
+            if done[st] != need or done[st + " row"] != 1: sys.exit(f"nothing written: {st}: {done[st]} country tables of {need}, {done[st + ' row']} rows of 1")
+    if not res[0].startswith("# The Schuck-album bingo card — v" + old): sys.exit("nothing written: the .md's title is not v" + old)
+    res[0] = res[0].replace("— v" + old, "— v" + new, 1) + f" · v{new}, {date}, from v{old}: {note}"
+    md_new = "\n".join(res) + _part4_section(m.group(1), m.group(2), out["-ndk.csv"], [r for s in three for r in out[s]] + out["-ndk.csv"]) + md[b:]
+    for s in sufs:
+        with open(P(new, s), "w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(out[s][0].keys())); w.writeheader(); w.writerows(out[s])
+    open(P(new, ".md"), "w", encoding="utf-8").write(md_new)
+    for st, t, w, n, v, w0, n0 in moved: print(f"{t}: {st}: «{w0}» ⇒ «{n0}»; counts {v} moved {w} → {n}")
+    print(f"v{old} → v{new}: {len(moved)} countries set")
+    return 0
+
+
 def compare(a, b):
     """--compare A.csv B.csv (2026-10-20): the cards' sequences person by person (plate, position): every cell that
     differs, and the counts of † and of each camp glyph in both. Reads only."""
@@ -1649,6 +2542,12 @@ def compare(a, b):
     return 0
 
 def main():
+    for flag_ in ("--resequence", "--volapuk-step", "--lk-step", "--row-step"):   # the steps written for three parts (2026-11-25)
+        if flag_ in sys.argv: _refuse_part4(sys.argv[sys.argv.index(flag_) + 1])
+    for flag_ in ("--set-step", "--part-step", "--part-add", "--country-step"):   # the steps written for four parts (2026-12-07)
+        if flag_ in sys.argv: _refuse_part5(sys.argv[sys.argv.index(flag_) + 1])
+    if "--part5-step" in sys.argv:
+        i = sys.argv.index("--part5-step"); return part5_step(sys.argv[i + 1], sys.argv[i + 2])
     if "--compare" in sys.argv:
         i = sys.argv.index("--compare"); return compare(sys.argv[i + 1], sys.argv[i + 2])
     if "--resequence" in sys.argv:
@@ -1659,6 +2558,14 @@ def main():
         i = sys.argv.index("--volapuk-step"); return volapuk_step(sys.argv[i + 1], sys.argv[i + 2])
     if "--row-step" in sys.argv:
         i = sys.argv.index("--row-step"); return row_step(sys.argv[i + 1], sys.argv[i + 2], sys.argv[i + 3])
+    if "--set-step" in sys.argv:
+        i = sys.argv.index("--set-step"); return set_step(sys.argv[i + 1], sys.argv[i + 2])
+    if "--part-step" in sys.argv:
+        i = sys.argv.index("--part-step"); return part_step(sys.argv[i + 1], sys.argv[i + 2])
+    if "--part-add" in sys.argv:
+        i = sys.argv.index("--part-add"); return part_add(sys.argv[i + 1], sys.argv[i + 2])
+    if "--country-step" in sys.argv:
+        i = sys.argv.index("--country-step"); return country_step(sys.argv[i + 1], sys.argv[i + 2])
     allstems = stems()
     rows, unmatched = [], []
     for raw in open(CAPTIONS, encoding="utf-8"):
@@ -1771,6 +2678,7 @@ def main():
             if not stem3: unmatched3.append((printed, c3, l3)); continue
             if stem3 in in12 or stem3 in seen3: continue
             seen3.add(stem3)
+            c3 = LK_PLACED.get(stem3, c3)   # the roll's country set aside where the card places him otherwise
             L3, t3 = propose(stem3, "")
             lk3.append((stem3, printed, c3, f"ROLL 1 l.{l3}", t3, len(L3)))
         for stem3, c3 in LK_1907.items():

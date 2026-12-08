@@ -39,8 +39,8 @@ MARKS = {"🟩": ("square", GREEN), "🟨": ("square", YELLOW), "🟦": ("square
          "*": ("text", "*")}   # the birth, «* year», first in the sequence (the card v0.4.10, 2026-11-08)
 KEY = [("*", "naskiĝis"), ("🟩", "aliĝis al Esperanto"), ("🟪", "volapukisto"), ("🟨", "voĉdonis por reformo, 1894"), ("💛", "inklinis al reformo antaŭ 1894"), ("💚", "inklinis al la lingvo senŝanĝa antaŭ 1894; poste nur Guillaume, apoganto sen lerni ĝin"),
        ("🟦", "idisto"), ("💙", "simpatiis kun Ido"), ("🟧", "aliĝis al alia planlingvo"), ("🧡", "simpatiis kun alia planlingvo"), ("🟠", "kreis propran planlingvon"),
-       ("⬜", "forlasis, laŭ la Lingva Komitato"), ("⬛", "publike rezignis pri mondlingvoj"), ("🔴", "forstrekita de la Lingva Komitato pro nelojaleco"), ("⭕", "forstrekita de la Lingva Komitato pro silento"), ("⭘", "eksiĝis de la Lingva Komitato"), ("🟢", "revenis al Esperanto"),
-       ("Ⓚ", "membro de la Lingva Komitato"), ("Ⓐ", "membro de la Akademio"), ("◈", "proponis reunuiĝon inter Ido kaj Esperanto"), ("◐", "duobla membreco en Ido kaj Esperanto"), ("†", "mortis"), ("‡", "mortis ĝis fino de 1908")]
+       ("⬜", "forlasis la movadon"), ("⬛", "publike rezignis pri mondlingvoj"), ("🔴", "forstrekita de la Lingva Komitato pro nelojaleco"), ("⭕", "forstrekita de la Lingva Komitato pro silento"), ("⭘", "eksiĝis de la Lingva Komitato"), ("🟢", "revenis al Esperanto"),
+       ("Ⓚ", "membro de la Lingva Komitato"), ("Ⓐ", "membro de la Akademio"), ("◈", "proponis reunuiĝon inter Ido kaj Esperanto"), ("◐", "duobla membreco en Ido kaj Esperanto"), ("†", "mortis"), ("‡", "mortis ĝis fino de 1907")]
 
 
 def tokens(seq):
@@ -199,6 +199,31 @@ def read_card(version, suf=""):
     return list(csv.DictReader(open(os.path.join(CARD, f"bingo-card-v{version}{suf}.csv"), encoding="utf-8")))
 
 
+def read_part(version, suf):
+    """a part a version may not have (the fourth, -ndk, from v1.0.7): its rows, or none"""
+    return read_card(version, suf) if os.path.exists(os.path.join(CARD, f"bingo-card-v{version}{suf}.csv")) else []
+
+
+# the fourth part's heading (the editor, 2026-11-25 18:0x)
+NDK_HEAD = "Aldonaj eminentuloj el Nia Diligenta Kolegaro"
+# the fifth part's heading (the editor, 2026-12-07 15:4x), from v1.0.12, set the fifth part in a new colour and as a new category (14:4x)
+GAZ_HEAD = "Aldonaj eminentuloj el la tiama gazetaro laŭ citnombro"
+NDK_TITLE = "Nia Diligenta Kolegaro"   # a book's title, in italics (the editor, 2026-12-01)
+SERIF_ITALIC = "/System/Library/Fonts/Supplemental/Georgia Italic.ttf"
+
+
+def heading_text(d, xy, text, size, fill, anchor="la"):
+    """a heading in Georgia, NDK_TITLE in it set in italics; anchor «la» (left, ascender) or «mm» (centred)"""
+    parts = [(p, SERIF_ITALIC if p == NDK_TITLE else SERIF) for p in re.split(f"({NDK_TITLE})", text) if p]
+    fs = [(p, font(f, size)) for p, f in parts]
+    x, y = xy
+    if anchor == "mm":
+        x -= sum(f.getlength(p) for p, f in fs) / 2
+    for p, f in fs:
+        d.text((x, y), p, font=f, fill=fill, anchor="lm" if anchor == "mm" else "la")
+        x += f.getlength(p)
+
+
 def paper_span(page):
     """the printed leaf's left and right edges: the gutter and the dark backing left off"""
     g = np.asarray(page.convert("L")).astype(float)
@@ -242,6 +267,14 @@ def plates(version, only):
             frames.append((int((b[0] + inset) * W * SCALE), int(b[1] * H * SCALE), int((b[2] - inset) * W * SCALE), int((b[3] - .002) * H * SCALE)))
         spans = place(frames, [r["tags_in_sequence"] for r in rows], s, int(max(left / W, lo + .02) * W * SCALE), int(min(right / W, hi - .02) * W * SCALE), int(.008 * W * SCALE), below=int(.035 * H * SCALE))
         for f_, r, sp in zip(frames, rows, spans): band(big, f_, r["tags_in_sequence"], s, sp)
+        # the town where the album's caption prints none (2026-12-03, the editor 09:2x), in the grey of the towns the
+        # card supplies outside the album, below the caption: ALBUM_TOWN stem -> (CITY's label, its top below the frame, page heights)
+        cw_ = (min(right, int(hi * W)) - max(left, int(lo * W))) * SCALE
+        for r in rows:
+            if r["stem"] in ALBUM_TOWN:
+                b = slots[r["pos"]]
+                ImageDraw.Draw(big).text(((b[0] + b[2]) / 2 * W * SCALE, (b[3] + ALBUM_TOWN[r["stem"]]) * H * SCALE), CITY[r["stem"]],
+                                         font=font(SERIF, int(30 * cw_ / WIDTH)), fill=DATE, anchor="mt")
         big = big.crop((max(left, int(lo * W)) * SCALE, int(.05 * H) * SCALE, min(right, int(hi * W)) * SCALE, int(.955 * H) * SCALE))
         big = big.resize((WIDTH, round(big.height * WIDTH / big.width)), Image.LANCZOS)
         f = os.path.join(OUT, f"plate-{int(printed):02d}.jpg")
@@ -275,6 +308,18 @@ def aged(im):
     return Image.fromarray(np.clip(a * vign, 0, 255).astype("uint8")).convert("RGB")
 
 
+# portraits cut from a halftone print, the screen's dots smoothed away: stem -> the blur radius, about half the screen's pitch
+# (the 2-D FFT's strongest peak). Kotzin, Rabis 1927 p. 21 at Princeton's 4743 px: pitch about 6 px at 45°, radius 3
+# (the editor, 2026-11-13 12:3x, of the re-crop)
+DESCREEN = {"kotzin": 3}
+
+
+def descreen(c, radius):
+    """a median of 3 for the paper's white specks, a Gaussian blur of the screen's half-pitch, then an unsharp mask for the edges"""
+    return (c.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.GaussianBlur(radius))
+            .filter(ImageFilter.UnsharpMask(radius=4, percent=60, threshold=2)))
+
+
 def cut():
     rest = os.path.join(OUT, "rest"); os.makedirs(rest, exist_ok=True)
     for r in csv.DictReader(open(os.path.join(OUT, "PORTRAITS.tsv"), encoding="utf-8"), delimiter="\t"):
@@ -285,6 +330,7 @@ def cut():
         if r["rotate"]: c = c.rotate(-int(r["rotate"]), expand=True)   # the column's degrees are clockwise
         if r["stem"] == "redaktoro": c = aged(c)
         elif r["rotate"]: c = ImageOps.autocontrast(c, cutoff=1)   # a face cut from a group, foggy beside the album's own
+        if r["stem"] in DESCREEN: c = descreen(c, DESCREEN[r["stem"]])
         f = os.path.join(rest, r["stem"] + ".jpg")
         c.save(f, quality=90)
         print(f, c.size, flush=True)
@@ -306,21 +352,29 @@ def rest(version):
     """the people outside the album, on pages of the album's own size: six to a page, each picture the size of an album portrait, a placeholder where there is none (the editor, 2026-11-06)"""
     held = os.path.join(OUT, "rest")
     last = {"stem": "redaktoro", "full_name": "Nick Nicholas", "country": "Australia", "tags_in_sequence": "* 1971 → 🟩 1985 → 🟧 jbo 1991 → 🟧 tlh 1995 → 🟧 jbo 2000 → ⬜ 2003 → 🟢 2026"}   # the card's close, the editor's order (2026-11-06; his dates, 19:2x)
-    groups = [("La komitatanoj nomitaj de Schuck, sen portreto en la albumo", read_card(version, "-supplement")), ("La Lingva Komitato ĝis 1907, ekster la albumo", read_card(version, "-lk1905")), ("La kompilinto", [last])]
+    # «eminentuloj», not «komitatanoj»: Schuck's named are not all of the Komitato (the editor, 2026-11-25 12:1x: he stressed that the people named are not necessarily members of the Komitato, and should be called eminent figures, not committee members); «kaj de Bein» as the stats page's set has it (the editor 12:1x)
+    groups = [("La eminentuloj nomitaj de Schuck kaj de Bein, sen portreto en la albumo", read_card(version, "-supplement")), ("La Lingva Komitato ĝis 1907, ekster la albumo", read_card(version, "-lk1905"))] + ([(NDK_HEAD, read_part(version, "-ndk"))] if read_part(version, "-ndk") else []) + ([(GAZ_HEAD, read_part(version, "-gazetaro"))] if read_part(version, "-gazetaro") else []) + [("La kompilinto", [last])]
     # the roll of 1905 and the four of Dec. 1907 (the editor, 2026-11-08 14:0x); the editor's own tile on a page of its
-    # own (14:3x: ruled by the editor: the editor's own tile alone on a page of its own)
+    # own (14:3x: ruled by the editor; put only the editor’s own tile on a new page)
     W, TW, TH, COLS, PER, S, TOP, PITCH = WIDTH, 480, 720, 2, 6, 53, 130, 1090   # the plates' final size: 1400 wide, portraits about 480 × 720, marks about 53
     GUT = (W - COLS * TW) // (COLS + 1)
     nf, cf = font(SERIF, 36), font(SERIF, 38)
     for old in glob.glob(os.path.join(OUT, "rest-*.jpg")): os.remove(old)
     n = 0
+    # each kind on a paper of its own, slightly (v1.0.8; the editor, 2026-11-25 20:1x: he asked that the added photo card use a slightly different shade for each kind, an off-olive for Schuck and Bein, and separate background shades for the Lingva Komitato, for NDK and for himself): all
+    # pale, so the marks and captions keep their contrast; bingo-book.py pads each page in its own background, so the hue runs to the edge
+    HUE = {groups[0][0]: (232, 232, 204),   # Schuck's and Bein's eminentuloj: off olive
+           groups[1][0]: (222, 236, 222),   # the Lingva Komitato: a pale sage (v1.0.12, swapped with the fifth part's grey-blue; the editor, 2026-12-07 23:4x)
+           NDK_HEAD: (241, 227, 220),       # Nia Diligenta Kolegaro: a pale rose
+           GAZ_HEAD: (225, 232, 236),       # the period press, the fifth part (2026-12-07: set the fifth part in a new colour): a pale grey-blue (was the sage, swapped 23:4x: ruled by the editor)
+           "La kompilinto": (233, 228, 240)}   # the compiler: a pale lavender
     for head, rows in groups:
         for start in range(0, len(rows), PER):
             page = rows[start:start + PER]
             n += 1
-            img = Image.new("RGB", (W, TOP + PITCH * math.ceil(len(page) / COLS)), PAPER)
+            img = Image.new("RGB", (W, TOP + PITCH * math.ceil(len(page) / COLS)), HUE.get(head, PAPER))
             d = ImageDraw.Draw(img)
-            d.text((W / 2, 62), head, font=cf, fill=(60, 80, 50), anchor="mm")
+            heading_text(d, (W / 2, 62), head, 38, (60, 80, 50), anchor="mm")
             frames = []
             for i, r in enumerate(page):
                 inrow = min(COLS, len(page) - i // COLS * COLS)
@@ -359,22 +413,45 @@ def rest(version):
 # where the period gave one (Parizo, Varsovio, Prago), else the local one (Lyon, Dijon), as Schuck wrote both; the country in brackets
 # outside Europe, as his «LIMA (Peruo)», «EASTSOUND (Usono)». The LK of 1905 by the roll's own place; the others by their profile's
 # residence nearest 1905; the four of 1907 and Zakrzewski by the list of 1 Jan 1909; the period's name with today's in brackets where a
-# reader would not know it (the editor, 15:3x
-#); a small place with its country (15:3x: the editor found Lysestvelter, Öfverselo, Bystřice pod Hostýnem and Loučka too obscure without their country)
+# reader would not know it (the editor, 15:3x; he approved the suggested treatment for Vilno and Kovno); a small place with its country (15:3x: Lysestvelter, Öfverselo, Bystřice pod Hostýnem and Loučka are obscure places, so add their country)
+# CRITERION 3 (the editor 2026-12-03 09:0x): the town the movement knew
+# him by, the residence most often attested in his profile up to 1908 (scratch residence-count.py; bingo-card/PLACES-RULE3-
+# 2026-12-03.md, every ruling); where he was elsewhere in 1908, «X, en 1908 Y» (or the album's own «nun», Postnikov's); hand
+# decisions: Abesgus Teherano, Evstifejev Sofio; the two exceptions: Allum at Boulogne-sur-Mer (the Lysestvelter address was made up),
+# Emeric at Lipis
 CITY = {"twombley": "BOSTONO (Usono)", "holub": "LOUČKA (Aŭstrio-Hungario)", "kraus": "PRAGO", "krumpholc": "BYSTŘICE POD HOSTÝNEM (Aŭstrio-Hungario)", "boulet": "BOULOGNE-SUR-MER",
-        "bricard": "PARIZO", "chavet": "NEUILLY-SUR-SEINE", "dor": "LYON", "evrot": "BOURG-EN-BRESSE", "lallemant": "DIJON", "saquet": "NANTES",
-        "sentis": "GRENOBLE", "nalli": "PALERMO", "de-wahl": "REVAL (Tallinn)", "zinoviev": "POLTAVA", "lojko": "VILNO (Vilnius)", "devjatnin": "VILNO (Vilnius)",
-        "kotzin": "KOVNO (Kaunas)", "radvan-ripinski": "PETERBURGO", "postnikov": "VLADIVOSTOK", "runeberg": "HELSINGFORS (Helsinki)",
-        "emeric": "LIPIS (Malajo)", "lloyd": "LIVERPOOL", "coutinho": "RIO-DE-JANEIRO (Brazilo)", "gustafsson": "HELSINGFORS (Helsinki)", "benoit": "PARIZO",
+        "bricard": "PARIZO", "chavet": "PARIZO", "dor": "LYON", "evrot": "BOURG-EN-BRESSE", "lallemant": "DIJON", "saquet": "NANTES",
+        "sentis": "GRENOBLE", "nalli": "PALERMO", "de-wahl": "REVAL (Tallinn)", "zinoviev": "POLTAVA, en 1908 ĜENEVO", "lojko": "VILNO (Vilnius)", "devjatnin": "VILNO (Vilnius)",
+        "kotzin": "KOVNO (Kaunas)", "radvan-ripinski": "PETERBURGO", "postnikov": "VLADIVOSTOK, nun BERKELEY (Usono)", "runeberg": "HELSINGFORS (Helsinki)",
+        "emeric": "LIPIS (Malajo)", "lloyd": "LIVERPOOL", "coutinho": "RIO-DE-JANEIRO (Brazilo)", "gustafsson": "HELSINGFORS (Helsinki)", "benoit": "SÈVRES",
         "guilbeau": "PARIZO", "guillaume": "PARIZO", "huet": "PARIZO", "sabadell": "BARCELONO", "blanc": "ROMO", "gauntlett": "OKAYAMA (Japanio)",
-        "mac-kenzie": "KANAZAWA (Japanio)", "saint-martin": "MONTREALO (Kanado)", "morin": "SANTA-ROSA (Meksiko)", "allum": "LYSESTVELTER (Norvegio)",
+        "mac-kenzie": "KANAZAWA (Japanio)", "saint-martin": "MONTREALO (Kanado)", "morin": "SANTA-ROSA (Meksiko)", "allum": "BOULOGNE-SUR-MER",
         "abesgus": "TEHERANO (Persio)", "cederblad": "ÖFVERSELO (Svedio)", "zakrzewski": "VARSOVIO", "asada": "TOKIO (Japanio)", "evstifejev": "SOFIO",
-        "mann": "LONDONO", "de-saussure": "ĜENEVO", "redaktoro": "MELBURNO (Aŭstralio)"}
+        "mann": "BIRMINGHAM, en 1908 LONDONO", "de-saussure": "ĜENEVO",
+        # the album's one caption without a town (the editor 2026-12-03 09:2x)
+        "nylen": "UPSALO, en 1908 STOKHOLMO", "redaktoro": "MELBURNO (Aŭstralio)",   # nylen drawn on his plate by ALBUM_TOWN below
+        # the fifth list, Nia Diligenta Kolegaro (the editor, 2026-12-01),
+        # by the profile's residence nearest 1905; Vallienne by the town he signed from, Paris (at Malakoff, a suburb, from April 1905; the
+        # editor 17:2x); Lorenz by the Lingvo Internacia subscribers' list of January 1901 (Porto Alegre)
+        "vallienne": "PARIZO", "hankel": "DRESDENO", "stamatiadis": "SAMOSO (Otomana Imperio)", "aleksandr-a-postnikov": "PETERBURGO",
+        "saharov": "MOSKVO", "f-v-lorenz": "PORTO-ALEGRE (Brazilo)",
+        # the fifth part, the period press (2026-12-07, Miles), by criterion 3 (scratch residence-six-2135.py, the spellings of one town
+        # counted together): Witteryck Bruĝo 113, de Ménil Parizo 37, Gasse Le Havre / Havro 166, Schmidt Nurnbergo 23, Majnov Peterburgo
+        # 38; Borovko Odeso 13 against Peterburgo 13 (1895-1897) once his wife's own line is left out, Odesa the town the movement knew him
+        # by; Ĉajkovskaja Odeso 5
+        "witteryck": "BRUĜO", "felicien-de-menil": "PARIZO", "gasse": "HAVRO", "christian-schmidt": "NURNBERGO", "borovko": "ODESO",
+        "majnov": "PETERBURGO", "chajkovskaja": "ODESO",
+        # v1.0.13 (2026-12-08, Miles): Lucien Blanjean by criterion 3, his Brussels communes counted with their city: Laeken 61, Ixelles
+        # 57, Bruselo 19 to 1908 (in 1908 Ixelles 6, Bruselo 4); the president of Pioniro, the Brussels group
+        "lucien-blanjean": "BRUSELO"}
+# the album's captions without a town, CITY's label drawn on the plate (plates()): stem -> its top below the portrait's frame, in page
+# heights, set by eye below the caption's last line (2026-12-03, Miles: Nylén's three caption lines, plate 51)
+ALBUM_TOWN = {"nylen": .064}
 SUB_EO = {"Poland": "Pollando", "Lithuania": "Litovio", "Estonia": "Estonio", "Ukraine": "Ukrainio", "Caucasus": "Kaŭkazio", "Crimea": "Krimeo",
           "Swiss": "sviso", "Brit.": "brita"}   # the parts of the empires of 1906, under the country
 COUNTRY_EO = {"Australia": "Aŭstralio", "France": "Francio", "Russia": "Rusio", "Britain": "Britio", "Austria-Hungary": "Aŭstrio-Hungario", "Germany": "Germanio", "Italy": "Italio", "Belgium": "Belgio", "Sweden": "Svedio",
               "Switzerland": "Svislando", "Spain": "Hispanio", "Bulgaria": "Bulgario", "Finland": "Finnlando", "Japan": "Japanio", "Norway": "Norvegio", "USA": "Usono", "Canada": "Kanado", "Mexico": "Meksiko",
-              "Netherlands": "Nederlando", "Brazil": "Brazilo", "Chile": "Ĉilio", "Denmark": "Danio", "Greece": "Grekio", "Iceland": "Islando", "India": "Barato", "Malta": "Malto", "Persia": "Persio", "Peru": "Peruo", "Portugal": "Portugalio"}
+              "Netherlands": "Nederlando", "Brazil": "Brazilo", "Chile": "Ĉilio", "Denmark": "Danio", "Greece": "Grekio", "Iceland": "Islando", "India": "Barato", "Malta": "Malto", "Persia": "Persio", "Peru": "Peruo", "Portugal": "Portugalio", "Ottoman Empire": "Otomana Imperio", "Samos": "Samoso"}
 
 
 # THE FLAGS OF 1906 (the editor, 2026-11-08
@@ -469,6 +546,13 @@ def flag(img, country, x, y, w=48, h=32):
         d.rectangle([W_ / 2 - t, 0, W_ / 2 + t, H_], fill=WHITE); d.rectangle([0, H_ / 2 - t, W_, H_ / 2 + t], fill=WHITE)
     elif c == "Persia": hbands(GREEN, WHITE, RED); disc((210, 160, 30), H_ / 8)
     elif c == "Peru": vbands(RED, WHITE, RED)
+    elif c == "Samos":   # the Principality of Samos, 1834-1912: a white cross, the upper quarters red, the lower blue (Commons, «Flag of the Principality of Samos (1834–1912).svg», 324 × 216, the cross 45 wide; the editor 2026-12-03 08:5x)
+        d.rectangle([0, 0, W_ * 140 / 324, H_ * 86 / 216], fill=(203, 32, 39)); d.rectangle([W_ * 185 / 324, 0, W_, H_ * 86 / 216], fill=(203, 32, 39))
+        d.rectangle([0, H_ * 131 / 216, W_ * 140 / 324, H_], fill=(13, 94, 175)); d.rectangle([W_ * 185 / 324, H_ * 131 / 216, W_, H_], fill=(13, 94, 175))
+    elif c == "Ottoman Empire":   # the red flag with the white crescent and star (2026-11-25, for Samos, autonomous but Ottoman: the editor; Samos has its own since 2026-12-03)
+        d.rectangle([0, 0, W_, H_], fill=(227, 10, 23)); disc(WHITE, H_ * 0.27, W_ * 0.42, H_ / 2); disc((227, 10, 23), H_ * 0.22, W_ * 0.47, H_ / 2)
+        cx, cy = W_ * 0.62, H_ / 2
+        d.polygon([(cx + (H_ * 0.12 if k % 2 == 0 else H_ * 0.05) * math.cos(math.pi * k / 5), cy + (H_ * 0.12 if k % 2 == 0 else H_ * 0.05) * math.sin(math.pi * k / 5)) for k in range(10)], fill=WHITE)
     elif c == "Portugal":
         d.rectangle([0, 0, W_ / 2, H_], fill=BLUE); d.rectangle([W_ / 2, 0, W_, H_], fill=WHITE)
         d.rectangle([W_ / 2 - H_ / 7, H_ / 2 - H_ / 6, W_ / 2 + H_ / 7, H_ / 2 + H_ / 6], fill=(230, 230, 230), outline=RED, width=int(H_ / 25))
@@ -531,7 +615,8 @@ def people(version):
         d.line([70, y - 6, W - 40, y - 6], fill=(225, 222, 210), width=1)
     pages.append(img.crop((0, 0, W, y + 30)))
     for i, pg in enumerate(pages, 1):
-        f = os.path.join(OUT, f"nombroj-5-{i}.jpg"); pg.save(f, quality=90, optimize=True); print(f, pg.size, flush=True)
+        # «nombroj-9-»: after every count page in the book's sort (it was «nombroj-5-» while the counts were four; v1.0.7 has five, 2026-11-25)
+        f = os.path.join(OUT, f"nombroj-9-{i}.jpg"); pg.save(f, quality=90, optimize=True); print(f, pg.size, flush=True)
 
 
 def counted(rows):
@@ -574,8 +659,9 @@ def counted(rows):
 
 def tables(version):
     """the card's counts, one page a list, the marks drawn as on the plates (the editor, 2026-11-06). Counted from the card itself, so a hand edit to a mark is counted"""
-    album, supp, lk = read_card(version), read_card(version, "-supplement"), read_card(version, "-lk1905")
-    sets = [("La albumo de Schuck", album), ("La suplemento: nomitaj de Schuck kaj de Bein, sen portreto", supp), ("La Lingva Komitato ĝis 1907, ekster la aliaj listoj", lk), ("Ĉiuj kvar listoj kune", album + supp + lk)]
+    album, supp, lk, ndk = read_card(version), read_card(version, "-supplement"), read_card(version, "-lk1905"), read_part(version, "-ndk")
+    gaz = read_part(version, "-gazetaro")   # the fifth part, from v1.0.12 (2026-12-07)
+    sets = [("La albumo de Schuck", album), ("La suplemento: nomitaj de Schuck kaj de Bein, sen portreto", supp), ("La Lingva Komitato ĝis 1907, ekster la aliaj listoj", lk)] + ([(NDK_HEAD, ndk)] if ndk else []) + ([(GAZ_HEAD, gaz)] if gaz else []) + [("Ĉiuj ses listoj kune" if gaz else "Ĉiuj kvin listoj kune" if ndk else "Ĉiuj kvar listoj kune", album + supp + lk + ndk + gaz)]
     LABEL = dict(KEY)
     ORDER = ["🟩", "🟢", "🟢<", "🟪", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "🟠<", "🟠>", "⬜", "⬛", "🔴", "⭕", "⭘", "Ⓚ", "Ⓐ", "◈", "◐", "‡", "†", "†≥"]
     S, W, ROW = 32, WIDTH, 48
@@ -586,13 +672,13 @@ def tables(version):
         countries = sorted(by, key=lambda c: (-by[c][0], COUNTRY_EO.get(c, c)))
         h = 150 + ROW * (len(ORDER) + 1) + 120 + 44 * (len(countries) + 1) + 90
         img = Image.new("RGB", (W, h), BAND); d = ImageDraw.Draw(img)
-        d.text((70, 60), f"{title}: {len(rows)} personoj", font=head, fill=(60, 80, 50))
+        heading_text(d, (70, 60), f"{title}: {len(rows)} personoj", 40, (60, 80, 50))
         d.text((70, 104), "Persono povas porti plurajn signojn.", font=small, fill=DATE)
         y = 150
         for k in ORDER:
             m = k[0]
             glyph(d, m, 70, y + 4, S)
-            label = {"🟢<": "revenis antaŭ 1908", "🟠<": "kreis propran planlingvon, antaŭ 1908", "🟠>": "kreis propran planlingvon, ekde 1908", "‡": "mortis ĝis fino de 1908", "†": "mortis post 1908, jaro konata", "†≥": "vivis almenaŭ ĝis tiu jaro, morto ne trovita"}.get(k, LABEL.get(k, ""))
+            label = {"🟢<": "revenis antaŭ 1908", "🟠<": "kreis propran planlingvon, antaŭ 1908", "🟠>": "kreis propran planlingvon, ekde 1908", "‡": "mortis ĝis fino de 1907", "†": "mortis post 1907, jaro konata", "†≥": "vivis almenaŭ ĝis tiu jaro, morto ne trovita"}.get(k, LABEL.get(k, ""))
             d.text((130, y + 6), label, font=body, fill=INK)
             d.text((W - 90, y + 4), str(out[k]), font=num, fill=INK, anchor="ra")
             y += ROW
@@ -628,8 +714,11 @@ def legend():
     # qls (the editor 2026-11-11 03:1x): the
     # ConLang Code Registry's code for Latino sine Flexione, from ISO 639's range for local use (qaa–qtz); credited in the preface
     d.text((30, img.height - 118), "oranĝa kvadrato aŭ koro post 1908 sen kodo: Occidental  ·  nov Novial  ·  qls Latino sine Flexione", font=f, fill=INK)
-    d.text((30, img.height - 62), "idn Idiom Neutral  ·  jbo Loĵbano  ·  tlh Klingona  ·  (qls: ConLang Code Registry)", font=f, fill=INK)
-    d.text((30, img.height - 174), "≤ ĝis tiu jaro  ·  ≥ almenaŭ ĝis tiu jaro  ·  sen jaro: la dato ne estas trovita", font=f, fill=INK)
+    # qet (the editor 2026-12-01 15:0x, card v1.0.9: he noted that qet strictly means Esperanto II but proposed using it for all of de Saussure’s projects, since it is the only one of them in the constructed-language registry): Lorenz's Nov-Esperanto of 1930
+    d.text((30, img.height - 62), "idn Idiom Neutral  ·  jbo Loĵbano  ·  tlh Klingona  ·  qet Nov-Esperanto  ·  (qls, qet: ConLang Code Registry)", font=f, fill=INK)
+    # «≥» read for any mark (v1.0.12, Witteryck's «🟠 ≥ 1890», his «Baldaŭ post 1890»): in that year or later; at † the death, so «vivis
+    # almenaŭ ĝis tiu jaro» as before (Miles, 2026-12-07; was «≥ almenaŭ ĝis tiu jaro», written for † alone)
+    d.text((30, img.height - 174), "≤ ĝis tiu jaro  ·  ≥ en tiu jaro aŭ poste  ·  sen jaro: la dato ne estas trovita", font=f, fill=INK)
     img.save(os.path.join(OUT, "key.png"), optimize=True)
     print(os.path.join(OUT, "key.png"), img.size)
 

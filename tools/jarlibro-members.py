@@ -19,7 +19,7 @@ search over these pages) on the printed surname, borne out by the profile (the h
 forename); else held, into the review. Lines: {aperoj: Tutmonda Jarlibro Esperantista YEAR}; {loĝado: ‹town›}, the address
 where printed; {profesio: …} for an occupation in Esperanto. Dated by the yearbook's year. Writes, with --write, refusing to
 overwrite: dowse/tutmonda-jarlibro-esperantista/facts-return-TAG-members.md, members-TAG.tsv, MEMBERS-REVIEW-TAG.md. Ezri."""
-import argparse, collections, csv, importlib.util, os, re, sys
+import argparse, collections, csv, glob, importlib.util, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("dx", os.path.join(ROOT, "tools", "directory-extract.py"))
 DX = importlib.util.module_from_spec(spec); spec.loader.exec_module(DX)
@@ -42,7 +42,10 @@ PERSONB = re.compile(r"^\W{0,2}(?:F\W{0,3}[a-z0-9]{0,3}\W{0,3}(?:\s|$)|Fi|Fino|F
                      # PDF 100, Langres's members after it filed under «Lebrun»), or a noble title («(Cte Jean)»); not any
                      # short word («(gub Lomzynska)», «(bij Brugge)» are regions)
                      # («(King County)» a region: two letters at most after the F, S or K, the OCR's marks apart)
-                     r"|[FSK][a-z]{0,2}[0-9!\"'’»°*]{0,3}\s+[A-ZÀ-Ž][a-zà-ž]{2,}\W{0,2}$|(?:Cte|Ctesse|Vte|Vtesse|Mis|Bon|Bonne)\.?\s+[A-ZÀ-Ž])")
+                     r"|[FSK][a-z]{0,2}[0-9!\"'’»°*]{0,3}\s+[A-ZÀ-Ž][a-zà-ž]{2,}\W{0,2}$|(?:Cte|Ctesse|Vte|Vtesse|Mis|Bon|Bonne)\.?\s+[A-ZÀ-Ž]"
+                     # … or «S-ino» read «Siro», or the title written out («Kobilina (Siro Raisa).», 1904 PDF 221: Warsaw's
+                     # members after her filed under «Kobilina», once the house-number fix of 2026-11-15 closed the entry before)
+                     r"|(?:Siro|Sinjorino|Sinjoro|Fraŭlino|Fraulino)\s+[A-ZÀ-Ž])")
 # … or an initial in it («Bedouet (S!»e Ch.).», 1905 PDF 72); a region is a name («(Alger.)», «(Constantine)»)
 PERSONI = re.compile(r"(?:^|\s)[A-ZÀ-Ž][a-zà-ž]{0,2}\.(?:\s|$)")
 # Sinjorino in the bracket, as the OCR reads it («(S° René)», «(Si"o)», «(Siw)», «(S!no)», «(Sino)», «(S-ino)», «(Mme)»)
@@ -64,8 +67,37 @@ def street_open(s):
     return bool(m) and not re.search(r"[A-ZÀ-Ž][a-zà-ž]{2,}", s[:m.start()].rsplit(",", 1)[-1])
 # … or on a street's preposition («Berger, …, 110, r. de» / «Preize.», 1905 PDF 175: the street taken for a town)
 PREPEND = re.compile(r"(?:^|\s)(?:de|du|des|de la|de l['’]|d['’]|à|au|aux)$")
+# THE RUN-ON SPLITTER (Ezri 2026-11-16 08:4x, the editor): an entry with another run into it, the first
+# man given the second's address or trade («Gustafsson F. W.» / … / «Niklander Arne, teknikisto, Brunnsgatan», 1904 PDF 85;
+# «Gillain M., studento, 27, r. ra Lhonneux H., studento, 23, r. Billy», PDF 70: two columns read as one line; about 400
+# passed entries so in run 2026-11-16ud). A NEW ENTRY'S STRONG SHAPE: a surname, then initials with their periods, a bracket,
+# or a forename followed after the comma by a small-letter word (a trade: «teknikisto», «studento»); never «Lilla
+# Robertsgatan, 7», a street. JM_NO_SPLIT switches both rules off, for a baseline
+STRONGENTRY = re.compile(r"^\W{0,3}[A-ZÀ-Ž][a-zà-žĉĝĥĵŝŭ'’-]{2,}(?:[ -][A-ZÀ-Ž][a-zà-ž'’-]{2,})?\s+"
+                         r"(?:\([^)]{1,30}\)\s*,|(?:[A-ZÀ-Ž][a-zà-ž]{0,2}\.\s*){1,3},|[A-ZÀ-Ž][a-zà-žĉĝĥĵŝŭ]{2,},\s*[a-zà-žĉĝĥĵŝŭ]{3,})")
+# … within one line: a second entry with initials or a bracket after an address (a figure, a street's word or a period before
+# it), never after «ĉe», «chez», «c/o», «p. adr.» (a care-of name)
+INLINE_SPLIT = re.compile(r"(?<=[\d.,)a-zà-ž])\s+(?:(?!(?:Van|Von|Ten|Ter|Del|Den|Der|De|Le|La|Du|Da|Di|Mac|Mc)\s)\W{0,2}[a-zA-Z]{0,3}\s+)?"
+                          r"(?=(?:(?:Van|Von|Ten|Ter|Del|Den|Der|De|Le|La|Du|Da|Di|Mac|Mc)\s+)?[A-ZÀ-Ž][a-zà-žĉĝĥĵŝŭ'’-]{2,}\s+(?:\([A-ZÀ-Ž0-9][^)]{0,29}\)|(?:[A-ZÀ-Ž]\.\s?){1,3}),(?:\s|$))")
+# (the particles never the margin's junk: «Van Steenkiste C.» split before «Steenkiste»; a bracket opens with a capital or a
+# figure, a title, «(F-ino …)», «(Dr)», «(9)»: «Cou (fotôgrafisto)» was split off as an entry; the test of 2026-11-16 08:4x)
+CAREOF = re.compile(r"(?i)(?:ĉe|chez|c/o|p\.\s*adr\.?|bei|presso|en casa de)\s*$")
+def split_runon(l):
+    """A line's parts, split where a second entry with initials or a bracket begins after an address (see INLINE_SPLIT)."""
+    if os.environ.get("JM_NO_SPLIT"): return [l]
+    parts, rest = [], l
+    while True:
+        m = next((m for m in INLINE_SPLIT.finditer(rest) if m.start() > 0 and rest[:m.start()].count(",") >= 1
+                  and not CAREOF.search(rest[:m.start()])), None)
+        if not m: break
+        parts.append(rest[:m.start()].rstrip()); rest = rest[m.end():]
+    return parts + [rest]
 # the margin's junk after an entry's closing mark, of either case («… r. de la Pierre. XU», «… Sophie). LED», 1905 PDF 175)
 MARGIN = re.compile(r"(?<=[.,)!?:])(?:\s+[^\s.,]{1,3}){1,3}$")
+# the gutter's letters before an entry (see entries): one to three capitals, a capital and a small letter not a particle, a
+# capital and a spaced period, a figure and a letter, or a small letter alone; with marks about them (Ezri 2026-11-15)
+MJCAP = re.compile(r"^[^\s\w]{0,2}(?:[A-Z]{1,3}|(?!(?:Le|La|De|Di|Da|Du|Mc|St|El|Al|Ek|Li|Wu|Bo|Ho|Ma|Mo|Do|Re|Ri)\b)[A-Z][a-z]|[A-Z] \.|\d[a-zà-ž]|[a-zà-žı])[^\s\w]{0,2}\s+")
+NAMEAFTER = re.compile(r"[A-ZÀ-Ž][a-zà-žĵ'’-]+(?:[ -][A-ZÀ-Ž][a-zà-ž'’-]+)?(?:\s*,|\s+(?:\(|(?:[A-ZÀ-Ž][a-zà-ž]{0,2}\.\s*){1,3}|[A-ZÀ-Ž][a-zà-ž]+[.,]))")
 # … and after a heading's period, figures among it («Troyes. ; 1 |», «Troussencourt (Oise). 14»)
 HEADJUNK = re.compile(r"\.[\s;:|\]\[.'’\d]{1,6}$")
 # a street the entries name («24, r. Gustave-Courbet»): a heading of that name in the same town, where the gazetteer finds
@@ -88,7 +120,8 @@ NAMED = {"austr": "Aŭstrio", "rus": "Rusio", "german": "Germanio", "hungar": "H
          "pol": "Pollando", "austrohungar": "Aŭstrio-Hungario"}
 # the period's names the keys do not meet, and the headings read only by the towns under them (each checked by the first
 # towns `--countries` prints after it)
-PERIOD = {"granda britanujo": "Britio", "granda britujo": "Britio", "britanujo": "Britio", "hinujo": "Ĉinio", "hindo hinujo": "Vjetnamio",
+PERIOD = {"granda britanujo": "Britio", "granda britujo": "Britio", "britanujo": "Britio", "britujo": "Britio",   # «BRITUJO» alone, 1905 PDF 184 after the re-cut of 2026-11-15: the gazetteer's «Unuiĝinta Reĝlando» otherwise
+          "hinujo": "Ĉinio", "hindo hinujo": "Vjetnamio",
           "hindo hinuio": "Vjetnamio", "luxembourg": "Luksemburgio", "nova zelando": "Nov-Zelando", "nova kaledonio": "Francio",
           "transvaalo": "Sud-Afriko", "kanariaj insuloj": "Hispanio", "anariaj insuloj": "Hispanio", "islas canarias": "Hispanio", "porto ricco": "Porto-Riko",
           "philippines": "Filipinoj", "filipinaj insuloj": "Filipinoj", "holandujo": "Nederlando", "holanda": "Nederlando",
@@ -96,23 +129,42 @@ PERIOD = {"granda britanujo": "Britio", "granda britujo": "Britio", "britanujo":
           # cut short («MAROKUJ(», 1905 PDF 215; «MAROKUJ», 1904 PDF 164: Ceuta's members kept Malta)
           "marokuj": "Maroko"}
 # (year, line) → the country: misread past mending, named by the towns that follow
-BYLINE = {(1904, 7220): "Aŭstralio", (1904, 8448): "Brazilo", (1904, 23687): "Hispanio", (1904, 24355): "Hungario",
-          (1904, 26102): "Filipinoj", (1905, 9736): "Aŭstralio", (1905, 13166): "Bulgario", (1905, 14985): "Francio",
-          (1905, 33056): "Hispanio", (1905, 48161): "Svislando", (1905, 48484): "Sud-Afriko", (1906, 17426): "Filipinoj",
+# (KEYED BY LINE, so a recupel that renumbers a volume moves them: the re-cut of 2026-11-15, cupel24a-d, renumbered 1904 and
+# 1905; every key there was mapped from the superseded text to the new by its page and words, scratch jm_rekey.py, one by
+# eye on a re-cut page, 1904 «PHILIPPINES (ILES)» 26102 → 27431. Not built yet: the keys by page and words, as TOWN_AT is)
+BYLINE = {
+          # the re-cut of 2026-11-15 split 1904 PDF 163's running head («MADAGASKARO — N» atop the left column: Canada's
+          # last towns filed under Madagascar) and left its headings garbled («ASKARN», «p MALAKA'O», «MALLIA (MALLU-ILALUI»);
+          # the Malacca heading was never read in any year («MALAKAU (MALACCA)» 1905, «MALAK #0» 1906: J. Emeric of Kuala
+          # Lipis filed under Madagascar, and under Luxembourg at Ifanadiana) (Ezri 2026-11-15 14:0x)
+          # (the mended cut of 2026-11-15, cupel24a-e, reads the page in strips: Canada, Madagascar, Malacca, Malta, Canada again
+          # under the running head «IALAKA’S — MALTA 143.», Madagascar again, Malta again; with COUNTRY_AT (1904, 26719))
+          (1904, 26646): False, (1904, 26673): "Madagaskaro", (1904, 26683): "Malajzio", (1904, 26687): "Malto", (1904, 26745): "Madagaskaro",
+          (1904, 26755): "Malto",
+          # 1904 PDF 166 in strips too: «PEI» (PERUO) over Peru's towns, «PHILIPPIN» and Manila, «ERUO» and Lima again (with
+          # COUNTRY_AT and TOWN_AT), «NES (ILES)» and Manila again
+          (1904, 27125): "Peruo", (1904, 27308): "Filipinoj",
+          (1905, 36257): "Malajzio", (1906, 47951): "Malajzio",
+          # 1906 PDF 291, its column blocks interleaved: Canada's last towns after «LUXEMBOURG (GR», then «(COLOMBIA)», «ANDA
+          # DUKLANDO)» and «MA D A À S KA RU» (with COUNTRY_AT (1906, 47910))
+          (1906, 47931): "Kolombio", (1906, 47936): "Luksemburgio", (1906, 47944): "Madagaskaro",
+          (1904, 7220): "Aŭstralio", (1904, 8448): "Brazilo", (1904, 24588): "Hispanio", (1904, 25256): "Hungario",
+          (1904, 27202): "Filipinoj", (1905, 9736): "Aŭstralio", (1905, 13166): "Bulgario", (1905, 14985): "Francio",
+          (1905, 33354): "Hispanio", (1905, 48810): "Svislando", (1905, 49133): "Sud-Afriko", (1906, 17426): "Filipinoj",
           (1906, 26056): "Francio", (1906, 43046): "Hindio", (1906, 47041): "Japanio", (1906, 62677): "",
           (1907, 17239): "Hispanio", (1907, 17459): "Nederlando", (1907, 17603): "Rumanio", (1907, 18160): "Turkio",
-          (1907, 18245): "Nov-Zelando", (1905, 30062): "Germanio", (1905, 36968): "Rusio", (1907, 16942): "Germanio",
-          (1904, 26941): False, (1907, 17072): False,
+          (1907, 18245): "Nov-Zelando", (1905, 30062): "Germanio", (1905, 37345): "Rusio", (1907, 16942): "Germanio",
+          (1904, 28268): False, (1907, 17072): False,
           # cut to three letters, below the rule's floor
-          (1904, 11439): "Danio", (1904, 36990): "Svislando", (1906, 61555): "Svedio", (1907, 13814): "Danio", (1907, 17571): "Rumanio",
+          (1904, 11670): "Danio", (1904, 38790): "Svislando", (1906, 61555): "Svedio", (1907, 13814): "Danio", (1907, 17571): "Rumanio",
           # mended to the wrong country by the rule («TRAN» Irano, the towns Johannesburg, Pretoria; «CIAN» Ĉinio, the towns
           # Saigon, Mytho; «BELGA» of Belga Kongo); False: no heading at all, the country in force stands
-          (1905, 48470): "Sud-Afriko", (1906, 42969): "Vjetnamio", (1905, 32952): "Vjetnamio", (1904, 8378): "",
-          (1904, 33109): False, (1907, 14429): False, (1904, 31202): False, (1905, 16074): False,
+          (1905, 49119): "Sud-Afriko", (1906, 42969): "Vjetnamio", (1905, 33250): "Vjetnamio", (1904, 8378): "",
+          (1904, 34563): False, (1907, 14429): False, (1904, 32656): False, (1905, 16074): False,
           # the margin's small letters after it, or past reading («I MEKSIKUJO pe |», «MEKSIKUJO i |», «a MARNKIIN
           # /MAaRAC,;: i»): Mexico's members kept Morocco or Malta (the fourth re-check of 2026-11-01); read though not
           # in capitals
-          (1905, 36082): "Meksiko", (1906, 48137): "Maroko", (1906, 48148): "Meksiko",
+          (1905, 36459): "Meksiko", (1906, 48137): "Maroko", (1906, 48148): "Meksiko",
           # «AŬSTRIO j»: Austria's 723 members kept Australia; «AŬST» over Jamaica and San Salvador, the columns run
           # together, no country; 1906's run opens in Austria-Hungary's one list under the running head only
           # («AUSTRIO-HUNGARUJO 51 1», PDF 95: 490 entries without a country), named as its PDF 101 on
@@ -121,9 +173,9 @@ BYLINE = {(1904, 7220): "Aŭstralio", (1904, 8448): "Brazilo", (1904, 23687): "H
           # where a run's towns are another country's by eo.wikipedia («BELUUJU», «HOLANNITNO», «DULLUUJU», «LI DANUJO I»,
           # «FINLANUUJU H», «GFKMANUJU», «HISPANUTIO», «EGE PERDO», «FUNIU», «QWIGITTN», «j TINTIZIN», «UNU1ULLAJ DIALUJ
           # AMEHKIHKAJ», «KIMNMNANUUJU», «| SVENTIN», «| NOVA Z»), each checked by the towns after it
-          (1904, 8555): "Belgio", (1904, 11525): "Finnlando", (1904, 24071): "Nederlando", (1904, 24810): "Kanado",
-          (1904, 37359): "Usono", (1905, 14766): "Finnlando", (1905, 34513): "Hungario", (1905, 34726): "Italio",
-          (1905, 36799): "Porto-Riko", (1905, 36819): "Portugalio", (1905, 46893): "Svedio", (1906, 13411): "Belgio",
+          (1904, 8555): "Belgio", (1904, 11756): "Finnlando", (1904, 24972): "Nederlando", (1904, 25711): "Kanado",
+          (1904, 39237): "Usono", (1905, 14766): "Finnlando", (1905, 34811): "Hungario", (1905, 35024): "Italio",
+          (1905, 37176): "Porto-Riko", (1905, 37196): "Portugalio", (1905, 47542): "Svedio", (1906, 13411): "Belgio",
           (1906, 15515): "Bulgario", (1906, 17143): "Danio", (1906, 17435): "Finnlando", (1906, 37426): "Germanio",
           (1906, 43350): "Hispanio", (1906, 48671): "Peruo", (1906, 48899): "Portugalio", (1906, 61976): "Svislando",
           (1906, 62738): "Tunizio", (1906, 62852): "Usono", (1907, 12180): "Argentino", (1907, 12569): "Meksiko",
@@ -132,11 +184,78 @@ BYLINE = {(1904, 7220): "Aŭstralio", (1904, 8448): "Brazilo", (1904, 23687): "H
           # … and the running heads over the last towns of the country before («LUXEMBOURG — BULGARUJO 55» over Belgium's
           # Virton and Ypres, «HUNGARUJO 135» over Holland's Rotterdam, «HOLANDUJO 99» over Spain's Elche), the stray
           # «p HOLA» over Spain's Valgañon: no heading
-          (1904, 10044): False, (1904, 24238): False, (1907, 17321): False, (1905, 34260): False, (1906, 15515): False}
+          (1904, 10044): False, (1904, 25139): False, (1907, 17321): False, (1905, 34558): False, (1906, 15515): False}
 # (year, line) → the country from that line on, the line itself read as ever: where the columns ran together and the
 # country begins at a town, its heading elsewhere (1906 PDF 121: «… BULGARUJO» among Brazil's last towns, Bulgaria from
 # Boĵuriŝte; PDF 282: Holland's last towns after the Canaries, from Rhenen)
-COUNTRY_AT = {(1906, 15580): "Bulgario", (1906, 46420): "Nederlando"}
+COUNTRY_AT = {(1906, 15580): "Bulgario", (1906, 46420): "Nederlando", (1906, 47910): "Kanado", (1904, 26719): "Kanado", (1904, 27209): "Peruo"}
+# (year, PDF page) → (the heading's line as read, a pattern; town; region): a town heading past every rule, broken over two
+# lines with the margin's junk before it and its bracket misread («LV” Warszava Varsovio, Warschau]» / «(Polujo).», 1904 PDF
+# 220; «Waarszava Varsovio, Warschau]» / «(Polujo).», 1906 PDF 356; the same in 1905 PDF 273 once Miles's re-cut of
+# 2026-11-15 read its columns apart). Warsaw's members were filed under the town before, Walk (Valka): «L. Zamenhof loĝas en
+# Valka (Walk), Zelazna ul., 75» (Ezri 2026-11-15 09:4x, the editor). Matched by the page and the line's words, not
+# its number, which a recupel moves (the re-cut of 2026-11-15 moved 1904's from l. 35561 to l. 37371); the bracket line
+# after it, «(Polujo).», is left off
+TOWN_AT = {(1904, 220): (r"W\w?arsz?a[wv]a\s+Varsovio,\s*Warschau", "Warszawa", "Polujo"),
+           (1905, 273): (r"W\w?arsz?a[wv]a\s+Varsovio,\s*Warschau", "Warszawa", "Polujo"),
+           (1906, 356): (r"W\w?arsz?a[wv]a\s+Varsovio,\s*Warschau", "Warszawa", "Polujo"),
+           (1904, 166): (r"^\W*ERUO\W*$", "Lima", "")}   # Peru's second strip after the Philippines' (BYLINE), Lima's members
+TOWN_AT_REG = re.compile(r"^\W*\(\s*Polujo\s*\)\W*$")
+# (year, PDF page) → [(pattern, town, region)]: more such headings, several a page. SWITZERLAND 1905 PDF 284 AND 1906 PDF
+# 372: «11 Genève (Genf, Ginevra.» (its bracket never closed, so its comma stands outside it), «Fribourg Freiburg.» (two
+# names), «Dardagny, près Genève.» (a comma), «4! Gams (Rheinthal).» (the margin's figure): Geneva's members, Edmond
+# Privat's «10, r. de Florissant» among them, were filed under Frauenfeld, 79 entries in 1905 and 87 in 1906 (Ezri
+# 2026-11-15 22:3x, the editor). Geneva as 1907 has it, «Geneve». (1904's Swiss page 231 has its columns
+# interleaved, a cut's matter, not these headings')
+TOWN_AT_MORE = {(y, p): [(r"^\W*Dardagny,\s*pr[eè]s\s+Gen[eè]ve\.?\s*$", "Dardagny", ""),
+                         (r"^\W*Fribourg\s*\(?\s*Freiburg\)?\.?\s*$", "Fribourg", ""),
+                         (r"^\W*\d*\W*\s*Gams\s*\(\s*Rheinthal\s*\)", "Gams", ""),
+                         (r"^\W*\d*\W*\s*Gen[eè]v[eé]\s*\(\s*Genf,\s*Ginevra", "Geneve", "")]
+                for y, p in ((1904, 231), (1905, 284), (1906, 372))}   # (1904 PDF 231 after Miles's re-cut of 2026-11-16, RN-2026-11-16-1)
+# (year, PDF page) → [pattern]: lines with a heading's shape that are entries, a member printed by the surname alone, never
+# a town (the doubtful-town rule kept their members' lines but put them under the name: «Canette.» took Fribourg's 17
+# members of 1904, «A Campiche.» Rolle's, «Fierabend.», «Peterson.» in Sweden; «Nicole.» under Gilly-sur-Rolle 1905;
+# «Martin (F°-Marie).» 1906; «Jaton.», «Nicole.», «Sovet.», each the one member under its town, 1904; Ezri 2026-11-16 00:3x,
+# from Miles's notice RN-2026-11-16-1 and the run 2026-11-16ua; «Vale.» after Upsala left a doubtful town: a town's or a name's)
+NOT_TOWN_AT = {(1904, 230): [r"^\W*Peterson\.\W*$"], (1904, 231): [r"^\W*Canette\.\W*$", r"^\W*Jaton\.\W*$", r"^\W*Nicole\.\W*$"],
+               (1904, 232): [r"^\W*(?:A\s+)?Campiche\.\W*$", r"^\W*Fierabend\.\W*$", r"^\W*Sovet\.\W*$"],
+               (1905, 284): [r"^\W*Nicole\.\W*$"], (1906, 372): [r"^\W*Martin\s*\(F"],
+               # «La Condamine» at the end of a Monaco address, wrapped to a line of its own: Monaco's members from
+               # Chauvet on filed under a town «Condamine» (Ezri 2026-11-21, the seven pages' mend)
+               (1905, 217): [r"^\W*(?:p\s+)?Condamine\.\W*$"], (1906, 294): [r"^\W*(?:p\s+)?Condamine\.\W*$"]}
+# (year, PDF page) → [(pattern, country, town, region, heading)]: THE PAGES PRINTED IN BANDS. A country's heading runs across
+# the page and its towns fill both columns beneath it, so the cut, reading each column top to bottom, interleaves the bands:
+# 1904 PDF 155 Holland's top, Hungary's top, Holland's foot, Hungary's foot (Winterswijk, Zwolle, Zwijndrecht under Hungary,
+# Budapest's Miletz and Seper under «Zwijndrecht»); 1905 PDF 204 Spain's last towns under the Dutch Indies; 1905 PDF 217 and
+# 1906 PDF 294 Mexico's last towns under Monaco and Monaco's under Mexico's; 1906 PDF 291 Tananarive and Malta; 1906 PDF 295
+# Norway under New Caledonia and New Zealand; 1907 PDF 80 Bulgaria under Belgium and Denmark. At the first line of each band
+# (matched by the page and its words, as TOWN_AT, not by number): the country (None: the one in force stands) and the town
+# (None: as read; "": none) from it on; heading True: the line is a heading's or the margin's and read no further, else it is
+# read as ever (an entry, or a town heading). The bands from the look images of Miles's re-cut,
+# sources/ocr-work/gutter-2026-11-20-jarlibro/look/ (Ezri 2026-11-21, the editor 2026-11-20)
+SWITCH_AT = {
+    (1904, 155): [(r"^\W*Buda\s*Pest\.?\W*$", None, "Budapest", "", True),
+                  (r"^\W*Begemann\b", "Nederlando", "Utrecht", "", False),
+                  (r"^\W*Waatergraafsmeer\b", None, "Watergraafsmeer", "", True), (r"^\W*dam\.\W*$", None, "Watergraafsmeer", "", True),
+                  (r"^\W*IRUJO\W*$", "Hungario", "Budapest", "", True),
+                  (r"Csicso\s+Keresztur", None, "Csicsókeresztúr", "", True), (r"Diosgyar\s+Gyartelep", None, "Diósgyőr-Gyártelep", "", True)],
+    (1905, 204): [(r"^\W*Vidal\s+Puchals\b", "Hispanio", "Valencia", "", False),
+                  (r"^\W*HINDUJO\b", "Nederlando", "", "", True), (r"^\W*NnTIn\b", "Nederlando", "", "", True),
+                  (r"moni\s+ms\s+vow", "Nederlando", "", "", True)],
+    (1905, 217): [(r"^\W*Takubo\b", "Meksiko", None, None, False), (r"^\W*NORVEGUJO\s+191\b", "Meksiko", "", "", True)],
+    (1906, 291): [(r"^\W*Trappe\s*\(la", "Kanado", "La Trappe", "", True), (r"^\W*Madeleine\s*\(la\)", None, "La Madeleine", "", True),
+                  (r"^\W*Tananarive\.?\W*$", "Madagaskaro", "Tananarive", "", True), (r"^\W*LTO-MAT", "Malto", "", "", True)],
+    (1906, 294): [(r"^\W*Tenosiko\b", "Meksiko", None, None, False), (r"^\W*tINCLANDO\)", "Monako", "Monaco", "", True)],
+    (1906, 295): [(r"^\W*Kyvik\b", "Norvegio", "Haugesund", "", False), (r"ZELANDO\W+PARAGVAJO", "Norvegio", "", "", True),
+                  (r"UVELLE\s+CALEDONIE", "Francio", "Noumea", "", True), (r"^\W*Prony\s*\(Baie", None, "Prony", "", True),
+                  (r"^\W*\(NEW\s+ZEELAND\)", "Nov-Zelando", "Invercargill", "", True)],
+    (1907, 80): [(r"^\W*Vaux-sur-Chevremont\b", None, "Vaux-sous-Chèvremont", "", True), (r"^\W*DrrTTr\b", None, "", "", True),
+                 (r"^\W*BDULUAKUJU\b", "Bulgario", "", "", True), (r"^\W*TDAN\W*$", "Bulgario", "", "", True),
+                 (r"^\W*UJO\W*$", "Danio", "Kopenhaguen", "", True),
+                 (r"^\W*Gr[oö]nfeld\s+per\s+R[oö]nde", None, "Grönfeld per Rönde", "", True),
+                 (r"^\W*Aigremont,\s*par\s+Villefranche", None, "Aigremont", "Aveyron", True),
+                 (r"^\W*Rouerge\s*\(Aveyron\)", None, "Aigremont", "Aveyron", True),
+                 (r"^\W*Amiens\s*\(Somme\)", None, "Amiens", "Somme", True)]}
 CONTINENT = re.compile(r"^(?:afriko|ameriko|azio|azia|eŭropo|europo|oceanio|sud ameriko|suda ameriko|okcidenta afriko)$")
 # THE RUNNING HEAD, the page's countries and its number («BULGARUJO 81», «MALTA — MAROKUJO — MEKSIKUJO 189», «GEKMANUJO ;
 # 191 l»), in the plain type the OCR reads where it garbles the bold headings («DULLUUJU», «FINLANUUJU H»)
@@ -203,10 +322,23 @@ def entries(item, a, b):
     y = int(re.search(r"_(\d{4})0005$", item).group(1))
     out, heads, country, town, region, cur, gap, town_at, doubt, pend = [], [], "", "", "", None, True, 0, False, None
     for p in range(a, b + 1):
-        for ix, (n, l) in enumerate(join_regions(pages.get(p, []))):
+        for ix, (n, l) in enumerate([(n0, x) for n0, l0 in join_regions(pages.get(p, [])) for x in split_runon(l0)]):
             s = l.strip()
             if not s: gap = True; continue
             t = DX.lead(s)
+            # the margin's letters and figure before an entry («Vi 4 Zawadski M., Kanonia ul., 28.», 1904 PDF 222), left
+            # off where what follows has the entry's shape (2026-11-15)
+            # (or a mark or letter alone: «î Bollé A., …», «J Johnston J., …»)
+            mj = re.match(r"^(?:(?:[^\s\w]{0,2}[A-Za-z]{1,2}[^\s\w]{0,2}\s+)?[\d|'\"“”„*]{1,2}|[^\s\d]|[a-zà-ž])\s+", t)
+            if mj and not ENTRY.match(t) and ENTRY.match(t[mj.end():]): t = t[mj.end():]
+            # THE GUTTER'S CAPITALS BEFORE AN ENTRY, though the line with them has an entry's shape («JIE Leroy J., en la
+            # liceo.» read as JIE with a second surname; «‚IE Legoffre T., …», «“IF Petrov S. V.», «Pr Spektor (F!"» B, A.).»,
+            # «D . Tatkin S. B.», «2l Ignatov Vasilij, …», «ı Tregubov Ivan.»: the mended re-cut of 1904, PDF 109, 169, 208,
+            # 215; run 2026-11-15ug lost 44 lines of run ue so; Ezri 2026-11-15 22:1x, the editor): left off
+            # where a name follows with its initials, forename, bracket or comma (the particles «Le», «De» … never junk)
+            else:
+                mk = MJCAP.match(t)
+                if mk and NAMEAFTER.match(t[mk.end():]): t = t[mk.end():]
             was_gap, gap = gap, False
             # a running head at the page's top naming countries, none of them the one in force, puts its first in force:
             # the bold heading was past reading, its members kept the country before (1906 «BULGARUJO 81» over Bulgaria's
@@ -218,6 +350,26 @@ def entries(item, a, b):
             # both, «Valgañon», no longer switches)
             if pend and pend[1] != p: pend = None
             if (y, n) in COUNTRY_AT: country, pend = COUNTRY_AT[(y, n)], None
+            ta = TOWN_AT.get((y, p))
+            if ta and town == ta[1] and town_at == len(out) and TOWN_AT_REG.match(t): continue   # the bracket's line
+            if ta and re.search(ta[0], t):
+                town, region = ta[1], ta[2]
+                cur, town_at, doubt = None, len(out), False
+                RAW[(y, n)] = t
+                heads.append((p, n, "town", f"{town} ({region}) ← «{t}» (TOWN_AT)")); continue
+            tm = next((x for x in TOWN_AT_MORE.get((y, p), ()) if re.search(x[0], t)), None)
+            if tm:
+                town, region = tm[1], tm[2]
+                cur, town_at, doubt = None, len(out), False
+                RAW[(y, n)] = t
+                heads.append((p, n, "town", f"{town} ({region}) ← «{t}» (TOWN_AT_MORE)")); continue
+            sw = next((x for x in SWITCH_AT.get((y, p), ()) if re.search(x[0], t)), None)
+            if sw:   # a band's first line (SWITCH_AT): the entry before it ends here
+                if sw[1] is not None: country, pend = sw[1], None
+                if sw[2] is not None: town, region, town_at, doubt = sw[2], sw[3], len(out), False
+                cur = None
+                heads.append((p, n, "town" if sw[2] else "country", f"{country} / {town or '—'} ← «{t}» (SWITCH_AT{', a heading' if sw[4] else ''})"))
+                if sw[4]: RAW[(y, n)] = t; continue
             if ix <= 4 and (y, n) not in BYLINE:
                 rc = running_countries(t)
                 if rc:
@@ -225,7 +377,7 @@ def entries(item, a, b):
                         pend = (rc[0], p)
                         heads.append((p, n, "country", f"{rc[0]} ← «{t}» (the running head)"))
                     continue
-            if RUNHEAD.search(t) or OJ.junk(t): continue
+            if (RUNHEAD.search(t) or OJ.junk(t)) and (y, n) not in BYLINE: continue   # (a heading named in BYLINE is read though it looks like junk: «MA D A À S KA RU |», 1906 PDF 291)
             c = re.sub(r"[^A-ZÀ-ŽĈĜĤĴŜŬ -]", "", t).strip()
             # a country's heading has a country's word (run n: the margin's «Cr Rts As Ets» taken for one), or is a line in
             # capitals that names a country (see country_of); the margin's junk and the page's number after it left off
@@ -257,6 +409,14 @@ def entries(item, a, b):
             raw = cur["text"].rstrip(" ;|]'’\"”") if cur is not None else ""
             unmargined = MARGIN.sub("", raw)
             tail = re.sub(r"(?:\s+[^\w\s]*[a-z0-9]{0,2}[^\w\s]*)+$", "", unmargined) if cur is not None else ""
+            # A HOUSE NUMBER AND ITS PERIOD END THE ENTRY (Ezri 2026-11-15; the editor): the junk-trimming
+            # took «ul., 75.» off as the margin's, leaving «…, Zelazna» open, so «Zamenhof (Dre L.), Zelazna ul., 75.»
+            # took in «Zawadski M., Kanonia ul., 28.» and «Zmidzinski D., Ogrodowa, 62.» (1904 PDF 222); 112 such lines
+            # passed in run 2026-11-15tf
+            # (the letter after the number only joined to it, «12a.»: «13,7 p.» / «St-Gérôme.», 1904 PDF 96, is «13, r.» misread, the
+            # street on the next line)
+            # (after a comma, or a word: «…, 7, m. 10.», «Granatos 8.», «sobst. dom 69.»; the second test of 2026-11-15)
+            if cur is not None and re.search(r"(?:,|\b[\wÀ-ž]+\.?)\s*\d{1,4}[a-z]?\s*\.$", unmargined): tail = unmargined
             # the street's abbreviation read on the line as it stands, before the junk is left off (run n: «r.» left off
             # as junk, so «Larrey.», the end of an address, became a town; «…, 39, r. AJ» / «Sĉpastopol.», 1905 PDF 175)
             # (a street's abbreviation after its name ends the entry, though the junk-trimming takes it off the tail:
@@ -264,6 +424,9 @@ def entries(item, a, b):
             shut = cur is not None and bool(STREETEND.search(raw)) and not street_open(raw)
             open_ = cur is not None and not shut and (not re.search(r"[.,)!?:]$", tail) or tail.endswith("-") or street_open(raw)
                                          or street_open(unmargined) or street_open(tail) or bool(PREPEND.search(raw)))
+            # (… but a line with a new entry's strong shape ends the entry before, once that has its comma: see STRONGENTRY)
+            if open_ and not os.environ.get("JM_NO_SPLIT") and "," in raw and STRONGENTRY.match(t) and not tail.endswith("-") \
+                    and not street_open(raw) and not PREPEND.search(raw) and not CAREOF.search(raw): open_ = False
             # a heading with the margin's letters after it too («Trélon (Nord). ki», «Trignac (Loire-Inférieure). Vi»)
             th = HEADJUNK.sub(".", MARGIN.sub("", t))
             uc = UNCLOSED.match(th)
@@ -276,7 +439,7 @@ def entries(item, a, b):
                 if mo and mo.group("reg") is not None and is_town(mo.group("town").strip(" ."), mo.group("reg"), country) \
                         and (gz_known(mo.group("town").strip(" ."), country) or REGABBR.fullmatch(mo.group("reg"))):
                     open_ = False
-            m = TOWNH.match(th) if not open_ else None
+            m = TOWNH.match(th) if not open_ and not any(re.search(x, t) for x in NOT_TOWN_AT.get((y, p), ())) else None
             cand = m.group("town").strip(" .") if m else ""
             if m and m.group("reg") is None and (STREETWORD.search(cand) or (
                     GZ.fold(cand) in {GZ.fold(s) for e in out[town_at:] for s in STREETNAME.findall(e["text"])}
@@ -361,7 +524,13 @@ def parse(text):
     t = re.sub(r"(?<=\b[A-ZÀ-Ž])\.\.\s", "., ", t, count=1)
     # … and a semicolon for the comma after the name («Reeve C. w. T0; Effingham road Leo.», run r's sample)
     head, _, rest = re.sub(r";", ",", t, count=1).partition(",") if ";" in t.split(",")[0] else t.partition(",")
-    m = re.match(r"([A-ZÀ-Ž][\wÀ-ž'’-]+(?:[ -](?:de|van|von|la|le|du|da|di|del)\s+[A-ZÀ-Ž][\wÀ-ž'’-]+)?)\s*(.*)$", head.strip())
+    # A SURNAME OPENING ON ITS PARTICLE («Van Lede A.», «Van Steenkiste C.», «De Beaufront L.», «Le Goupil G.», «Ten Kate»,
+    # «Mac Donald»): the particle and the name are the surname, not the particle alone (Ezri 2026-11-16 09:5x, the editor:
+    # the usual surname prefixes are well known, so this needs to be fixed); a second particle after it too («Van de Putte»,
+    # «Van der Biest», «De la Grasserie»)
+    m = re.match(r"((?:(?:Van|Von|Vander|Ver|Ten|Ter|Te|De|Del|Della|Delle|Dei|Des|Den|Der|Le|La|Les|Du|Da|Di|Do|Dos|Das|Mac|Mc|O|St|Ste|Saint|Sainte)"
+                 r"(?:\s+|['’])(?:(?:de|der|den|la|le|van|von|du|des)\s+)?)?"
+                 r"[A-ZÀ-Ž][\wÀ-ž'’-]+(?:[ -](?:de|van|von|la|le|du|da|di|del)\s+[A-ZÀ-Ž][\wÀ-ž'’-]+)?)\s*(.*)$", head.strip())
     if not m: return "", head.strip(), [c.strip() for c in rest.split(",") if c.strip()]
     return m.group(1), m.group(2).strip(), [c.strip() for c in rest.split(",") if c.strip()]
 
@@ -373,14 +542,25 @@ def join(hits, item, p, surname, given, town):
     """(label, verdict, how, candidates): a strong hit on the surname, borne out by the profile."""
     ph = hits.get((item, p), {})
     cands = {pp: tier for pp, tier in ph.get(DX.norm(surname), {}).items()} if len(DX.norm(surname)) >= 3 else {}
+    # a surname with its particle («Van Zon», «De Beaufront»: parse, 2026-11-16) has no hit of its own, the search keying single
+    # words: its words' hits, the roster name that is the whole surname only
+    if not cands and " " in surname.strip():
+        for w in surname.split():
+            for pp, tier in ph.get(DX.norm(w), {}).items():
+                if bare(pp) == bare(surname): cands[pp] = "exact"
     # the search's «exact» is a roster name with the surname as one of its parts: the whole name only (the sample of run
     # p: «Martin A.» of Thiers went to SAINT-MARTIN, «Salvador Pérez» to SALVADOR FERRER)
-    cands = {pp: ("parto" if t == "exact" and DX.norm(pp) != DX.norm(surname) else t) for pp, t in cands.items()}
+    cands = {pp: ("parto" if t == "exact" and DX.norm(pp) != DX.norm(surname) and bare(pp) != bare(surname) else t) for pp, t in cands.items()}
     # … unless the surname and the next word make the roster name whole: a double surname («Garcia Oltra Santiago» is
     # GARCIA-OLTRA, not GARCIA borne out by «Santiago», run u's check)
     nxt = re.match(r"[A-ZÀ-Ž][\wÀ-ž'’-]+", given.strip("( "))
     whole = [pp for pp in cands if nxt and bare(pp) == bare(surname + nxt.group(0))]
-    if whole: cands = {whole[0]: "exact"}
+    # (THE PLAIN SURNAME KEPT BESIDE IT, 2026-11-19, the editor: since the smelt, stray profiles of a
+    # forename or a double surname stand beside the main one, mudie-bolingbroke (2 facts) beside MUDIE, jamin-leopold (1)
+    # beside JAMIN; «Mudie Bolingbroke» went to the stray, which bore nothing out, and was held. The whole name is preferred
+    # only where it is borne out; else the plain surname's profile, as before the strays)
+    prefer = whole[0] if whole else ""
+    if whole: cands = {whole[0]: "exact", **{pp: t for pp, t in cands.items() if t == "exact" and bare(pp) == bare(surname)}}
     name = f"{surname}, {given}" if given else surname
     borne = {pp: DX.borne_out(pp, name, surname, town) for pp in cands}
     # a name that is the town's own bears out nothing by the town («Flavigny (Abbaye de)» at Flavigny, run q's sample)
@@ -399,6 +579,14 @@ def join(hits, item, p, surname, given, town):
         alt = {pp: ("" if re.fullmatch(r"la inicialoj \S+", b) else b) for pp, b in alt.items()}
         strong = [pp for pp, b in alt.items() if b]
         if len(strong) == 1: ok, borne[strong[0]] = strong, alt[strong[0]]
+    # one exact name over its near forms (directory-extract.py exact_over_forms; «parto» is already set apart above)
+    ok = DX.exact_over_forms(ok, cands)
+    # (the whole name borne out over the plain surname; then ONE EXACT SURNAME OVER ITS PARTS, 2026-11-19: CODORNIU and the
+    # stray CODORNIU-Y-STARICO both borne out by «Ricardo» were held as two people)
+    if len(ok) > 1 and prefer in ok: ok = [prefer]
+    if len(ok) > 1:
+        ex = [pp for pp in ok if cands[pp] == "exact"]
+        if len(ex) == 1: ok = ex
     label = ok[0] if len(ok) == 1 else ""
     pr = DX.profile(label) if label else None
     verdict = ("ne en la nomaro" if not cands else "held: du personoj" if len(ok) > 1 else "held: nur la familia nomo" if not ok
@@ -927,6 +1115,246 @@ def entries_boul(item, a, b):
                   "kongreso": "Boulogne-sur-Mer 1905", "nojointown": not home})
     return out, []
 
+# KAUSCH'S WORLD LIST OF VOLAPÜKISTS (2026-11-17; the editor): O.
+# Kausch, *Lised Volapükanas (e Jivolapükanas) Tala*, Dresden 1901, 2nd ed. (item kausch_lised_vpanas_1901, the vision
+# text of Miles's vr49; its names signed ABSENCE-ADMISSIBLE, notice RN-2026-11-17-7). One entry a line, alphabetical:
+# «Berstecher E. tidel. Heilbronn , Vürtän.», «Bianchi G. tidel. Triest Löstän.», «1 Aaken I. C. van tidal Ravestein Breda
+# Ned.»: the surname, the initials, an occupation in Volapük, the town, the land in Volapük; a leading «1» or «2» the
+# book's own key («1 : profesan — 2 : profesal», a Volapük teacher's titles); «- F.» or «„ F.» the surname above again;
+# «vofül» («vofl») marks a woman; «üs» («us») is «there», the town above. A line not ending in a full stop and the next
+# with no initials of its own run on («Bateman M. vofül Dom Vienas Albion» / «Park Nusüvalän Talop.»). The town: the first
+# capitalised word or pair before the land that the gazetteer holds as a town anywhere; none found, the entry's town is
+# doubtful (no residence). The occupations glossed only where the Volapük is sure (VPOCC); the rest left in the table.
+VPLAND = {"deutän": "Germanio", "deut": "Germanio", "deutl": "Germanio", "bayän": "Germanio", "bay": "Germanio", "by": "Germanio",
+          "badän": "Germanio", "vürtän": "Germanio", "vrütän": "Germanio", "vürt": "Germanio", "hanofän": "Germanio", "hanof": "Germanio",
+          "han": "Germanio", "saxän": "Germanio", "sax": "Germanio", "holstän": "Germanio", "frisän": "Germanio", "pleus": "Germanio",
+          "pleusän": "Germanio", "rinaby": "Germanio", "nahatän": "Germanio", "jlesvig": "Germanio", "löstän": "Aŭstrio", "löst": "Aŭstrio",
+          "stirän": "Aŭstrio", "galizän": "Aŭstrio", "tirol": "Aŭstrio", "foralberg": "Aŭstrio", "täl": "Italio", "nedän": "Nederlando",
+          "ned": "Nederlando", "dän": "Danio", "fransän": "Francio", "frans": "Francio", "belgän": "Belgio", "belg": "Belgio",
+          "jveiz": "Svislando", "nugän": "Hungario", "rusän": "Rusio", "rumän": "Rumanio", "cinän": "Ĉinio", "nolüm": "Usono",
+          "nolümelop": "Usono", "talop": "Aŭstralio", "nusüvalän": "Aŭstralio", "luxembugän": "Luksemburgio", "svedän": "Svedio", "spän": "Hispanio", "nelij": "Britio", "nelijän": "Britio", "portugän": "Portugalio", "grikän": "Grekio"}
+VPOCC = {"tidel": "instruisto", "studel": "studento", "dokel": "kuracisto", "tedel": "komercisto", "redakel": "redaktoro"}
+KSTART = re.compile(r"^(?P<vpa>[12]\s+)?(?P<sur>[A-ZÀ-Ž][\wÀ-ž'’-]+)(?=[\s.,;])")
+KDITTO = re.compile(r"^(?P<vpa>[12]\s+)?[-–„\"]\s*(?=[A-ZÀ-Ž])")
+KINIT = re.compile(r"\b[A-ZÀ-Ž]\.\s*")
+
+def entries_kausch(item, a, b):
+    pages = DX.page_lines(item)
+    out, cur, lastsur, lasttown = [], None, "", ""
+    for p in range(a, b + 1):
+        for n, l in pages.get(p, []):
+            s = l.strip()
+            if not s or re.fullmatch(r"[—–-]?\s*\d+\s*[—–-]?|\d", s) or s.startswith("==="): continue
+            dm = KDITTO.match(s)
+            sm = None if dm else KSTART.match(s)
+            # (a line with the book's key «1»/«2» before it always opens an entry: «1 Baron de Peczenizyn, Galizän.»)
+            # (and so does a surname followed by a comma, an initial or a word in small letters: «Bunge, sekredan. Kassel» had
+            # run into «Bulthuis H. J. Gouda, Turfmarkt H. 112», the line before it with no full stop; the first run, 2026-11-17k)
+            opens = bool(re.match(r"^(?:[12]\s+)?[A-ZÀ-Ž][\wÀ-ž'’-]+(?:\s*,|\s+[A-ZÀ-Ž]\.|\s+[a-zäöü])", s))
+            if cur is not None and not cur["text"].rstrip().endswith((".", ":")) and not KINIT.search(s) and not dm \
+                    and not (sm and sm.group("vpa")) and not opens:
+                cur["text"] += " " + s; continue
+            if not (dm or sm): continue
+            if dm:
+                vpa, raw = (dm.group("vpa") or "").strip(), f"{lastsur} {s[dm.end():]}"
+            else:
+                vpa, raw = (sm.group("vpa") or "").strip(), s[sm.start("sur"):]
+                lastsur = sm.group("sur")
+            cur = {"pdf": p, "line": n, "text": raw, "vpa": {"1": "profesan", "2": "profesal"}.get(vpa, ""), "doubt": False}
+            out.append(cur)
+    for e in out:
+        e["text"] = re.sub(r"\s+ü?us\.?\s*$", "", e["text"]) if re.search(r"\d\s+ü?us\.?\s*$", e["text"]) else e["text"]   # «… H. 112 üs»
+        t = e["text"]
+        e["woman"] = bool(re.search(r"\bvo(?:fü|f|mü)l\b", t))
+        words = re.findall(r"[\wÀ-ž'’-]+", t)
+        land = next((VPLAND[w.lower()] for w in reversed(words) if w.lower() in VPLAND), "")
+        e["country"], e["region"] = land, ""
+        # the town: the first capitalised word (or pair) after the name and its initials that the gazetteer holds
+        body = re.sub(r"^\S+\s*(?:(?:[A-ZÀ-Ž]\.\s*){1,3})?(?:(?:van|de|der|von|v\s*d)\b\.?\s*){0,2}", "", t)
+        cand = [w for w in re.findall(r"[A-ZÀ-Ž][\wÀ-ž'’-]{2,}", body) if w.lower() not in VPLAND]
+        town = ""
+        # (in the land where it is read, else anywhere: «Albion» was found somewhere for Albion Park, New South Wales)
+        known = (lambda x: gz_known(x, land)) if land else town_anywhere
+        for i, w in enumerate(cand):
+            pair = f"{w} {cand[i + 1]}" if i + 1 < len(cand) else ""
+            if pair and known(pair): town = pair; break
+            if known(w): town = w; break
+        if not town and re.search(r"\bü?us\b", body) and lasttown: town = lasttown
+        if town: lasttown = town
+        # no town the gazetteer holds: the first capitalised word kept as printed, as doubtful (joined by the name alone,
+        # no residence written), so that the entry is not held for want of a town
+        e["town"], e["doubt"] = (town, False) if town else ((cand[0] if cand else "?"), True)
+    return out, []
+
+def parse_kausch(text):
+    """(surname, initials and particles, [occupations glossed, the rest]) of a Kausch entry."""
+    t = text.strip().rstrip(" .;")
+    m = re.match(r"(?P<sur>[A-ZÀ-Ž][\wÀ-ž'’-]+)[\s,.]*(?P<given>(?:(?:[A-ZÀ-Ž]\.\s*){1,3})?(?:(?:van der|van|de|der|von)\b\s*)?)", t)
+    if not m: return "", "", []
+    rest = t[m.end():]
+    occ = [f"{VPOCC[w.lower()]} («{w}»)" for w in re.findall(r"\b[a-zäöü]+\b", rest) if w.lower() in VPOCC]
+    others = [x.strip() for x in re.split(r"[,;]", rest) if re.search(r"\d", x)]
+    return m.group("sur"), m.group("given").strip(), occ + others
+
+# TEMEROV'S SIX LISTS OF VOLAPÜKISTS (2026-11-28; the editor: he doubted the Temerov lists needed Picard, since they are plain lists checked only for overlap with the known Esperantists, and said they should be handled like the Volapük address book, then approved to this parser): the born-digital tables of volapuk.temerov.org (signed ABSENCE-ADMISSIBLE, items
+# temerov-lised-julanas, -tidanas, -tidalas, -profasoranas, -xamanas, -klubas; sources/born-digital-text/). A section a
+# year («=== section N: Yel 1887id ===»), a row a paragraph. The diplomas: «Nüm Nem Zif Län Dät Noet» (number, name, town,
+# land in Volapük, month and year, note: the occupation, then the holder's other diplomas, which their own lists give);
+# the teachers' list adds «Pöträt» (empty) and «Klub» (clubs, the role in brackets), its dates the month alone under the
+# section's year. The clubs: «Nüm Nem Zif Län Dät füna Cifs Mödot gretikün limanas Limans votik sevädik Noet» (the club,
+# its town and land, the founding, its heads, the most members it had, other known members with their role). No name
+# search: the roster's labels are looked up by their keys (roster_hits), as for the Russian book, the text being typed;
+# a join needs the profile to bear it out (town, forename or initials), as every directory here.
+TLAND = {"Belgän": ["Belgio"], "Brasilän": ["Brazilo"], "Bulgarän": ["Bulgario"], "Cilän": ["Ĉilio"], "Danän": ["Danio"],
+         "Deutän": ["Germanio", "Pollando", "Francio"], "Fransän": ["Francio"], "Grikän": ["Grekio"], "Hondurän Linglänik": [],
+         "Jveizän": ["Svislando"], "Kanadän": ["Kanado"], "Kostarikän": ["Kostariko"], "Laljerän": ["Alĝerio"],
+         "Largäntän": ["Argentino"], "Laustralän": ["Aŭstralio"], "Lindän Nedänik": ["Indonezio"], "Linglän": ["Britio"],
+         "Litaliyän": ["Italio"], "Luruguyän": ["Urugvajo"], "Luxämburgän": ["Luksemburgio"], "Lägüptän": ["Egiptio"],
+         "Lösterän-Macarän": ["Aŭstrio", "Hungario", "Ĉeĥio", "Pollando", "Ukrainio", "Slovakio", "Slovenio", "Kroatio", "Italio", "Rumanio"],
+         "Mäxikän": ["Meksiko"], "Nedän": ["Nederlando"], "Norgän": ["Norvegio"], "Portorikän": ["Porto-Riko"],
+         "Portugän": ["Portugalio"], "Pärsän": ["Irano"], "Rumän": ["Rumanio"], "Rusän": ["Rusio", "Pollando", "Finnlando", "Ukrainio", "Litovio", "Latvio", "Estonio"],
+         "Skotän": ["Britio"], "Spanyän": ["Hispanio"], "Sulüdafrikän": ["Sud-Afriko"], "Suomiyän": ["Finnlando"],
+         "Svedän": ["Svedio"], "Süriyän": ["Sirio", "Libano"], "Tansanän": [], "Tats-Pebalöl Meropa": ["Usono"],
+         "Tsyinän": ["Ĉinio"], "reigän porta sublimik": ["Turkio"]}
+ROSTER_NEWEST = os.path.basename(sorted(glob.glob(os.path.join(DX.G, "dowse", "ROSTER-FULL-CROSS-ARC-20*.txt")))[-1])
+TMONTH = {m: i for i, m in enumerate("yanul febul mäzul prilul mayul yunul yulul gustul setul tobul novul dekul".split(), 1)}
+TLISTS = {"julanas": ("julan", "lernanto"), "tidanas": ("tidan", "instruisto"), "tidalas": ("tidal", "supera instruisto"),
+          "profasoranas": ("profäsoran", "profesoro"), "xamanas": ("xaman", "ekzamenanto"), "klubas": ("", "")}
+# the occupations glossed only where the Volapük is sure, as VPOCC; the rest stays in the table
+TOCC = {"sanan": "kuracisto", "stenografan": "stenografisto", "sekretan": "sekretario", "telegrafan": "telegrafisto",
+        "redakan": "redaktoro", "studan": "studento", "tidan": "instruisto"}
+_LANDRE = "|".join(sorted(map(re.escape, TLAND), key=len, reverse=True))
+TROW = re.compile(rf"^(?P<n>\d+)\s+(?P<span>.+?)\s+(?P<land>{_LANDRE})(?=\s|$)(?:\s+(?P<day>\d{{1,2}})(?=\s+(?:{'|'.join(TMONTH)})))?"
+                  rf"(?:\s+(?P<mon>{'|'.join(TMONTH)}))?(?:\s+(?P<yr>1[89]\d\d))?(?:\s+(?P<rest>.*))?$")
+TPART = re.compile(r"^(?:von|van|de|der|den|du|da|di|del|la|le|zu|ten|ter)$", re.I)
+TPRE = re.compile(r"^(?:San|Santa|Santo|São|St\.?|Ste\.?|Sankt|Saint|Sainte|Bad|New|Nieuw|Port|Puerto|Porto|Los|Las|El|Fort|Mount)$")
+
+def t_known(t, land):
+    """Whether a tail is a place: its words outside brackets (four at most) a place of the land; or one word and a bracket
+    whose content is («Pfarrhaus (Immelstetten)»). Never the bracket alone after several words: «Wilhelm Steinmetz
+    Oberhausen (Rheinland-Pfalz)» was taken whole by its region (the first try, 2026-11-28)."""
+    core = re.sub(r"\s*\([^()]*\)", "", t).strip()
+    inner = re.findall(r"\(([^()]+)\)", t)
+    tests = [core] if core and len(core.split()) <= 4 else []
+    if len(core.split()) == 1: tests += inner
+    for f in tests:
+        if len(GZ.norm(f).replace(" ", "")) < 4: continue
+        if any(gz_known(f, c) for c in TLAND.get(land, [])): return True
+    return False
+
+def t_split(span, land):
+    """(name tokens, town, doubt) of «Karl Lenze Eisleben»: the longest tail the gazetteer holds as a place in the land."""
+    toks = span.split()
+    for k in range(1, len(toks)):
+        head = " ".join(toks[:k])
+        if head.count("(") > head.count(")") or toks[k].startswith("("): continue   # never inside a bracket, nor at one
+        if TPART.match(toks[k - 1]): continue
+        town = " ".join(toks[k:])
+        if t_known(town, land): return toks[:k], town, False
+    # none held: the last word the town (with the word before a closing bracket: «Aurora (Illinois)»), doubtful (the name
+    # joined by itself, no residence written)
+    if toks and toks[-1].endswith(")"):
+        j = max((i for i, x in enumerate(toks) if x.startswith("(")), default=-1)
+        if j >= 2:
+            s = j - 2 if j >= 3 and TPRE.match(toks[j - 2]) else j - 1
+            return toks[:s], " ".join(toks[s:]), True
+    if len(toks) > 2 and TPRE.match(toks[-2]): return toks[:-2], " ".join(toks[-2:]), True   # «San Juan», «St. Joseph»
+    return (toks[:-1], toks[-1], True) if len(toks) > 1 else (toks, "?", True)
+
+def t_name(toks):
+    """(surname, the rest) of a name's words: the last word not in brackets, with a particle before it."""
+    toks = [x for x in toks]
+    i = max((j for j, x in enumerate(toks) if not re.search(r"[()]", x)), default=len(toks) - 1)
+    s = i - 1 if i > 0 and TPART.match(toks[i - 1]) else i
+    return " ".join(toks[s:i + 1]), " ".join(toks[:s] + toks[i + 1:])
+
+def t_date(yr, mon, day):
+    if not yr: return ""
+    if not mon: return yr
+    return f"{yr}-{TMONTH[mon]:02d}" + (f"-{int(day):02d}" if day else "")
+
+def t_clubs(s):
+    """[(club, role)] of the teachers' «Klub» column: «Volapükaklub di ‚Berlin‘ (kädan), Volapükaklub telid di ‚Wien‘ (cif)»."""
+    out = []
+    for part in re.split(r"\),\s*", s):
+        m = re.match(r"(?P<club>.*?(?:klub|verein|club|‚).*?)\s*\((?P<role>[^()]+)\)?\s*$", part.strip(), re.I)
+        if m: out.append((m.group("club").strip(" ,"), m.group("role").strip()))
+    return out
+
+def t_person(e, sur, given, date, extra):
+    e["text"] = f"{sur}\t{given}\t"
+    e["date"], e["extra"] = date, extra
+    return e
+
+def entries_temerov(item, path, which):
+    """[{pdf, line, country, town, region, text, orig, doubt, date, extra, title, theme}] of one list; the year headings."""
+    out, heads, year = [], [], ""
+    title = {"julanas": "Lised julanas Volapüka", "tidanas": "Lised tidanas Volapüka", "tidalas": "Lised tidalas Volapüka",
+             "profasoranas": "Lised profäsoranas Volapüka", "xamanas": "Lised xamanas Volapüka", "klubas": "Lised klubas Volapüka"}[which]
+    vp, eo = TLISTS[which]
+    with open(path, encoding="utf-8") as fh: L = [l.rstrip("\n") for l in fh]
+    for n, l in enumerate(L, 1):
+        s = l.strip()
+        sm = re.match(r"=== section \d+: Yel (\d{4})id ===", s)
+        if sm: year = sm.group(1); heads.append((1, n, "year", year)); continue
+        m = TROW.match(s)
+        if not m: continue
+        yr = m.group("yr") or year
+        date = t_date(yr, m.group("mon"), m.group("day"))
+        land, rest = m.group("land"), (m.group("rest") or "").strip()
+        base = {"pdf": 1, "line": n, "country": (TLAND[land] or [""])[0], "region": "", "orig": s, "title": title, "theme": "[C]"}
+        if which == "klubas":
+            span = m.group("span")
+            if "‘" in span:
+                club, town = span[:span.rindex("‘") + 1].strip(), span[span.rindex("‘") + 1:].strip()
+            else:
+                ctoks, town, _d = t_split(span, land); club = " ".join(ctoks)
+            town = town or "?"
+            cm = re.match(r"^(?P<cifs>.*?)(?:\s+(?P<cnt>\d+)(?=\s|$))?(?:\s+(?P<oth>\D.*))?$", rest)
+            cifs, oth = (cm.group("cifs") or "").strip(), (cm.group("oth") or "").strip()
+            founded = f"fondita {date}" if date else "sen dato de fondo"
+            when = f"dum aŭ post {date}" if date else "[ĝenerala]"
+            for who, role in [(c, "cif") for c in re.split(r",\s*|\s+e\s+", cifs) if c.strip()] + \
+                             [((mm.group(1) or "").strip(), (mm.group(2) or "").strip()) for mm in
+                              (re.match(r"(.*?)\s*(?:\(([^()]+)\))?\s*$", o) for o in re.split(r",\s*", oth)) if mm and (mm.group(1) or "").strip()]:
+                toks = [t for t in who.split() if re.match(r"[A-ZÀ-ŽÄÖÜ(]", t)]
+                if not toks: continue
+                sur, given = t_name(toks)
+                body = f"{club} ({town})"
+                if role == "cif":
+                    ex = [("ofico: ĉefo («cif»), " + body, f"estas ĉefo («cif») de la klubo {body}, {founded}, laŭ la *{title}* de Temerov.", "[C][G]")]
+                else:
+                    r = f" («{role}»)" if role else ""
+                    ex = [(f"aliĝo: {body}" + (f"; rolo «{role}»" if role else ""), f"estas ano{r} de la klubo {body}, {founded}, laŭ la *{title}* de Temerov.", "[C][G]")]
+                e = dict(base, town=town, doubt=True, nojointown=True)
+                out.append(t_person(e, sur, given, when, ex))
+            continue
+        toks, town, doubt = t_split(m.group("span"), land)
+        sur, given = t_name(toks)
+        num = m.group("n")
+        ex = [(f"studo: Volapuko, diplomo «{vp}» ({eo}), n-ro {num}", f"ricevis la diplomon «{vp}» ({eo}) de Volapuko, n-ro {num}, laŭ la *{title}* de Temerov.", "[C]")]
+        note = rest
+        if which == "tidanas":
+            cl = re.search(r"(?:[^\s;]*(?:klub|verein|club)|‚).*$", rest, re.I)
+            if cl:
+                note = rest[:cl.start()].strip()
+                for club, role in t_clubs(cl.group(0)):
+                    # (the column is undated: «[ĝenerala]», never the diploma's date)
+                    if role == "cif": ex.append((f"ofico: ĉefo («cif»), {club}", f"estas ĉefo («cif») de la klubo {club}, laŭ la *{title}* de Temerov.", "[C][G]", "[ĝenerala]"))
+                    else: ex.append((f"aliĝo: {club}; rolo «{role}»", f"estas ano («{role}») de la klubo {club}, laŭ la *{title}* de Temerov.", "[C][G]", "[ĝenerala]"))
+        occ = note.split(";")[0].strip()
+        ow = occ.split()[0].lower() if occ else ""
+        if ow in TOCC and not re.match(r"^(?:tidan|tidal|profäsoran|xaman|julan)\s+\d", occ):
+            ex.append((f"profesio: {TOCC[ow]} («{occ}»)", f"estas {TOCC[ow]} («{occ}»), laŭ la *{title}* de Temerov.", "[BIO]"))
+        e = dict(base, town=town, doubt=doubt)
+        e["rest_vp"] = note
+        out.append(t_person(e, sur, given, date or year, ex))
+    return out, heads
+
+def parse_temerov(text):
+    sur, given, _r = (text.split("\t") + ["", "", ""])[:3]
+    return sur, given, []
+
 # THE RUSSIAN ADDRESS BOOK 1914 (2026-10-31, the jarlibroj to-dos; *Ruslanda Adresaro II.*, part 1, П. И. Колышко,
 # Petersburg, April 1914; born-digital, sources/born-digital-text/reu-adresar_ru_1914.txt): a paragraph a town, «Молога
 # Ярославской губ. Романов Дмитрий Иванович (гимназист), Набережная.», the persons of a town after «;» or on lines of
@@ -1078,11 +1506,11 @@ def entries_kor(item, a, b):
             cur = _add(out, cur, p, n, t, was_gap, {"country": country, "town": town, "region": region, "section": "en la Internacia Korespondado"})
     return out, heads
 
-def roster_hits(item):
+def roster_hits(item, roster="ROSTER-FULL-CROSS-ARC-2026-10-29.txt"):
     """The name search's hits, for a book in another alphabet: every roster label by its search key, accents folded,
     on the book's one page («exact»)."""
     by = collections.defaultdict(dict)
-    with open(os.path.join(DX.G, "dowse", "ROSTER-FULL-CROSS-ARC-2026-10-29.txt"), encoding="utf-8") as fh:
+    with open(os.path.join(DX.G, "dowse", roster), encoding="utf-8") as fh:
         for l in fh:
             if l.startswith("#") or not l.strip(): continue
             label, _, key = l.strip().partition(" | ")
@@ -1133,6 +1561,16 @@ def books(name, years):
         it = "Adresaro de la kongresanoj en Boulogne-sur-Mer 1905"
         return ([(1905, it, "adresaro-de-la-kongresanoj-en-boulogne-sur-mer-1905", lambda a_, b_: entries_boul(it, a_, b_), (9, 29))],
                 "Adresaro de la kongresanoj en Boulogne-sur-Mer", os.path.join(DX.G, "dowse", "boulogne-kongresanoj-1905"), "la jaro de la adresaro", parse)
+    if name == "kausch-1901":
+        it = "kausch_lised_vpanas_1901"
+        return ([(1901, it, "kausch-lised-vpanas-1901", lambda a_, b_: entries_kausch(it, a_, b_), (2, 162))], "Lised Volapükanas Tala",
+                os.path.join(DX.G, "dowse", "volapuk-pamphlets-1887-1901"), "la jaro de la listo", parse_kausch)
+    if name == "temerov":
+        first = {"julanas": 1891, "tidanas": 1881, "tidalas": 1887, "profasoranas": 1887, "xamanas": 1887, "klubas": 1882}
+        return ([(first[w], f"temerov-lised-{w}", f"temerov-lised-{w}",
+                  (lambda w_: lambda a_, b_: entries_temerov(f"temerov-lised-{w_}", os.path.join(DX.G, "sources", "born-digital-text", f"temerov-lised-{w_}.txt"), w_))(w), (1, 1))
+                 for w in TLISTS], "Lised Volapükanas (Temerov)", os.path.join(DX.G, "dowse", "temerov-lised-volapuka"),
+                "la dato de la diplomo aŭ de la fondo de la klubo laŭ la listo", parse_temerov)
     if name == "annuaire-1901":
         it = "Annuaire"
         return ([(1901, it, "annuaire", lambda a_, b_: entries_annu(it, a_, b_), (34, 85))], "Annuaire de la Société pour la propagation de l'Esperanto",
@@ -1176,6 +1614,34 @@ def subject_forenames(label, firsts):
     if score[best] < 3 or any(s * 3 > score[best] for f, s in score.items() if f != best): return set()
     return {best}
 
+def given_matches(given, pref):
+    """Whether an entry's first forename or initial is the profile's own (pref: its first three letters, folded)."""
+    w = re.match(r"\s*([A-ZÀ-Ž][a-zà-ž]*)(\.?)", given)
+    if not w: return False
+    f = GZ.fold(w.group(1))
+    # an initial or abbreviation with its period («E.», «Fr.», «Alf.») by its own letters; a forename by its first three; a
+    # letter or two without a period is a title misread («F'” Guillermina», «Fi», «Se»: a Miss, a Mrs), never a match
+    if w.group(2): return pref.startswith(f[:3])
+    return len(f) >= 3 and f[:3] == pref
+
+_SUBJ_INIT = {}
+def subject_initial(label):
+    """The first three letters (folded) of the forename a profile prints before its surname, in lines marking no other
+    person and not from the Tutmonda Jarlibro itself, at least 3 times and at least 3 times more than any other forename
+    (Edmond, Edmondo, Edmund one: «edm»); '' if none (see the namesakes in one town, extract)."""
+    if label in _SUBJ_INIT: return _SUBJ_INIT[label]
+    head, t, _hp = DX.profile(label)
+    sur = GZ.fold(head or "")
+    n = collections.Counter()
+    for l in t.split("\n"):
+        if not l.startswith("- $$$") or "tutmonda-jarlibro-esperantista" in l or MARKED.search(l): continue
+        for m in re.finditer(r"\b([A-ZÀ-Ž][a-zà-ž]{2,})\s+(?:[A-Z]\.\s*)*([A-ZÀ-Ž][\wÀ-ž'’-]+)", l):
+            if GZ.fold(m.group(2)) == sur and GZ.fold(m.group(1)) not in ("sro", "sino", "fino", "doktoro", "profesoro", "kamarado"): n[GZ.fold(m.group(1))[:3]] += 1
+    best = n.most_common(1)[0] if n else ("", 0)
+    r = best[0] if best[1] >= 3 and all(c * 3 <= best[1] for k, c in n.items() if k != best[0]) else ""
+    _SUBJ_INIT[label] = r
+    return r
+
 def extract(a):
     years =[int(y) for y in a.years.split(",")] if a.years else sorted(RUNS)
     vols, title, dest, datenote, bparse = books(a.book, years)
@@ -1206,12 +1672,16 @@ def extract(a):
                 known = gz_known(h, cs[0])
                 print(f"{y}\tPDF {p}\tl. {n}\t{'known' if known else 'unknown'}\t{'period' if RAW.get((y, n), '').rstrip().endswith('.') else 'no-period'}\t{h}\t{RAW.get((y, n), '')}")
         return
-    if not ((a.hits or a.book == "ruslanda-1914") and a.tag): sys.exit("--hits and --tag are needed")
+    if not ((a.hits or a.book in ("ruslanda-1914", "temerov")) and a.tag): sys.exit("--hits and --tag are needed")
     # (--outdir: the three files written there instead, a test of the tool itself; 2026-11-01)
     outs = {k: os.path.join(a.outdir or dest, f) for k, f in (("ret", f"facts-return-{a.tag}-members.md"), ("tsv", f"members-{a.tag}.tsv"), ("rev", f"MEMBERS-REVIEW-{a.tag}.md"))}
     if a.write and any(os.path.exists(p) for p in outs.values()): sys.exit("refusing to overwrite: " + ", ".join(p for p in outs.values() if os.path.exists(p)))
     # (a book in another alphabet: the roster looked up directly, see roster_hits)
-    hits = roster_hits(vols[0][1]) if a.book == "ruslanda-1914" else OJ.load_hits(a.hits, [v[1] for v in vols])
+    hits = roster_hits(vols[0][1]) if a.book == "ruslanda-1914" else {} if a.book == "temerov" else OJ.load_hits(a.hits, [v[1] for v in vols])
+    # (Temerov's typed lists: the newest roster's labels by their keys, for each list's one «page»)
+    if a.book == "temerov":
+        hits = {}
+        for v in vols: hits.update(roster_hits(v[1], ROSTER_NEWEST))
     rows, lines, allheads, cnt = [], [], [], collections.Counter()
     read = []
     for y, item, key, ent, rng in vols:
@@ -1231,6 +1701,21 @@ def extract(a):
             sur, given, rest, label, verdict, how, cands = e["j"]
             if label and how.startswith("la urbo"): byk[(y, label, e["town"])].add(bare(given) or "?")
     clash = {k for k, gs in byk.items() if len(gs) > 1}
+    # … BUT THE ONE WHOSE INITIAL IS THE PROFILE'S OWN keeps the join (Ezri 2026-11-15 23:4x, the editor, to test
+    # it): «Privat Alf.» and «Privat E.», 10, r. de Florissant, Geneva, 1905 and 1906, both held, though PRIVAT is Edmond's
+    # profile. The profile's own forename read as the volume rule reads it (subject_initial: the forename printed before
+    # the surname in its lines, the yearbook's own lines left out, so a run cannot bear itself out); only a plain initial
+    # or forename can keep it, never one with a bracket («(Fi A.)», «Larsson Aa. Anna)», a Miss misread), an initial by its
+    # letter, a forename by its first three letters (Anna is not LARSSON's Adolf), and only where exactly one entry of the
+    # clash matches
+    keep = set()
+    for k in (() if os.environ.get("JM_NO_KEEP") else clash):   # (JM_NO_KEEP: the rule off, for a baseline)
+        pref = subject_initial(k[1])
+        if not pref: continue
+        own = [e for y, _i, _k, es in read if y == k[0] for e in es
+               if e["j"][3] == k[1] and e["town"] == k[2] and e["j"][5].startswith("la urbo")
+               and not re.search(r"[()]", e["j"][1]) and given_matches(e["j"][1], pref)]
+        if len(own) == 1: keep.add(id(own[0]))
     # ONE PROFILE, SEVERAL FORENAMES IN ONE VOLUME, by any evidence (T.E.K.A. 1909: Ludwik, Leon, Aleksander and Henryk
     # Zamenhof all joined to ZAMENHOF, Ludwik's profile naming his brothers): only the entry whose forename stands in the
     # profile's own heading keeps the join, where exactly one does; else all are held
@@ -1238,7 +1723,10 @@ def extract(a):
     for y, _i, _k, es in read:
         for e in es:
             sur, given, rest, label, verdict, how, cands = e["j"]
-            if label and re.match(r"[A-ZÀ-Ž][a-zà-ž]{2,}", given.strip("( ")): byl[(y, label)].append(e)
+            # (Kausch prints initials only: there two initials on one profile count as two forenames, A. Koller of Leitmeritz and
+            # H. Koller, a woman, of Herisau both joined to KOLLER, 2026-11-17)
+            if label and (re.match(r"[A-ZÀ-Ž][a-zà-ž]{2,}", given.strip("( ")) or (a.book == "kausch-1901" and re.match(r"[A-ZÀ-Ž]\.", given.strip()))):
+                byl[(y, label)].append(e)
     for (y, label), group in byl.items():
         firsts = {GZ.fold(re.match(r"[\wÀ-ž'’-]+", e["j"][1].strip("( ")).group(0)) for e in group}
         if len(firsts) < 2: continue
@@ -1257,7 +1745,7 @@ def extract(a):
         for e in es:
             cnt["entries"] += 1
             sur, given, rest, label, verdict, how, cands = e["j"]
-            if label and how.startswith("la urbo") and (y, label, e["town"]) in clash: label, verdict = "", "held: samnomuloj en la urbo"
+            if label and how.startswith("la urbo") and (y, label, e["town"]) in clash and id(e) not in keep: label, verdict = "", "held: samnomuloj en la urbo"
             cnt[verdict] += 1
             rows.append([y, e["pdf"], e["line"], e["country"], e["town"], sur, given, " | ".join(rest), cands, verdict])
             if not label: continue
@@ -1274,6 +1762,11 @@ def extract(a):
             tk, tshown, tnote = town_key(e["town"], e["country"], e["region"])
             # a doubtful town (see entries): no residence, no «ĉe», the doubt named
             if e["doubt"]: tnote = f"; ⟦la urbo ne certa: la kaplinio «{e['town']}», urbo nek de la loknomaro nek de eo.wikipedia⟧"; cnt["doubtful town"] += 1
+            if e["doubt"] and a.book == "kausch-1901": tnote = "; ⟦la urbo ne legita: neniu vorto de la ero estas urbo de la loknomaro en ĝia lando⟧"
+            if e["doubt"] and a.book == "temerov":
+                tnote = ("; ⟦la loko estas tiu de la klubo, ne la loĝejo⟧" if e.get("nojointown")
+                         else "; ⟦la urbo ne legita: neniu fino de la vico estas loko de la loknomaro en ĝia lando⟧")
+            if e.get("woman"): tnote += "; ⟦«vofül» en la listo: virino⟧"
             conf =f"📣{' ❓' if thin else ''} (sen fontindiko; ⟦{datenote}⟧; ⟦identigo: {head}, laŭ {how} en la profilo⟧{tnote})"
             shown = DX.clean_name(f"{sur}, {given}" if re.fullmatch(r"(?:[A-ZÀ-Ž][a-zà-ž]{0,2}\.\s*-?){1,3}", given) else f"{given} {sur}".strip()) or sur
             # (and the OCR's square brackets, «[ Dasqué P. Butel», «[Fo Renou»: a bracket after « · » opens the themes, so
@@ -1287,6 +1780,14 @@ def extract(a):
             shown = re.sub(r"\s+(?:Mlle|Mme|Mlles|Mmes)\b\.?", "", shown)
             shown = re.sub(r"\b([A-ZÀ-Ž])(?=\s+[A-ZÀ-Ž])", r"\1.", shown)
             if e.get("suffix"): shown += f" {e['suffix']}"
+            # Temerov's lists: the entry's own lines, dated by its diploma or its club's founding; the residence at the
+            # diploma's date where the town is read (never a club's town: a member's home is not printed)
+            if a.book == "temerov":
+                for kind, sent, th, *dt in e["extra"]:
+                    lines.append(f"- $$$ {hp} **{dt[0] if dt else e['date']}** · {{{kind}}} · {shown} {sent} · {anc} · {loc} · {th} · {conf}")
+                if not e["doubt"] and not e.get("nojointown"):
+                    lines.append(f"- $$$ {hp} **{e['date']}** · {{loĝado: {tk}}} · {shown} loĝas en {tshown}, laŭ la *{e['title']}* de Temerov. · {anc} · {loc} · [BIO] · {conf}")
+                continue
             # a committee's officer: the office alone, as directory-extract.py writes the Tutmonda's
             if e.get("office"):
                 cnt["officers"] += 1
@@ -1294,7 +1795,7 @@ def extract(a):
                 continue
             at = "" if e["doubt"] else f", ĉe {tshown}"
             sec = e.get("section", "")
-            lines.append(f"- $$$ {hp} **{y}** · {{aperoj: {title} {y}{', ' + sec if sec else ''}}} · {shown} aperas en la *{title}* de {y}{' ' + sec if sec else ''}{at}. · {anc} · {loc} · [G] · {conf}")
+            lines.append(f"- $$$ {hp} **{y}** · {{aperoj: {title} {y}{', ' + sec if sec else ''}}} · {shown} aperas en la *{title}* de {y}{' ' + sec if sec else ''}{at}. · {anc} · {loc} · {'[V]' if a.book == 'kausch-1901' else '[G]'} · {conf}")
             # the Annuaire's category, by the book's own key, and the I.K.E.'s number
             if e.get("cat"):
                 lines.append(f"- $$$ {hp} **{y}** · {{aliĝo: Société pour la propagation de l'Esperanto, kiel {e['cat']}}} · {shown} estas {e['cat']} de la Société pour la propagation de l'Esperanto. · {anc} · {loc} · [G] · {conf}")
@@ -1303,6 +1804,9 @@ def extract(a):
             # T.E.K.A.'s membership; Boulogne's congress
             if e.get("aligo"):
                 lines.append(f"- $$$ {hp} **{y}** · {{aliĝo: {e['aligo']}}} · {shown} estas ano de la {e['aligo']}. · {anc} · {loc} · [G] · {conf}")
+            # Kausch 1901: the book's own key «1»/«2», a Volapük teacher's title
+            if e.get("vpa"):
+                lines.append(f"- $$$ {hp} **{y}** · {{studo: Volapuko, la titolo «{e['vpa']}»}} · {shown} havas la titolon «{e['vpa']}» de Volapuko laŭ la listo de Kausch (la ŝlosilo de la libro: «1 : profesan — 2 : profesal»). · {anc} · {loc} · [V] · {conf}")
             if e.get("kongreso"):
                 lines.append(f"- $$$ {hp} **{y}** · {{kongreso: {e['kongreso']}}} · {shown} estis kongresano en {e['kongreso'].replace(' 1905', '')} en 1905. · {anc} · {loc} · [G] · {conf}")
             # A TITLE OR A STUDY BEFORE THE ADDRESS («D-ro, Grzybowska 15», «D-ro med. Priv Docento de Krakova Universitato,
@@ -1341,6 +1845,7 @@ def extract(a):
     print(", ".join(f"{k} {v}" for k, v in cnt.items()))
     if not a.write: return
     if a.outdir: os.makedirs(a.outdir, exist_ok=True)
+    elif a.book == "temerov": os.makedirs(dest, exist_ok=True)
     with open(outs["tsv"], "x", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, delimiter="\t", lineterminator="\n")
         w.writerow(["year", "pdf", "line", "country", "town", "surname", "the rest of the name", "the rest", "roster hits (borne out by)", "verdict"]); w.writerows(rows)
@@ -1388,7 +1893,7 @@ def inspect(years):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["inspect", "extract"]); ap.add_argument("--years")
-    ap.add_argument("--book", default="tutmonda", choices=["tutmonda", "tutmonda-grupanoj-1907", "tutmonda-korespondado", "pola-1909", "hispana-1906", "annuaire-1901", "teka-1909-1910", "boulogne-1905", "ruslanda-1914"], help="extract: the Tutmonda's members 1904–1907 (the default), the Polish address book 1909, or the Hispana Jarlibro 1906")
+    ap.add_argument("--book", default="tutmonda", choices=["tutmonda", "tutmonda-grupanoj-1907", "tutmonda-korespondado", "pola-1909", "hispana-1906", "annuaire-1901", "teka-1909-1910", "boulogne-1905", "ruslanda-1914", "kausch-1901", "temerov"], help="extract: the Tutmonda's members 1904–1907 (the default), the Polish address book 1909, or the Hispana Jarlibro 1906")
     ap.add_argument("--hits"); ap.add_argument("--tag"); ap.add_argument("--write", action="store_true")
     ap.add_argument("--outdir", help="extract --write: write the three files here instead (a test of the tool itself)")
     ap.add_argument("--show", type=int, help="extract: print the headings and entries of this PDF page of each year, and stop")

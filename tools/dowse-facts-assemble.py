@@ -50,11 +50,13 @@ Settings (JSON): item, returns [file names], header (text, «facts-format: 2» w
 import argparse, collections, csv, datetime, glob, json, os, re, subprocess, sys, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FL   # a fact line's fields; triggers kept out of the source's words (2026-10-28)
+import presence_only as PO   # the lower-confidence mark of a PRESENCE ONLY item's lines (2026-11-16)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 MON = dict(jan="01", feb="02", mar="03", apr="04", maj="05", jun="06", jul="07", aŭg="08", sep="09", okt="10", nov="11", dec="12")
 LINE = re.compile(r"- \$\$\$ (.+?) \$\$\$(?: \(([^)]*)\))? (.*)$")
+LNUM = re.compile(r", l\. \d+(?:[–-]\d+)?")   # a locator's «l. K» (or «l. K–M»), set aside when a «replace_lines» key's is stale
 KUNP = re.compile(r"^(.+?)(?:\s*\(([^)]*)\))?$")
 
 def fold(w):
@@ -211,7 +213,9 @@ def themes(fact):
     if re.search(r"volapük|volapuk|occidental|novial|interglossa|latino sine|idiom neutral|spokil|bolak|romanal|adjuvanto|"
                  r"interlingvist|helplingv|lingvoprojekt|projektoj? de internacia lingvo|propran projekton|artefarit|planlingv|universala lingvo|mondolingv|pasigrafi", f):
         t.append("C")
-    if re.search(r"komitat|akademi|prezid|sekretari|oficejo|\bligo|ligon|societ|kongres|regularo|organiz|\buea\b|sfpe|\brel\b|estraro|asocio|voĉdon|grupo|delegit|aliĝis al la|aliĝo al la|konsul|cirkuler|statut|ick\b|kkk|unuiĝo", f):
+    # (talks, courses, meetings and sections the movement's own work, 2026-11-28, the editor: the project must surely already have kinds that fit talks, courses and sections; approved: Paris-Esperanto's 454 {prelego} lines had been [?])
+    if re.search(r"komitat|akademi|prezid|sekretari|oficejo|\bligo|ligon|societ|kongres|regularo|organiz|\buea\b|sfpe|\brel\b|estraro|asocio|voĉdon|grupo|delegit|aliĝis al la|aliĝo al la|konsul|cirkuler|statut|ick\b|kkk|unuiĝo"
+                 r"|preleg|parolad|\bkurs(?:o|oj|on|ojn|a|aj|ano|anoj)\b|kunsid|kunven|sekci", f):
         t.append("G")
     if re.search(r"gazet|revu[oa]|periodaĵ|redakt|eldonej|eldonist|eldonad|presej|hachette|kontrakt|abonant|abonoj|aboni", f):
         t.append("ELD")
@@ -233,7 +237,7 @@ def themes(fact):
         t.append("L")
     if re.search(r"verk|traduk|kompil|bibliografi|aŭtor|poem|poezi|roman|rakont|vortaro|lernolibr|artikol|kajer|broŝur|\beseo|antologi|libro|recenz|publikigis|eldonis|himno|kanto|dramo", f):
         t.append("V")
-    if re.search(r"\bnom(o|on|oj|ojn|formo)\b|nask|mort|vivdat|profesi|kuracist|okulkurac|studis|edzin|edziĝ|famili|fil(o|ino)\b|patr(o|ino)|fratin|frato|loĝis|ekloĝis|esperantistiĝ|eklernis|lernis|pseŭdonim|arest|ekzekut|ekzil|\bjud|hebre|instruisto|profesoro|filozof|kemiist|matematik|inĝenier|generalo|oficiro|advokat|pastro|pastoro|okulist|stenograf|student|komercist|ĵurnalist|honora legio|nobel|malsan|tomb|fum|vojaĝ|gimnazi|universitat|diplom|soldat|milit", f):
+    if re.search(r"\bnom(o|on|oj|ojn|formo)\b|nask|mort|vivdat|profesi|kuracist|okulkurac|studis|edzin|edziĝ|famili|fil(o|ino)\b|patr(o|ino)|fratin|frato|loĝ|esperantistiĝ|eklernis|lernis|pseŭdonim|arest|ekzekut|ekzil|\bjud|hebre|instruisto|profesoro|filozof|kemiist|matematik|inĝenier|generalo|oficiro|advokat|pastro|pastoro|okulist|stenograf|student|komercist|ĵurnalist|honora legio|nobel|malsan|tomb|fum|vojaĝ|gimnazi|universitat|diplom|soldat|milit", f):
         t.append("BIO")
     return "".join(f"[{x}]" for x in (t or ["?"]))      # no match: «[?]», not a [G] fallback
 
@@ -312,7 +316,14 @@ def bracket(conf):
             if not t or t.startswith("⟦"): out.append(t); continue
             if re.match(r"pruvo:\s*kalkulit", t): lab, body = "kalkulite", re.sub(r"^pruvo:\s*kalkulite?:?\s*", "", t)
             elif re.match(r"kalkulit\w*", t): lab, body = "kalkulite", re.sub(r"^kalkulit\w*[:,]?\s*", "", t)   # «kalkulita: …», «kalkulita jaro»
-            elif re.search(r"identig", t) and not SRC_LABEL.match(t): lab, body = "identigo", re.sub(r"^pruvo:\s*", "", t)
+            # the reader's own «identigo:» taken off the body (2026-11-17, the S5 of batch 1: «⟦identigo: identigo: la
+            # redaktoro⟧» on some 700 lines of 64 sources)
+            elif re.search(r"identig", t) and not SRC_LABEL.match(t): lab, body = "identigo", re.sub(r"^(?:pruvo:\s*)?(?:identigo\s*:\s*)?", "", t)
+            # a second note after an identification with no cue of its own («…; kvalifiko proponita en parto 3») goes inside
+            # the identification's ⟦…⟧, where the harvest counts it (2026-12-08, the dress runbook l. 296, build debt r11);
+            # only the proposal and cross-reference wordings, so a source's own label is never taken in
+            elif out and out[-1].startswith("⟦identigo") and re.match(r"(?:kvalifiko|propon|registr|vd\.|vidu)", t) and not SRC_LABEL.match(t):
+                out[-1] = out[-1][:-1] + f"; {t}⟧"; continue
             elif t.startswith("pruvo:"): lab, body = "pruvo", t[6:].strip()
             elif re.search(r"korektit", t) and not SRC_LABEL.match(t): lab, body = "korektita", t
             elif t.startswith("ne kontrolita"): lab, body = "ne kontrolita", re.sub(r"^ne kontrolita(?: sur la paĝobildo)?:?\s*", "", t)
@@ -618,7 +629,8 @@ def index_issue(loc, fact, anchor, dv, kind="", volume=None):
     ann = _HF.issue_field(iss)
     return (ann, "laŭ la indekso") if ann and ann < dv[:len(ann)] else None
 
-TOOL_NOTE = re.compile(r"⟦(?:anoncita (?:1[6-9]\d\d|inter |dum )|la dato de la numero(?:, laŭ la enhavo)?(?:, konkludita)?⟧|interpretdato\b"
+# («, laŭ la indekso», 2026-11-22: written afresh at each reassembly by the index rule and by a date ruling's note)
+TOOL_NOTE = re.compile(r"⟦(?:anoncita (?:1[6-9]\d\d|inter |dum )|la dato de la numero(?:, laŭ la enhavo)?(?:, laŭ la indekso)?(?:, konkludita)?⟧|interpretdato\b"
                        r"|la jaro laŭ la numero⟧)")
 
 _FID, _TXT, _NPAGE, _SID = None, {}, {}, {}
@@ -706,6 +718,50 @@ IV_ADJ, IV_WINDOW = 3, 60   # words: anchors this close are one place; the windo
 IV_IDS, IV_PLACE, IV_COMPARE, IV_CMP = False, False, 0, []
 IV_NOTE, IV_MOOT = False, [0]
 IV_KEYED = [0, 0]   # notes placed by their line's key; older rows of the same note not placed again (2026-10-22)
+# THE CITED LINE (build debt r12, 2026-12-08; the dress runbook's «the recorded line numbers in the matcher»; ON BY
+# DEFAULT after its measure, --no-iv-lines turns it off; over 23 sources it differs from the word rule on 10 notes, 9
+# right and 1 either, none wrong, as judged by Ezri): a note the key does not place takes the «l. N» of the line that carried it in the committed facts file,
+# and a line of the same person and page whose own «l. K» is within IV_LW lines of N takes it, the words breaking a
+# tie; none within: the rules below as before. IV_LN: (placed by the cited line, no N for the note, no line within)
+IV_LINES, IV_LW, IV_LN = False, 3, [0, 0, 0]
+LNUM = re.compile(r", l\. (\d+)\b")
+
+def item_of(loc):
+    """A locator's first item, as its key (OCR-ITEM-TABLE.tsv)."""
+    return to_keys(loc.split(";")[0].split(",")[0].strip())[0].strip()
+
+def moved_items(old_text, new_lines):
+    """The items whose line numbers moved (r12, 2026-12-08): the same anchor in the committed file and in the new assembly
+    citing another «l. N» (a gutter cut, a re-cut text). The cited line is not used in them."""
+    # by the item and the anchor, the source's own words, not the line's key (Dana Esperantisto, 2026-12-08: every key
+    # had changed, so none was left to compare); an anchor cited twice in an item is left out
+    def by_anchor(lines):
+        out, twice = {}, set()
+        for l in lines:
+            if not l.startswith("- $$$"): continue
+            ps = l.split(" · ")
+            m = LNUM.search(ps[-3]) if len(ps) >= 6 else None
+            if not m: continue
+            k = (item_of(ps[-3]), " ".join(ps[-4].split()))
+            if k in out and out[k] != int(m.group(1)): twice.add(k)
+            out[k] = int(m.group(1))
+        return {k: v for k, v in out.items() if k not in twice}
+    o, n = by_anchor(old_text.split("\n")), by_anchor(new_lines)
+    return {k[0] for k in o.keys() & n.keys() if o[k] != n[k]}
+
+def old_line_numbers(text):
+    """{(person folded, page, note): [(item key, l. N), …]} from a facts file's lines: where each note of ours stood
+    (r12). The item matters: a source of many issues has a PDF 3 in each, and a line number counts one text's lines."""
+    out = {}
+    for l in text.split("\n"):
+        if not l.startswith("- $$$"): continue
+        ps = l.split(" · ")
+        if len(ps) < 6: continue
+        m = LNUM.search(ps[-3])
+        if not m: continue
+        for add in re.findall(r"⟦[^⟧]*⟧", bracket(ps[-1])):
+            out.setdefault((who(l), page(ps[-3]), add), []).append((item_of(ps[-3]), int(m.group(1))))
+    return out
 
 def _years(s):
     """The years a date field or a note names, as (low, high) ranges."""
@@ -746,7 +802,7 @@ def note_choice(add, cands):
     top = max(scored)
     if top[0] == 0 and pool is cands: return None
     return top[2], top[3]
-def apply_interventions(rows, regs, fixed=frozenset(), texts=()):
+def apply_interventions(rows, regs, fixed=frozenset(), texts=(), old_n=None, moved=frozenset()):
     """Re-attach each registered addition to the line it belongs to after a redowse: the same person (folded) and page,
     the most shared words of anchor and fact (at least three). -> (rows, attached, unmatched).
     T1 (2026-10-18, measured with --iv-report): no rule on shared words parts the right attachments from the wrong. A
@@ -812,7 +868,29 @@ def apply_interventions(rows, regs, fixed=frozenset(), texts=()):
             if s > score: best, score, share = i, s, cand
         word_best = best if best is not None and score >= 3 else None
         id_best, how, share_id = word_best, "words", share
-        if IV_IDS and paths and cands:
+        if IV_LINES and old_n is not None and cands:   # r12: the cited line, a trial
+            ns = old_n.get((nmf, pg, add)) or old_n.get((nm, pg, add))
+            if not ns: IV_LN[1] += 1
+            else:
+                near = []
+                for i, s, cand, ps in cands:
+                    m = LNUM.search(ps[-3])
+                    if not m: continue
+                    it = item_of(ps[-3])
+                    if it in moved: continue      # its line numbers moved: the words decide, as before
+                    d = [abs(int(m.group(1)) - n) for (oi, n) in ns if oi == it]
+                    # only a line the word rule itself accepts (three shared words): the notes no word rule placed went,
+                    # by the line number alone, to a namesake's line beside it in the yearbooks' lists (Georgi Davidov's
+                    # ⟦identigo⟧ onto V. Davidov's line; 12 wrong against 1 right, 2026-12-08)
+                    if d and min(d) <= IV_LW and s >= 3: near.append((-min(d), s, i, cand))
+                if near:
+                    # THE WORDS WITHIN THE WINDOW (2026-12-08, the first trial: the nearest line first was wrong 11 times
+                    # against 1 right in the sample of its disagreements with the word rule, several facts of one
+                    # passage citing lines within three of each other: Couturat's six ⟦identigo⟧ notes of Dana
+                    # Esperantisto all onto one line): the line number only bounds the window, the words choose in it
+                    d, s, id_best, share_id = max(near, key=lambda x: (x[1], x[0])); how = "the cited line"; IV_LN[0] += 1
+                else: IV_LN[2] += 1
+        if IV_IDS and paths and cands and how != "the cited line":
             same, known = [], True
             for i, s, cand, ps in cands:
                 path = paths.get(ps[-3].split(",")[0].strip()) or single
@@ -823,7 +901,7 @@ def apply_interventions(rows, regs, fixed=frozenset(), texts=()):
             if same: s, id_best, share_id = max(same); how = "sentence"
             elif known: id_best, how = None, "no line has its sentence"
         is_corr = add.startswith("⟦korektita")
-        if (IV_PLACE or is_corr) and cands and (paths or single):
+        if (IV_PLACE or is_corr) and cands and (paths or single) and how != "the cited line":
             # T1 by the anchor's place: the old anchor's place gives the window of competing facts; a line whose anchor
             # overlaps or adjoins it takes the note, the words breaking a tie; else the window's best by words (three at
             # least); else the word rule as before, so no note it places is lost. THE CORRECTION RULE IS THE DEFAULT
@@ -849,7 +927,7 @@ def apply_interventions(rows, regs, fixed=frozenset(), texts=()):
         # the computed dates by default (2026-10-18, measured on Korĵenkov: 5 moves, 4 right, Chavet's «20-jara en 1900»
         # ×3 and Berthelot's «1905 − 23» to their birth lines, 1 either); the rest of the note rule a trial (--iv-note:
         # on Fable's own cases 6 right against 5 wrong, Fruictier ×3 and Mordka among the wrong)
-        if (IV_NOTE or add.startswith("⟦kalkulite")) and cands and how != "a correction: the anchors overlap":
+        if (IV_NOTE or add.startswith("⟦kalkulite")) and cands and how not in ("a correction: the anchors overlap", "the cited line"):
             pick = note_choice(add, cands)
             if pick is not None: id_best, share_id, how = pick[0], pick[1], "the note's own words"
         snap = lambda i: None if i is None else re.sub(r"^- \$\$\$ ", "", lines[i][2])[:200]
@@ -903,6 +981,16 @@ def join_broken(lines, ret, joined):
         out.append(s); prev_fact = s.startswith("- $$$")
     return out
 
+_ROC = None
+def redowse_orphans():
+    """tools/redowse-orphan-check.py, loaded once."""
+    global _ROC
+    if _ROC is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("roc", os.path.join(ROOT, "tools", "redowse-orphan-check.py"))
+        _ROC = importlib.util.module_from_spec(spec); spec.loader.exec_module(_ROC)
+    return _ROC
+
 def assemble(src, S=None):
     """-> (text, rows, dropped, bad, notes). S: the settings, read from the source's facts-config.json unless given (a
     caller testing fixes before they are written, tools/dowse-apply-fixes.py, 2026-10-12). notes: «spent» (fixes
@@ -910,10 +998,25 @@ def assemble(src, S=None):
     matches no line can be told apart from one whose line another fix changed or the assembly dropped."""
     D = os.path.join(G, "dowse", src)
     if S is None: S = json.load(open(os.path.join(D, "facts-config.json"), encoding="utf-8"))
+    # NO LINE LEFT ON A PAGE NO READING IN FORCE COVERS (Ezri 2026-11-15; the editor: checks should be added so that this does not happen again): a selective redowse whose returns replaced the earlier ones in «returns» lost every
+    # earlier line on the pages it left out (*Esperanto* 1905–1914, 7,216 lines, J. Emeric's letter of July 1905 among
+    # them). Refused while any such line stands; tools/redowse-orphan-check.py --fix SOURCE writes the settings that
+    # keep them (the earlier returns back, «redowsed_pages» keeping what stood on each page), or the settings'
+    # «superseded_accepted» lists those given up, each with its reason
+    found, _ = redowse_orphans().orphans(src, S)
+    if found:
+        sys.exit(f"refusing: {sum(len(v[1]) for v in found.values())} lines of earlier readings stand on {len(found)} pages that "
+                 f"no return in «returns» reads (a redowse took their returns out): tools/redowse-orphan-check.py --fix {src}, "
+                 "or «superseded_accepted» in the settings")
     notes = {"spent": [], "applied": [], "dropped": [], "dates": []}
     dp = os.path.join(D, "DECISIONS.tsv")     # locator · phrase · kind (date, qualifier, name) · value · ruling · note
-    DECISIONS = [tuple(r[:4]) for r in (x.rstrip("\n").split("\t") for x in open(dp, encoding="utf-8")
-                 if not x.startswith("#") and x.strip()) if r[0] != "locator" and len(r) >= 4] if os.path.exists(dp) else []
+    _drows = [r for r in (x.rstrip("\n").split("\t") for x in open(dp, encoding="utf-8")
+              if not x.startswith("#") and x.strip()) if r[0] != "locator" and len(r) >= 4] if os.path.exists(dp) else []
+    DECISIONS = [tuple(r[:4]) for r in _drows]
+    # a date row's «kalkulite» reason, its note column (build debt r5, 2026-12-08: «its working is only in DECISIONS.tsv's
+    # note»): the reason without the return it cites, for the line
+    DKALK = [re.sub(r"\s*\((?:dowse/|undated-return)[^()]*\)\s*$", "", r[5][len("kalkulite:"):]).strip()
+             if len(r) > 5 and r[2] == "date" and r[5].startswith("kalkulite:") else "" for r in _drows]
     # A RULING'S LOCATOR BY NAME OR BY KEY (2026-10-21): the lines carry the item's key since harvest-facts.py's
     # expand_lean writes it (the editor), while rows written before, or by --dedupe-rows from the
     # parsed lines, name the file («KK_1913_kongresagazeto_n01-06, PDF 15 …»: the gazette's one duplicate row matched no
@@ -932,6 +1035,7 @@ def assemble(src, S=None):
     # assembly, the text's line numbers after them moved, and 355 date rows written against the old «l. N» found no line):
     # where the whole locator no longer matches, the item, PDF page and printed page without the line, with the phrase
     DPAGE = [tuple(re.sub(r", l\. ?\d+\s*$", "", x) for x in (d[0], DALT[k])) for k, d in enumerate(DECISIONS)]
+    DEXACT = collections.Counter(); DUPPAGE = []   # the lines each row's whole locator matched; the page-only «duplicate» drops held
     names, drop = S.get("names", {}), set(S.get("drop", []))
     if S.get("out_of_scope"):
         sys.exit("«out_of_scope» is retired: scope is decided by profiles/SCOPE-REGISTER.tsv alone (the editor, 2026-10-14 11:3x)")
@@ -964,6 +1068,37 @@ def assemble(src, S=None):
     def rp_pages(l):
         return {(_HF.item_key(m.group(1).strip()), int(m.group(2))) for m in re.finditer(r"(?:^|; | · )([^·;]+?), PDF (\d+)\b", l)}
     notes["redowsed"] = collections.Counter()
+    # A FIX'S LINE KEPT FROM ITS TWIN'S DROP KEY (2026-12-04 21:4x; the editor; the smelt runbook,
+    # «Not built yet», batch 9 (e)): a fix reader drops one of two twin lines and rewrites the other in words that hold the
+    # dropped twin's key, so the drop checks below took the rewritten line too (28 lines in 15 sources, Mozano's among
+    # them). A drop key that a reader's own line holds was meant for that line, or for its copy: on a line that
+    # replace_lines, extra_lines or restore wrote it is skipped. Where the reader's line it names is the one a replace key
+    # rewrites (a copy dropped and its original replaced: 16 of the 20 left after the first form of this fix, 21:5x), the
+    # rewrite wins, as smelt-fix.py --apply rules for that pair. A key that no reader's line holds, only a fixed line,
+    # still drops it (a later round naming a line a later round names the line in the wording an earlier fix gave it, below).
+    TWIN_KEYS = set()
+    for ret_, lines_ in sources:
+        if ret_ in ("extra_lines", "restore"): continue
+        for l_ in lines_:
+            if l_.startswith("- $$$"): TWIN_KEYS.update(k for k in S.get("drop_keys", []) if k in l_)
+    notes["twin_key_kept"] = []
+    # A HEAD'S TRAILING INITIALS AS ITS QUALIFIER (build debt r24, second half; the dress runbook l. 398): «ZINOVIEV, A.» or
+    # «GOLDBERG M.» → ZINOVIEV (A.), GOLDBERG (M.), but only where the surname stands as a head of its own in this source (the
+    # first pass, below): of the 30 profile heads ending in initials on 2026-12-08 nearly all were a forename or a title and an
+    # initial (ANNA R., HUGO H., PASTRO S., MADAME E. B.), which no head «ANNA» or «PASTRO» of the source vouches for
+    SRC_HEADS = set()
+    for ret_, lines_ in sources:
+        for l_ in lines_:
+            m_ = LINE.match(l_.rstrip("\n")) if l_.startswith("- $$$") else None
+            if m_: SRC_HEADS.add(names.get(m_.group(1).strip(), m_.group(1).strip()))
+    # … and only in the inverted order, the comma before the initials («ZINOVIEV, A.»): without it a forename and an initial
+    # look the same as a surname and an initial, and a forename can be a head of its own (the measure over the assembled
+    # files of 2026-12-08: «MICHAEL K.» beside a head MICHAEL; no «SURNAME, I.» head left, the ZINOVIEV case mended by hand),
+    # so «GOLDBERG M.» is listed, not changed
+    TRAIL = re.compile(r"^(.*?[^\W\d_]{3,})\s*(,?)\s+((?:[^\W\d_]{1,2}\.\s?){1,3})$")
+    TITLES = {"S-RO", "S-INO", "F-INO", "SINJORO", "SINJORINO", "FRAŬLINO", "PASTRO", "D-RO", "DOKTORO", "PROF.", "PROFESORO",
+              "MADAME", "MONSIEUR", "MADEMOISELLE", "MRS", "MR", "MISS", "HERR", "FRAU", "FRÄULEIN", "PAN", "PANI"}
+    notes["trail_q"] = collections.Counter()
     for n, (ret, lines) in enumerate(sources):
         rtag = next((t for t in RTAGS if ret.startswith(f"facts-return-{t}-")), None)
         for l in lines:
@@ -978,10 +1113,23 @@ def assemble(src, S=None):
                 if not rtag and any(x in RP for x in pg):
                     notes["redowsed"]["earlier reading, superseded"] += 1; continue
                 if rtag: notes["redowsed"]["new reading, kept"] += 1
+            fixed_line = ret in ("extra_lines", "restore")   # a line a fix wrote (A FIX'S LINE KEPT, above)
             for rl in S.get("replace_lines", []):            # a reader's line corrected whole (the reason in the log),
                 key, new = rl[0], rl[1]                      # for the return it names (2026-10-15, the Fable review 1:
-                if key in l and (len(rl) < 3 or rl[2] == ret):   # an old entry would replace a new reader's line
-                    l = new; used[("replace", key)] += 1     # that holds its key, unseen)
+                if len(rl) >= 3 and rl[2] != ret: continue   # an old entry would replace a new reader's line
+                if key in l:                                 # that holds its key, unseen)
+                    l = new; used[("replace", key)] += 1; fixed_line = True; continue
+                # THE KEY'S «l. K» GONE STALE (2026-12-01): cited_line() above places «l. K» in the text as it stands, so
+                # a key written from an assembled line («…, PDF 2 (prese 2), l. 54») matched nothing once a recupel moved
+                # the text's lines (cupel 26a's re-merge of 2026-12-01 13:56: Esperanto-Raporto's 1918 no. 59 l. 54 → 57),
+                # and the reader's raw line, its mend unapplied, was held back by the check (the cleanup of batches
+                # 87/88/98). Matched again with the «, l. K» of both set aside; the new line takes the line's own «l. K»
+                kl = LNUM.findall(key)
+                if kl and LNUM.sub("", key) in LNUM.sub("", l):
+                    cur = LNUM.findall(l)
+                    if len(cur) == len(kl):
+                        for o, c in zip(kl, cur): new = new.replace(o, c, 1)
+                        l = new; used[("replace", key)] += 1; fixed_line = True; notes.setdefault("replace_lnum", []).append(f"{kl} → {cur}: {key[:70]}")
             m = LINE.match(l)
             if not m: bad.append(l); continue
             name, q, rest = m.group(1), m.group(2) or "", m.group(3)
@@ -992,6 +1140,15 @@ def assemble(src, S=None):
                 rest = legita_note(rest, name, rename[(name, q)][0])
             name, q = rename.get((name, q), (name, q))
             name = names.get(name, name)
+            mt = TRAIL.match(name) if not q else None
+            if mt:
+                sur = names.get(mt.group(1).strip(), mt.group(1).strip())
+                if sur in SRC_HEADS and sur.upper() not in TITLES:
+                    if mt.group(2):
+                        notes["trail_q"][f"{name} → {sur} ({mt.group(3).strip()})"] += 1
+                        name, q = sur, mt.group(3).strip()
+                    else:
+                        notes["trail_q"][f"{name}: left, no comma (a forename or a surname?)"] += 1
             if name in drop: dropped[name] += 1; notes["dropped"].append((l, f"its name {name} is dropped")); continue
             was = name
             head_out = is_out(name, q, REGOUT)   # the register's «out» heads (the editor, 11:1x, on
@@ -1007,7 +1164,8 @@ def assemble(src, S=None):
             if kw: notes.setdefault("kun", []).append((was, name, kw, rest))
             # «drop_keys»: a single line left out by a piece of it (e.g. a difference between copies that is apparatus only,
             # the editor 2026-10-11); the returns keep it
-            dk = next((k for k in S.get("drop_keys", []) if k in l), None)
+            dk = next((k for k in S.get("drop_keys", []) if k in l and not (fixed_line and k in TWIN_KEYS)), None)
+            if fixed_line and any(k in l and k in TWIN_KEYS for k in S.get("drop_keys", [])): notes["twin_key_kept"].append(l[:120])
             if dk: used[("drop", dk)] += 1; dropped["by key"] += 1; notes["dropped"].append((l, f"drop key «{dk}»")); continue
             q = quals.get((name, q), q)
             parts = rest.split(" · ")
@@ -1058,7 +1216,21 @@ def assemble(src, S=None):
                     if a in b and b in fact: continue   # an addition the line already has (Korĵenkov 409, 2026-10-12)
                     fact = fact.replace(a, b)
                     fact, conf = mechanical(fact, conf)   # an earlier fix may bring back what the mechanical step tidies
+            loc0 = loc
             for a, b in S.get("locator_fixes", []): loc = re.sub(a, b, loc)   # e.g. a reader's short item names
+            # A LINE MOVED TO ANOTHER ITEM BY «locator_fixes» (2026-12-02, Ezri; the editor, the dress runbook's
+            # build debt (e)): its «[n]» was dated by expand_lean under the item the reader read (Esperanto Ruslando's second
+            # scan «EsperantoRuslando.1905.sennumera», no register row, its lines pinned to 1905.1-2: 22 lines), so it came out
+            # «[sen dato]» with the mark below; under the item it is moved to, the issue's date is tried again
+            NOTN = "⟦«[n]», sed la ero ne estas numero⟧"
+            if loc != loc0 and NOTN in conf and date.replace("*", "").strip() == "[sen dato]":
+                form_repair("- $$$ X $$$")   # loads the harvest module
+                iss = _HF.issue_date(f"- $$$ X $$$ **[n]** · x · {loc.strip()} · [?] · 📣", day=True)
+                if iss:
+                    date = date.replace("[sen dato]", _HF.issue_field(iss), 1)
+                    conf = conf.replace(NOTN, "⟦la dato de la numero, laŭ la enhavo⟧" if len(iss) > 4 and iss[4] == "enhavo"
+                                        else "⟦la dato de la numero⟧", 1)
+                    notes.setdefault("redated by locator", []).append(loc.strip())
             loc = re.sub(r"PDF (\d+)–\d+ \(prese (\d+)–\d*\)", r"PDF \1 (prese \2)", loc)
             loc = re.sub(r"PDF (\d+)–\d+$", r"PDF \1", loc)
             # readers whose pages overlap (Neves 2026-10-11): a return keeps only its own pages (first locator's PDF page),
@@ -1083,23 +1255,66 @@ def assemble(src, S=None):
             # approved): dowse/<source>/
             # DECISIONS.tsv, the editor's line rulings keyed on the locator and a phrase of the SOURCE's text (anchor or
             # fact), so that they find their line whoever wrote it, after a redowse too; applied after the settings
-            dup_drop = None
+            dup_drop = None; dup_page = None
             pagekeys = set(re.findall(r"([\w.\-]+, PDF \d+(?: \([^)]*\))?), l\. ?\d+", loc)) if DECISIONS else set()
             for k, (dloc, phrase, dkind, value) in enumerate(DECISIONS):   # «dkind», not «kind»: that is the event kind (2026-10-13)
-                if (dloc in loc or DALT[k] in loc or (pagekeys and (DPAGE[k][0] in pagekeys or DPAGE[k][1] in pagekeys))) \
+                exact = dloc in loc or DALT[k] in loc
+                if (exact or (pagekeys and (DPAGE[k][0] in pagekeys or DPAGE[k][1] in pagekeys))) \
                         and (phrase in view3 or phrase in l):
                     used[("decision", k)] += 1
+                    if exact: DEXACT[k] += 1
                     # «duplicate» (2026-10-17; the editor to DEDUPE-PROPOSAL-2026-10-17.md, (b) 4): the poorer line
                     # of a pair the dedupe reader ruled one fact, keyed on its locator and a phrase of its own fact; the
                     # value names the line kept. Dropped, and listed with the other drops; a row that finds no line is
-                    # reported with the unused rulings
-                    if dkind == "duplicate": dup_drop = value
-                    elif dkind == "date": date = f"**{value}**"
+                    # reported with the unused rulings. BY ITS PAGE ALONE ONLY WHEN ITS WHOLE LOCATOR FINDS NO LINE
+                    # (2026-11-28, Miles's fault of 2026-11-25 from batch 80's POINCARE line; the editor):
+                    # the page fallback is for a recupel that moved the line numbers, so a page-only match waits until the
+                    # loop is done, and is dropped only if no line matched the row's whole locator; else it is kept (a
+                    # short phrase had caught another line on the same page that begins the same way)
+                    if dkind == "duplicate":
+                        if exact: dup_drop = value
+                        elif dup_page is None: dup_page = (k, value)
+                    elif dkind == "date":
+                        # A DATE RULING WITH ITS NOTE (2026-11-22; the editor, on Lingvo Internacia's contents tables,
+                        # their entries dated by the number holding the page each cites): a value ending in «⟦…⟧» is the
+                        # date and the note that says where it came from; the note takes the place of the line's own
+                        # ⟦la dato de la numero⟧ (no longer the source of the date), else joins the voice's bracket. No date
+                        # ruling held a note before this
+                        mv = re.fullmatch(r"(.*?)\s*(⟦[^⟦⟧]*⟧)", value)
+                        if mv:
+                            date = f"**{mv.group(1)}**"
+                            if "⟦la dato de la numero⟧" in conf: conf = conf.replace("⟦la dato de la numero⟧", mv.group(2), 1)
+                            elif mv.group(2) not in conf:
+                                conf = conf.rstrip()[:-1] + f"; {mv.group(2)})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({mv.group(2)})"
+                        else:
+                            # the issue's mark off a line whose date the row changes (2026-12-08, the dress runbook l. 446 (a),
+                            # build debt r6): «⟦la dato de la numero⟧» said the issue gave the date, which is no longer so
+                            if f"**{value}**" != date and re.search(r"⟦la dato de la numero[^⟧]*⟧", conf):
+                                conf = re.sub(r"\s*;?\s*⟦la dato de la numero[^⟧]*⟧", "", conf)
+                                conf = re.sub(r"\s*\(\s*\)", "", re.sub(r";\s*\)", ")", re.sub(r"\(\s*;\s*", "(", conf)))
+                            date = f"**{value}**"
+                            # THE WORKING INTO THE LINE (build debt r5, 2026-12-08; the dress runbook l. 355): a date the row
+                            # computed («la numero 1907-01 − «preskaŭ dudek jaroj»») says so on its line, «⟦kalkulite: …⟧»,
+                            # as a reader's own computation does; not on a row that leaves the line undated
+                            if DKALK[k] and "sen dato" not in value and "⟦kalkulite" not in conf:
+                                kn = f"⟦kalkulite: {DKALK[k]}⟧"
+                                conf = conf.rstrip()[:-1] + f"; {kn})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({kn})"
+                                notes.setdefault("kalk", []).append(kn)
                     elif dkind == "qualifier":          # value «NAME (qualifier)»: only that person's lines
                         mq = re.fullmatch(r"(.+?) \((.+)\)", value)
                         if mq and mq.group(1) == name: q = mq.group(2)
                         else: used[("decision", k)] -= 1
                     elif dkind == "name": name = value
+                    elif dkind == "name-likely":
+                        # THE INITIALS' «LIKELY» GRADE (the dress runbook's step 10f.4, built 2026-12-08, tools/initials-apply.py):
+                        # value «NAME ⟦verŝajne: «P. B.» = NAME⟧»: the line goes under the name, with «❓» and the label
+                        mv = re.fullmatch(r"(.*?)\s*(⟦verŝajne:[^⟧]*⟧)", value)
+                        if mv:
+                            name = mv.group(1).strip()
+                            if mv.group(2) not in conf:
+                                conf = conf.rstrip()[:-1] + f"; {mv.group(2)})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({mv.group(2)})"
+                            if "❓" not in conf: conf = re.sub(r"^(\s*\S+)", r"\1 ❓", conf, count=1) if re.match(r"\s*[✅📣]", conf) else "❓ " + conf
+                        else: used[("decision", k)] -= 1
                     elif dkind == "object-qualifier":   # value «NAME → NAME (qualifier)», in the kind field's object and
                         # «kun:» (the editor, 2026-10-15; the Fable review 11: a ruling reached only the line's head)
                         mo = re.fullmatch(r"(.+?) → (.+)", value)
@@ -1115,6 +1330,15 @@ def assemble(src, S=None):
             if norm in notes.setdefault("seen_reader_lines", set()):
                 dropped["exact repeat"] += 1; notes["dropped"].append((l, "an exact repeat of a line already taken")); continue
             notes["seen_reader_lines"].add(norm)
+            # a repeat in all but the voice field: the same head, date, kind, fact, anchor, locator and themes, the labels
+            # alone differing (2026-11-17, the S5 of batch 1, the «duplicate» faults: one reading kept twice with two notes,
+            # 64 lines in 23 dowse files): dropped by tool, its labels printed in the dropped list
+            ff = norm.split(" · ")
+            if len(ff) >= 7:
+                lk = " · ".join(ff[:6])
+                if lk in notes.setdefault("seen_but_voice", set()):
+                    dropped["repeat but the labels"] += 1; notes["dropped"].append((l, "a repeat of a line already taken, the labels alone differing: " + " · ".join(ff[6:])[:160])); continue
+                notes["seen_but_voice"].add(lk)
             # «saying_dates» [[locator piece, date, note]]: a judgement or claim of the source's own author left undated
             # takes the date of its saying, the source's (the writing template § 3: «alie [sen dato], kaj la projekto
             # datas ĝin laŭ la diro»; the editor, 2026-10-15, no redowse); «interpreto» keeps the act's date
@@ -1161,10 +1385,35 @@ def assemble(src, S=None):
                     add = f"⟦interpretdato: {dm.group(2)}, laŭ {dm.group(1).strip().rstrip(',')}⟧"
                     conf = conf.rstrip()[:-1] + f"; {add})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({add})"
                     notes.setdefault("interpretdato_derived", collections.Counter())[dm.group(2)] += 1
-            # A PLAN (2026-10-22; the editor
-            # the date suffixed;
-            # as second-order, in the voice; ☞)
-            #: a line whose kind marks the plan («{…, planita}», the event kinds' rule 1) is dated by the day planned,
+            # A «juĝo» or «aserto» the source reports from another author, left undated (2026-11-27, the editor; the
+            # accuracy checks of b77-78, Sutton's 176 such lines; the dress runbook's step 12, «Not built yet» (c)): it takes
+            # the year of the work cited, as «saying_dates» does for the source's own: the year the bracket gives the author
+            # («derivita ↤ Benczik 1979, …»; never a reprint's, «represita 1975»), else the source's «derivation_years»
+            # [[key, year, note]], the key a piece of the bracket (an abbreviation of the source's own list, «EeP»), the year
+            # taken from that list; the note says where the year came from. ONLY IN A SOURCE WHOSE SETTINGS CARRY
+            # «derivation_years» (the editor 22:5x, after the blind sample of 40 across the corpus: 12 wrong, where
+            # the bracket names a later book quoting another's words, Waringhien 1948 for Zamenhof's hope, Stettler 1928
+            # for Hodler's; a source whose brackets cite the judges' own works, as Sutton's critics, opts in by the key).
+            # A first edition's year in square brackets wins («Jespersen 1995 [1938]» → 1938)
+            if date.replace("*", "").strip() == "[sen dato]" and re.match(r"\{\s*(juĝo|aserto)\b", kind) and S.get("derivation_years"):
+                db = re.search(r"derivita ↤ ([^;)⟦]*)", conf)
+                if db:
+                    br = db.group(1)
+                    ym = re.match(r"([^,«(]*?)\s*\b(1[6-9]\d\d|20\d\d)\b(?:\s*\[(1[6-9]\d\d|20\d\d)\])?", br)
+                    dy = None
+                    if ym and not re.search(r"represit|reeldon", ym.group(1)):
+                        y = ym.group(3) or ym.group(2)
+                        dy = (y, f"{ym.group(1).strip()} {y}".strip())
+                    elif not re.search(r"\b(1[6-9]\d\d|20\d\d)\b", br):
+                        hit = next((x for x in S.get("derivation_years", []) if re.search(rf"(?<![\w-]){re.escape(x[0])}(?![\w-])", br)), None)
+                        if hit: dy = (hit[1], hit[2])
+                    if dy:
+                        date = f"**{dy[0]}**"; notes.setdefault("derived_year", collections.Counter())[dy[0]] += 1
+                        add = f"⟦pruvo: la jaro de la citita verko, {dy[1]}⟧"
+                        conf = conf.rstrip()[:-1] + f"; {add})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({add})"
+            # A PLAN (2026-10-22; the editor: the mark has to show the date, and do it mechanically, with a dingbat if that is needed; the planned-date mark is to appear wherever the date appears; the date suffixed, the date goes at the end so that the sort order stays right;
+            # the date on which something was announced must also be shown alongside any planned dates, as second-order, in the voice; «☞ it
+            # is»): a line whose kind marks the plan («{…, planita}», the event kinds' rule 1) is dated by the day planned,
             # suffixed «☞»; a «☞» date gains the announcement's date, the issue's (by its masthead), as ⟦anoncita …⟧
             dv = date.replace("*", "").strip()
             # … but not a plan the line says was given up, put off, cancelled, refused or failed («{fondo: Ligo, planita,
@@ -1236,7 +1485,7 @@ def assemble(src, S=None):
                 # a guard that only leaves a line as it is may read the source's words too (the editor, 2026-10-28:
                 # approved: a false match costs a line left undated, never a wrong date): the childhood words
                 # in the anchor kept STONER's and ZAMENHOF's youth undated
-                keep = re.match(r"\{\s*(?:karaktero|deveno|familio|profesio|nomo|samnomo|civito|sano)\b", kind) \
+                keep = re.match(r"\{\s*(?:karaktero|deveno|familio|profesio|nomo|samnomo|civito|sano|financo)\b", kind) \
                     or re.search(r"\b(?:infan|knab|junaĝ|junec|naskiĝ|gimnaziano|liceano|juna studento)", f"{fact} {raw}", re.I) \
                     or re.search(r"\b(?:gimnazi|universitat|student|klaso de)", raw, re.I)   # a school in the fact is a place
                 ahead = re.search(r"^(?:(?:tre|espereble|eble) )*baldaŭ$|venont|proksim|estont|\beble post", raw)
@@ -1280,7 +1529,7 @@ def assemble(src, S=None):
             conf = FL.sub_outside(r"\s*;\s*(?:aserto de )?malamika atestanto(?=\s*[;)])", "", conf, notes=False)
             conf = FL.sub_outside(r"(?<=\()(?:aserto de )?malamika atestanto\s*(?:;\s*|(?=\)))", "", conf, notes=False).replace(" ()", "")
             # a drop key may name the line as an earlier fix reworded it
-            dk = next((k for k in S.get("drop_keys", []) if k in fact), None)
+            dk = next((k for k in S.get("drop_keys", []) if k in fact and not (fixed_line and k in TWIN_KEYS)), None)
             if dk: used[("drop", dk)] += 1; dropped["by key"] += 1; notes["dropped"].append((l, f"drop key «{dk}»")); continue
             fact0 = fact
             fact, anchor = split_anchor(fact, 1 if re.search(r", l\. \d+\b", loc) else 6)   # FACTS FORMAT 3: the anchor in its own field, bare
@@ -1305,8 +1554,18 @@ def assemble(src, S=None):
             # the item table (Miles's «key» column, 2026-10-16 23:21). Last of all, so that «locator_fixes», DECISIONS and
             # «saying_dates», keyed on the old locators, have all matched first; the interventions match by page
             loc, nk = to_keys(loc); notes["keyed"] = notes.get("keyed", 0) + nk
+            if dup_page is not None: DUPPAGE.append((len(rows), dup_page[0], dup_page[1], l))
             rows.append((page(loc), n, f"- $$$ {name} $$${f' ({q})' if q else ''} {date} · {kind.strip() + ' · ' if kind else ''}{fact} · {anchor} · {loc} · {th} · {conf}"))
             notes["applied"].append((f"{name} {date} · {fact} · {anchor}", applied, l))
+    # the «duplicate» rows matched by their page alone (above): dropped only where the row's whole locator found no line
+    gone = set()
+    for i, k, value, l in DUPPAGE:
+        if DEXACT[k]:
+            notes.setdefault("dup_page_kept", []).append((l, f"{DECISIONS[k][0]} | {DECISIONS[k][1][:60]}"))
+        else:
+            gone.add(i); dropped["duplicate (DECISIONS)"] += 1
+            notes["dropped"].append((l, f"DECISIONS «duplicate» (by its page, the row's line no longer found), the line kept: {value[:80]}"))
+    if gone: rows = [r for i, r in enumerate(rows) if i not in gone]
     # the register of interventions (dowse/<source>/INTERVENTIONS.tsv): our additions, re-attached after every redowse to
     # the line they belong to, as DECISIONS are; one that finds no line is reported (2026-10-14, the proposal's B)
     rp = os.path.join(D, "INTERVENTIONS.tsv")
@@ -1319,8 +1578,15 @@ def assemble(src, S=None):
           | {fact_of(e) for e in S.get("extra_lines", []) if isinstance(e, str)}
     bc = os.path.join(D, "brief-config.json")
     btexts = json.load(open(bc, encoding="utf-8")).get("texts", []) if os.path.exists(bc) else []
+    old_n, moved = None, frozenset()
+    if IV_LINES:   # r12: where each note stood in the committed facts file, by its line's «l. N»
+        rel = os.path.relpath(os.path.join(G, "profiles", "by-source", f"{src}-dowse.md"), ROOT)
+        _old = subprocess.run(["git", "-C", ROOT, "show", f"HEAD:{rel}"], capture_output=True, text=True).stdout
+        old_n = old_line_numbers(_old)
+        moved = moved_items(_old, [r[2] for r in rows])
+        if moved: notes["iv_moved"] = sorted(moved)
     rows, notes["iv_attached"], notes["iv_unmatched"] = apply_interventions(rows, regs, frozenset(fixed - {""}),
-                                                                            btexts)   # always: the correction rule is the default (2026-10-18)
+                                                                            btexts, old_n, moved if IV_LINES else frozenset())   # always: the correction rule is the default (2026-10-18)
     # the scope notes once more, after the interventions: the register re-attaches a ⟦pruvo: aliĝo ne datita⟧ it holds
     # (2026-10-17: 559 of them came back on the first run)
     fixed = []
@@ -1377,6 +1643,20 @@ def assemble(src, S=None):
     # persons that opens a relation's object («renkonto: PRIVAT kaj HODLER, vizito»), when it is names only; names
     # inside a phrase («vortaroj de RHODES, CHRISTALLER kaj GRABOWSKI») keep the source's order
     rows = [(pg, n, sort_relations(row)) for pg, n, row in rows]
+    # THE LOWER-CONFIDENCE MARK (Ezri 2026-11-16, agreed by the editor that day with Miles's three points): each line's
+    # own item, by its locator, looked up in the current absence ledger at every assembly (tools/presence_only.py): a
+    # PRESENCE ONLY item held back for its OSR gets «❓ (malpli fidinda legado)» in the voice, a Posta Mundi item
+    # «duaranga, moderna»; nothing is stored, so a recupel that moves the item lifts the mark at the next reassembly.
+    # Before the harvest's check below, which so reads the stamped line
+    stamped = []
+    for pg, n, row in rows:
+        row2, lab, err = PO.stamp(row)
+        if err: bad.append(f"PRESENCE ONLY LINE NOT STAMPED ({err})")
+        if lab:
+            c = notes.setdefault("presence_only", collections.Counter())
+            c["lines"] += 1; c["reading mark"] += lab[0]; c["Posta Mundi"] += lab[1]; c["mixed locators"] += lab[2]
+        stamped.append((pg, n, row2))
+    rows = stamped
     form_repair("- $$$ X $$$")                                   # loads the harvest module (_HF)
     held = []
     for r in rows:
@@ -1388,6 +1668,34 @@ def assemble(src, S=None):
     if held:
         rows = [r for r in rows if r not in held]
         notes["held"] = len(held)
+    # THE RE-LINING PINS (2026-12-03, Ezri; the editor, the dress runbook's build debt (h)): a source whose facts file
+    # was re-lined after its returns (the recupel redowses' moves onto re-scrubbed text) or edited in place has
+    # dowse/<source>/RELINE-PINS.tsv: each line «sha1 of the line as this assembly builds it» TAB «the line as the facts file
+    # had it», and «+» TAB «a line the facts file had that no return gives»; a built line with a pin is written as pinned. So
+    # a reassembly gives the file back. A pin whose built line no longer comes (a later fix or ruling changed it) is reported,
+    # never silent: that line then stands as built, and its pin is to be redone
+    pp = os.path.join(G, "dowse", src, "RELINE-PINS.tsv")
+    if os.path.exists(pp):
+        import hashlib
+        pins, plus = {}, []
+        for pl in open(pp, encoding="utf-8").read().split("\n"):
+            if not pl or pl.startswith("#") or "\t" not in pl: continue
+            k, v = pl.split("\t", 1)
+            if k == "+": plus.append(v)
+            else: pins[k] = v
+        hit = set(); out = []
+        for r in rows:
+            h = hashlib.sha1(r[2].encode("utf-8")).hexdigest()
+            if h in pins:   # sorted by the pinned line's own page: a re-lined line may stand on another PDF page
+                hit.add(h); mp = re.search(r" · ([\w.-]+, (?:PDF|¶) \d+[^·]*?) · ", pins[h])
+                out.append((page(mp.group(1)) if mp else r[0], r[1], pins[h]))
+            else: out.append(r)
+        for v in plus:
+            ml = re.search(r" · ([\w.-]+, (?:PDF|¶) \d+[^·]*?) · ", v)
+            out.append((page(ml.group(1)) if ml else 0, 10 ** 9 + len(out), v))
+        rows = out
+        notes["pinned"] = len(hit)
+        for h in set(pins) - hit: bad.append(f"RELINE PIN MATCHED NO LINE: {h} → {pins[h][:100]}")
     rows.sort(key=lambda r: (r[0], r[1]))
     text = S["header"].rstrip("\n").replace("facts-format: 2", "facts-format: 3") + "\n\n" + "\n".join(r[2] for r in rows) + "\n"
     if any(re.search(r"\*\* · \{[^{}]*\} · ", r[2]) for r in rows):    # a line carries an event kind: format 4
@@ -1434,7 +1742,7 @@ def assemble(src, S=None):
             bad.append(f"REPLACE_LINES MATCHED NO LINE: {rl[0][:80]}"); notes["unmatched"].append(("replace_lines", rl))
     return text, rows, dropped, bad, notes
 
-def after_readers(source, tag, frm="", until=""):
+def after_readers(source, tag, frm="", until="", no_fold=False):
     """--after-readers TAG (2026-10-17; the editor; the runbook review, lever 3): the steps 6–9 of D6c, which the
     main session ran as seven commands and read one by one, run in order as this tool's own acts, each output written whole
     to dowse/<source>/after-readers-<tag>.log and only a line of each printed. Stops at the first step that fails or
@@ -1518,10 +1826,23 @@ def after_readers(source, tag, frm="", until=""):
     if reached("7b, the returns") and not tool:
         cp = os.path.join(D, "facts-config.json"); cfg = json.load(open(cp, encoding="utf-8"))
         old = cfg.get("returns", [])
+        kept = ""
         if old != rets:
             cfg["returns"] = rets
+            # A SELECTIVE REDOWSE KEEPS THE EARLIER READING OF THE PAGES IT LEFT OUT (2026-11-15: this step set «returns»
+            # to the new run's alone, and the earlier lines of every page the run did not read were lost): the earlier
+            # returns that hold such lines go back in, and «redowsed_pages» gives the new run its pages, the earlier
+            # reading the pages the run left out (tools/redowse-orphan-check.py fix)
+            try:
+                cfg2, need, new_rp, found = redowse_orphans().fix(source, cfg)
+            except ValueError as e:
+                sys.exit(f"refusing at 7b: the new returns leave earlier lines on pages they do not read, and the settings "
+                         f"cannot be set by tool ({e}); see tools/redowse-orphan-check.py")
+            if need:
+                cfg = cfg2
+                kept = f"; {len(need)} earlier returns kept for {sum(len(v[1]) for v in found.values())} lines on {len(found)} pages the run did not read, {len(new_rp)} «redowsed_pages» entries"
             json.dump(cfg, open(cp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-        msg = f"«returns» set from {os.path.basename(agents)}: {len(old)} → {len(rets)}" + (" (unchanged)" if old == rets else "")
+        msg = f"«returns» set from {os.path.basename(agents)}: {len(old)} → {len(cfg['returns'])}" + (" (unchanged)" if old == rets else "") + kept
         log.write(f"## 7b, the returns\n\n{msg}\nwas: {old}\nnow: {rets}\n\n"); print(f"ok  7b, {msg}")
     run("7c, prune the fixes", [me, source, "--prune-fixes", tag])
     run("7d, extend the anchors", [os.path.join(T, "dowse-anchor-extend.py"), source])
@@ -1538,7 +1859,44 @@ def after_readers(source, tag, frm="", until=""):
     run("8, compare with the committed file", [os.path.join(T, "dowse-compare-runs.py"), source, "--old", "HEAD", "--show", "200"],
         pick=lambda out: next((l for l in out.split("\n") if l.strip()), ""))
     run("8b, the lost lines into «restore»", [os.path.join(T, "dowse-compare-runs.py"), source, "--old", "HEAD", "--write-restore"])
-    if state["past"] and until in ("6", "6b", "7a", "7b", "7c", "7d", "7e", "8a", "8a2", "8a3", "8", "8b"):
+    # 8c, THE FOLD (2026-12-08, Miles; build debt r26; Ezri 14:55: «Make it step «8c, the fold» in --after-readers, after 8b
+    # … «8c» goes in the --until tuple too … skip the step under --no-fold as the chain does»): for a dress run by hand,
+    # outside tools/harvest-chain.py, whose assemble stage folds all its sources at once and stops them at 8b. The heads and
+    # the list names scored over every facts file (a fold's targets are every file's heads), the folds at +1 written as
+    # «legita» rename rows into this source's config only (name-ungarble.py apply-scored --sources), and the source
+    # reassembled if it took rows (the dress runbook, 10e). Files tagged ‹source›-‹tag›-fold; one already written is not
+    # written again (a run resumed --from 8c)
+    if reached("8c, the fold"):
+        if no_fold:
+            log.write("## 8c, the fold\n\nleft out (--no-fold)\n\n"); print("--  8c, the fold: left out (--no-fold)")
+        else:
+            UG, ft = os.path.join(T, "name-ungarble.py"), f"{source}-{tag}-fold"
+            facts = sorted(glob.glob(os.path.join(G, "profiles", "by-source", "*-dowse.md")))
+            def sc(kind): return os.path.join(G, "dowse", f"NAME-UNGARBLE-SCORES-{kind}-{ft}.tsv")
+            cp = os.path.join(D, "facts-config.json")
+            def nren(): return len(json.load(open(cp, encoding="utf-8")).get("rename", [])) if os.path.exists(cp) else 0
+            before = nren()
+            steps = [(sc("HEADS"), "the heads scored", [UG, "score", *facts, "--tag", ft]),
+                     (sc("LISTS"), "the list names scored", [UG, "score", *facts, "--lists", "--tag", ft]),
+                     (os.path.join(G, "dowse", f"NAME-UNGARBLE-APPLY-SCORED-{ft}.md"), "the folds at +1 written, this source only",
+                      [UG, "apply-scored", sc("HEADS"), sc("LISTS"), "--min", "1", "--tag", ft, "--sources", source, "--write"])]
+            took = 0
+            for done, what, args in steps + [(None, None, None)]:   # the last: the reassembly, if any row was taken
+                if done is None:
+                    took = nren() - before
+                    if not took: break
+                    what, args = f"reassembled with its {took} folds", [me, source, "--replace"]
+                elif os.path.exists(done):
+                    log.write(f"## 8c, {what}\n\nalready written: {os.path.relpath(done, ROOT)}\n\n"); continue
+                p = subprocess.run([sys.executable] + args, capture_output=True, text=True)
+                out = p.stdout + p.stderr
+                log.write(f"## 8c, {what}\n\n$ {' '.join(os.path.relpath(x, ROOT) if x.startswith(ROOT) and x not in facts else x for x in args if x not in facts)}"
+                          + (f" ‹{len(facts)} facts files›" if any(x in facts for x in args) else "") + f"\n\n{out}\n\n"); log.flush()
+                if p.returncode != 0:
+                    print(f"STOP 8c, {what}: {(out.strip().split(chr(10)) or [''])[-1][:200]}")
+                    print(f"  stopped; the whole output is in {os.path.relpath(logp, ROOT)}"); log.close(); sys.exit(1)
+            print(f"ok  8c, the fold: {took} «legita» rename rows" + (", reassembled" if took else "") + f" (dowse/NAME-UNGARBLE-APPLY-SCORED-{ft}.md)")
+    if state["past"] and until in ("6", "6b", "7a", "7b", "7c", "7d", "7e", "8a", "8a2", "8a3", "8", "8b", "8c"):
         log.close()
         print(f"done up to {until}; every output in {os.path.relpath(logp, ROOT)}. Next, once every source of the batch is "
               f"this far: --after-readers {tag} --from 9a for one of them (the harvest, for all), then --from 9c for the others")
@@ -1627,7 +1985,7 @@ def after_dedupe(source, tag, run_id, more_runs=(), frm=""):
     # the list a source's own (2026-10-24, L'Espérantiste: the shared UNDATED-2026-10-23.tsv, written the day before for
     # Lingvo Internacia 1906–1914 of the same tag, was not overwritten, and its prep found «nothing to read»)
     ul = os.path.join(G, "profiles", "build", f"UNDATED-{tag}-{source}.tsv")
-    run("d7, the undated list", [os.path.join(T, "harvest-facts.py"), "--check", "--quiet", "--undated", ul])
+    run("d7, the undated list", [os.path.join(T, "harvest-facts.py"), "--check", "--quiet", "--undated", ul, "--only-source", source])   # its own file only (2026-11-24)
     up = run("d8, the undated brief", [os.path.join(T, "dowse-undated.py"), "prep", source, tag, "--list", ul, "--split", str(UNDATED_CAP)])
     undated = undated_workflow(source, tag, up)
     # THE ACCURACY CHECK AS THE BATCH'S NEXT PHASE (2026-10-23; the editor
@@ -1714,11 +2072,17 @@ def after_undated(source, tag, run_id):
         print(f"{'ok ' if good else 'STOP'} {name}: {(out.strip().split(chr(10)) or [''])[-1][:200]}")
         if not good: log.close(); sys.exit(f"  stopped; the whole output is in {os.path.relpath(logp, ROOT)}")
         return out
-    mine = os.path.join(D, f"agents-{run_id}.tsv")     # one workflow for several sources, as at d1 (2026-10-21)
-    run("u1, the agents file", [os.path.join(T, "workflow-agents.py"), run_id, "--write"],
-        ok=lambda out, code: code == 0 or ("refused, nothing written: exists" in out and os.path.exists(mine)))
-    run("u2, file the return", [os.path.join(T, "dowse-file-returns.py"), os.path.join(D, f"agents-{run_id}.tsv")],
-        ok=lambda out, code: code == 0 and "refused" not in out)
+    # RUN may be several run ids joined by «,» (2026-11-11: The British Esperantist's 87 undated readers in six launches):
+    # each run's agents file written, and every one this source has filed
+    rids = [x for x in run_id.split(",") if x]
+    for r_ in rids:
+        mine = os.path.join(D, f"agents-{r_}.tsv")     # one workflow for several sources, as at d1 (2026-10-21)
+        run(f"u1, the agents file ({r_})", [os.path.join(T, "workflow-agents.py"), r_, "--write"],
+            ok=lambda out, code, mine=mine: code == 0 or ("refused, nothing written: exists" in out) or len(rids) > 1)
+    for r_ in rids:
+        if len(rids) > 1 and not os.path.exists(os.path.join(D, f"agents-{r_}.tsv")): continue
+        run(f"u2, file the return ({r_})", [os.path.join(T, "dowse-file-returns.py"), os.path.join(D, f"agents-{r_}.tsv")],
+            ok=lambda out, code: code == 0 and "refused" not in out)
     # each part's tag (prep --split: TAG-1, TAG-2 …), or the one tag
     tags = sorted((re.match(r"undated-input-(.+)\.tsv$", os.path.basename(p)).group(1)
                    for p in glob.glob(os.path.join(D, f"undated-input-{glob.escape(tag)}-*.tsv"))),
@@ -1730,11 +2094,41 @@ def after_undated(source, tag, run_id):
           f"then dowse-undated.py apply {source} {tag} --write [--skip N] [--keep N --why …] [--set N=VALUE]; then --after-undated-written {tag}")
     return 0
 
+def _diff_key(line):
+    """A facts line without its date field (**…**) and without its themes and labels (from « · [»): the same fact before
+    and after a date row, so a line redated in place pairs with its old form."""
+    return re.sub(r"\*\*[^*]*\*\*", "", line).split(" · [")[0]
+
+def reassembly_diff(before_text, after_text, path):
+    """THE FACTS FILE BEFORE THE REASSEMBLY, KEPT AS ITS DIFF (2026-11-19, the editor, on the dress
+    runbook's: a flagged difference could not be traced, the file before the reassembly being kept
+    nowhere). Writes PATH (create-only), a TSV «kind, before, after»: «redated» a line changed in place (the same fact,
+    its date or labels new), «new» a line with no old form (e.g. a «kun:» fact rotated to another person), «gone» an old
+    line with no new form (e.g. dropped by scope or the dedupe). The removed lines are all there, so the file before
+    can be rebuilt from the file after. -> (changed, redated, new, gone); «changed» as the check counts it (lines new or
+    changed)."""
+    b = collections.Counter(before_text.split("\n")); a = collections.Counter(after_text.split("\n"))
+    removed = list((b - a).elements()); added = list((a - b).elements())
+    pool = collections.defaultdict(list)
+    for l in removed: pool[_diff_key(l)].append(l)
+    rows = []
+    for l in added:
+        k = _diff_key(l)
+        if pool.get(k): rows.append(("redated", pool[k].pop(0), l))
+        else: rows.append(("new", "", l))
+    rows += [("gone", l, "") for v in pool.values() for l in v]
+    with open(path, "x", encoding="utf-8") as fh:
+        fh.write("kind\tbefore\tafter\n")
+        for r in rows: fh.write("\t".join(x.replace("\t", " ") for x in r) + "\n")
+    c = collections.Counter(r[0] for r in rows)
+    return len(added), c["redated"], c["new"], c["gone"]
+
 def after_undated_written(source, tag):
     """--after-undated-written TAG (2026-10-18): after `apply --write`, the reassembly and the harvest; the facts file's
     changed lines against the date rows written (any other is the register's, an intervention's, or a row that took a line
     it should not have: the runbook, step 10c); the page look's brief (tag TAGp) and its workflow's arguments; and the
-    undated pass's lines appended to the batch's review document, if there is one."""
+    undated pass's lines appended to the batch's review document, if there is one. The reassembly's diff is kept in
+    dowse/<source>/reassembly-diff-TAG.tsv (reassembly_diff), and the check names its three kinds."""
     D = os.path.join(G, "dowse", source); T = os.path.join(ROOT, "tools"); me = os.path.abspath(__file__)
     logp = os.path.join(D, f"after-undated-written-{tag}.log")
     if os.path.exists(logp): sys.exit(f"refusing: {os.path.relpath(logp, ROOT)} exists")
@@ -1749,11 +2143,13 @@ def after_undated_written(source, tag):
     prev = os.path.join(D, f"after-undated-{tag}.log")
     rows_n = sum(int(x) for x in re.findall(r"^date rows: (\d+)", open(prev, encoding="utf-8").read(), re.M)) if os.path.exists(prev) else None
     fp = os.path.join(G, "profiles", "by-source", f"{source}-dowse.md")
-    before = collections.Counter(open(fp, encoding="utf-8").read().split("\n"))
+    dp = os.path.join(D, f"reassembly-diff-{tag}.tsv")
+    if os.path.exists(dp): log.close(); os.remove(logp); sys.exit(f"refusing: {os.path.relpath(dp, ROOT)} exists")
+    before_text = open(fp, encoding="utf-8").read()
     run("w1, reassemble", [me, source, "--replace"])
+    changed, redated, new, gone = reassembly_diff(before_text, open(fp, encoding="utf-8").read(), dp)   # lines new or changed
     if NO_HARVEST: print("--  w2, the harvest: left to the chain")
     else: run("w2, the harvest", [os.path.join(T, "harvest-facts.py"), "--quiet"])
-    changed = sum((collections.Counter(open(fp, encoding="utf-8").read().split("\n")) - before).values())   # lines new or changed
     ul = os.path.join(G, "profiles", "build", f"UNDATED-{tag.rstrip('p')}-{source}.tsv")   # the source's own (d7), else the
     if not os.path.exists(ul): ul = os.path.join(G, "profiles", "build", f"UNDATED-{tag}.tsv")   # shared one of earlier runs
     if tag.endswith("p"):   # the page look's own run: no list of its own and no page look after it (2026-10-18)
@@ -1766,7 +2162,8 @@ def after_undated_written(source, tag):
         page = undated_workflow(source, f"{tag}p", up, page=True)
     log.close()
     check = (f"{changed} lines of the facts file changed by the reassembly, against {rows_n} date rows"
-             + ("" if rows_n is None or changed == rows_n else "  ⚠ the counts differ: see the runbook, step 10c"))
+             + ("" if rows_n is None or changed == rows_n else "  ⚠ the counts differ: see the runbook, step 10c")
+             + f" ({redated} redated in place, {new} new, {gone} gone: {os.path.relpath(dp, ROOT)})")
     bp = os.path.join(D, f"BATCH-REVIEW-{re.sub(r'p$', '', tag)}.md")
     if os.path.exists(bp):
         with open(bp, "a", encoding="utf-8") as fh: fh.write(f"- written ({tag}): {check}\n- the page look: {page}\n")
@@ -1810,6 +2207,8 @@ def main():
     ap.add_argument("--iv-ids", action="store_true", help="T1 TRIAL: re-attach each intervention by its anchor's sentence in the text (fact-ids), the words only within it")
     ap.add_argument("--iv-note", action="store_true", help="T1 TRIAL: a note by its own words and kind (Fable's rule, 2026-10-18)")
     ap.add_argument("--iv-compare-out", metavar="FILE", help="with --iv-compare: write the whole comparison, unshortened, to FILE (create-only)")
+    ap.add_argument("--iv-lines", action="store_true", help="r12: on by default since 2026-12-08 (kept for older commands)")
+    ap.add_argument("--no-iv-lines", action="store_true", help="r12 off: the cited line not used to choose among the word rule's lines")
     ap.add_argument("--iv-place", action="store_true", help="T1: re-attach each intervention by its anchor's place in the text: an overlapping anchor, else the window's best by words, else the word rule")
     ap.add_argument("--iv-compare", type=int, default=0, metavar="N", help="T1: the sentence rule's choices against the word rule's, counted, and N of each kind of difference; use with --dry-run")
     ap.add_argument("--show-drops", action="store_true", help="print each line dropped as a duplicate or an exact repeat")
@@ -1820,8 +2219,9 @@ def main():
     ap.add_argument("--after-readers", metavar="TAG", help="D6c steps 6–9 in one command (2026-10-17): file the returns of "
                     "agents-TAG.tsv, register the interventions, set «returns», prune, extend anchors, assemble, compare, "
                     "check and harvest; a summary printed, every output in dowse/<source>/after-readers-TAG.log; stops at the first failure")
-    ap.add_argument("--from", dest="frm", default="", metavar="STEP", help="with --after-readers: resume at a step (6, 6b, 7a, 7b, 7c, 7d, 7e, 8a, 8a2, 8a3, 8, 8b, 9a, 9b, 9b2, 9b3, 9c)")
-    ap.add_argument("--until", default="", metavar="STEP", help="with --after-readers: stop after a step (8b: a batch's sources side by side, then one harvest; 2026-10-23)")
+    ap.add_argument("--from", dest="frm", default="", metavar="STEP", help="with --after-readers: resume at a step (6, 6b, 7a, 7b, 7c, 7d, 7e, 8a, 8a2, 8a3, 8, 8b, 8c, 9a, 9b, 9b2, 9b3, 9c)")
+    ap.add_argument("--until", default="", metavar="STEP", help="with --after-readers: stop after a step (8c by hand, 8b in the chain, which folds itself: a batch's sources side by side, then one harvest; 2026-10-23)")
+    ap.add_argument("--no-fold", action="store_true", help="with --after-readers: step 8c, the fold (the names ungarbled, 10e), left out")
     ap.add_argument("--after-dedupe", nargs="+", metavar=("TAG", "RUN"), help="after the dedupe reader's workflow: TAG, its run id, "
                     "and any other run ids of the batch for the cost line: file, rows, accept (P4), reassemble, harvest, and the "
                     "batch's review document, dowse/<source>/BATCH-REVIEW-TAG.md, and the undated pass's brief and workflow arguments (2026-10-18)")
@@ -1831,20 +2231,33 @@ def main():
                     "the changed lines against the date rows, the page look's brief (TAGp) and its workflow arguments (2026-10-18)")
     ap.add_argument("--no-harvest", action="store_true", help="with --after-dedupe or --after-undated-written: no harvest, "
                     "dowsed list or published pages; the harvest chain (tools/harvest-chain.py) harvests once for its stage")
+    ap.add_argument("--relined-ok", action="store_true", help="assemble a source held in dowse/chains/RELINED-HOLDS.tsv (only "
+                    "once its re-lining is carried into its settings: the dress runbook's build debt (h))")
     a = ap.parse_args()
+    # THE RE-LINED SOURCES HELD (2026-12-02 23:5x, Ezri; the editor: do step 2 and then step 3, because nobody knows when the next reassembly will come): 46 facts files were re-lined after their returns were filed (the recupel redowses' moves onto re-scrubbed
+    # text), and that is not in their settings, so a reassembly from the returns would put the old line numbers back and drop
+    # edits made in the files (49,179 locators, about 1,500 fact texts; scratch c10_drift.py). Refused, every route, until
+    # the re-lining is in the source's settings and its row is taken out; a dry run still runs
+    hp = os.path.join(G, "dowse", "chains", "RELINED-HOLDS.tsv")
+    if os.path.exists(hp) and not a.relined_ok and not a.dry_run:
+        held = {l.split("\t")[0].strip() for l in open(hp, encoding="utf-8") if l.strip() and not l.startswith(("#", "source\t"))}
+        if a.source in held:
+            sys.exit(f"refusing: {a.source} is held in dowse/chains/RELINED-HOLDS.tsv (the dress runbook's build debt (h)): its facts "
+                     "file was re-lined after its returns were filed, and a reassembly would undo that; --relined-ok only once the "
+                     "re-lining is in its settings")
     global NO_HARVEST; NO_HARVEST = a.no_harvest
     if a.after_undated: return after_undated(a.source, *a.after_undated)
     if a.after_undated_written: return after_undated_written(a.source, a.after_undated_written)
     if a.after_dedupe:
         if len(a.after_dedupe) < 2: sys.exit("refusing: --after-dedupe TAG RUN [RUN …]")
         return after_dedupe(a.source, a.after_dedupe[0], a.after_dedupe[1], a.after_dedupe[2:], a.frm)
-    if a.after_readers: return after_readers(a.source, a.after_readers, a.frm, a.until)
+    if a.after_readers: return after_readers(a.source, a.after_readers, a.frm, a.until, a.no_fold)
     if a.first_config:   # 2026-11-11: a first dowse's settings ahead of its chain, so its fixes can go in first
         ag = os.path.join(G, "dowse", a.source, f"agents-{a.first_config}.tsv")
         rets = [os.path.basename(l.split("\t")[1].strip()) for l in open(ag, encoding="utf-8") if l.strip() and not l.startswith("#") and "\t" in l]
         if os.path.exists(os.path.join(G, "dowse", a.source, "facts-config.json")): sys.exit("refusing: facts-config.json exists")
         print(first_config(a.source, a.first_config, rets)); return 0
-    global BARE_COVER, IV_IDS, IV_PLACE, IV_COMPARE, IV_NOTE; BARE_COVER = a.bare_cover; IV_IDS = a.iv_ids; IV_PLACE = a.iv_place; IV_COMPARE = a.iv_compare; IV_NOTE = a.iv_note
+    global BARE_COVER, IV_IDS, IV_PLACE, IV_COMPARE, IV_NOTE, IV_LINES; BARE_COVER = a.bare_cover; IV_IDS = a.iv_ids; IV_PLACE = a.iv_place; IV_COMPARE = a.iv_compare; IV_NOTE = a.iv_note; IV_LINES = not a.no_iv_lines
     if a.key_replace_lines:   # 2026-10-15, the Fable review 1: an entry is applied only to the return it names
         D = os.path.join(G, "dowse", a.source); cp = os.path.join(D, "facts-config.json")
         cfg = json.load(open(cp, encoding="utf-8")); texts = {r: open(os.path.join(D, r), encoding="utf-8").read() for r in cfg["returns"]}
@@ -1918,7 +2331,10 @@ def main():
         print(f"{len(add)} interventions added to {os.path.relpath(rp, ROOT)} ({len(keys)} in all); {filled} older rows given their line's key"); return
     text, rows, dropped, bad, notes = assemble(a.source)
     if notes.get("iv_attached") or notes.get("iv_unmatched"):
-        print(f"interventions: {len(notes['iv_attached'])} re-attached to a line that lacked them; {len(notes['iv_unmatched'])} found no line")
+        print(f"interventions: {len(notes['iv_attached'])} re-attached to a line that lacked them; {len(notes['iv_unmatched'])} found no line"
+              f" (by their line's key {IV_KEYED[0]}, older rows of a keyed note {IV_KEYED[1]}, to the other rules {len(IV_CMP)})")
+        if IV_LINES: print(f"  r12, the cited line: {IV_LN[0]} placed by it; {IV_LN[1]} with no «l. N» in the committed file; {IV_LN[2]} with no line within {IV_LW}"
+                           f"; items whose line numbers moved, left to the words: {len(notes.get('iv_moved', []))}")
         if a.show_interventions:
             for line, add, anchor, origin, *_ in notes["iv_attached"][:a.show_interventions]:
                 print(f"  ATTACHED {add[:100]}\n     from anchor «{anchor[:70]}» ({origin})\n     to {line}")
@@ -1963,11 +2379,20 @@ def main():
         for l, why in notes["dropped"]:
             if "duplicate" in why or "exact repeat" in why: print(f"  DROPPED ({why[:60]}): {l}")
     out = os.path.join(G, "profiles", "by-source", f"{a.source}-dowse.md")
-    tc = collections.Counter(x for r in rows for x in re.findall(r"\[(A|B|C|G|L|V|BIO|X|\?)\]", r[2].split(" · ")[-2]))
+    # (every tag: the old list, A|B|C|G|L|V|BIO|X|?, had left ELD, KOM, AS and KAR out of every log; 2026-11-28)
+    tc = collections.Counter(x for r in rows for x in re.findall(r"\[([A-Z]+|\?)\]", r[2].split(" · ")[-2]))
     print(f"{len(rows)} lines; dropped {dict(dropped)}; themes {dict(tc)}; unreadable lines {len(bad)}; "
           f"broken lines joined {len(notes['joined'])}; locator items written as their keys {notes.get('keyed', 0)}")
     for ret, head, tail in notes["joined"]: print(f"  JOINED in {ret}: «{head}» + «{tail}»")
+    if notes.get("presence_only"):
+        po = notes["presence_only"]
+        print(f"  PRESENCE ONLY lines marked (ledger {PO.table()[0]}): {po['lines']}; «{PO.READING}» {po['reading mark']}, "
+              f"«{PO.SECONDARY}» {po['Posta Mundi']}, locators reaching other items too {po['mixed locators']}")
     if notes.get("saying"): print("  dated by the saying («saying_dates»): " + ", ".join(f"{d} {n}" for d, n in sorted(notes["saying"].items())))
+    if notes.get("dup_page_kept"):
+        print(f"  KEPT, a «duplicate» row matched by its page alone while its own line stands (the page fallback not used): {len(notes['dup_page_kept'])}")
+        for l, row in notes["dup_page_kept"][:20]: print(f"    {row}  ⟵  {l[:150]}")
+    if notes.get("derived_year"): print(f"  dated by the work cited («derivita ↤ …», «derivation_years»): {sum(notes['derived_year'].values())}: " + ", ".join(f"{d} {n}" for d, n in sorted(notes["derived_year"].items())))
     if notes.get("saying_moved"):
         print("  the source's own «juĝo» dated by the matter, moved to the saying: " + ", ".join(f"{d} {n}" for d, n in sorted(notes["saying_moved"].items())))
     if notes.get("interpretdato"):
@@ -1980,6 +2405,10 @@ def main():
         if nd: print("    left, no issue date, at: " + "; ".join(f"{x} ×{n}" if n > 1 else x for x, n in nd.most_common(12)))
     if notes.get("interpretdato_derived"):
         print("  ⟦interpretdato⟧ on a derived author's «interpreto»: " + ", ".join(f"{d} {n}" for d, n in sorted(notes["interpretdato_derived"].items())))
+    if notes.get("kalk"): print(f"  a date row's «kalkulite» reason written into its line: {len(notes['kalk'])} (build debt r5)")
+    if notes.get("trail_q"):
+        print("  A HEAD'S TRAILING INITIALS AS ITS QUALIFIER (the surname a head of this source): "
+              + "; ".join(f"{k} ×{v}" for k, v in notes["trail_q"].most_common()))
     if notes.get("bare"): print("  NEWLY OUT BY --bare-cover (a qualified row, no namesake): " + ", ".join(f"{w} {n}" for w, n in sorted(notes["bare"].items())))
     elif BARE_COVER: print("  --bare-cover: no line newly out")
     uc = notes.get("unconfirmed")
@@ -1998,6 +2427,8 @@ def main():
     used_rl = sum(1 for rl in json.load(open(os.path.join(G, "dowse", a.source, "facts-config.json"), encoding="utf-8")).get("replace_lines", []))
     if used_rl: print(f"«replace_lines»: {used_rl} entries in the settings")
     if notes.get("redowsed"): print("«redowsed_pages»: " + "; ".join(f"{v} {k}" for k, v in notes["redowsed"].items()))
+    if notes.get("twin_key_kept"): print(f"a fix's line kept from its twin's drop key: {len(notes['twin_key_kept'])}")
+    if notes.get("replace_lnum"): print(f"«replace_lines» matched with a stale «l. K» set aside: {len(notes['replace_lnum'])} (the line's own «l. K» written)")
     sn = list(dict.fromkeys(notes.get("scope", [])))   # a line stripped before and after the interventions, once
     if sn:
         print(f"  scope notes taken off {len(sn)} lines ({sum(1 for x in sn if not x[4])} lost their ⚠ with them; "

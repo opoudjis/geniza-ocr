@@ -80,5 +80,10 @@ def folded_line(ns, line_of):
     f = FL.fields(line_of(ns[0]))
     ys = sorted({y for n in ns for y in re.findall(r"\b1[89]\d\d\b|\b20[0-2]\d\b", (FL.fields(line_of(n)) or {}).get("date", ""))})
     span = f"{ys[0]}–{ys[-1]}" if len(ys) > 1 else (ys[0] if ys else "—")
-    return (", ".join(f"L{n}" for n in ns) + f" (faldite de ilo: {len(ns)} anoncoj pri vendo de la sama verko): " + span + " · "
+    # each L with its own date (2026-12-08, the smelt runbook's batch 10 (c), build debt m18: the folded notice listed its L numbers
+    # without their dates, so the writer could not date the first or the last notice)
+    def dated(n_):
+        d = re.sub(r"[*\[\]]", "", (FL.fields(line_of(n_)) or {}).get("date", "")).strip()
+        return f"L{n_} ({d})" if d else f"L{n_}"
+    return (", ".join(dated(n_) for n_ in ns) + f" (faldite de ilo: {len(ns)} anoncoj pri vendo de la sama verko): " + span + " · "
             + f["kind"] + " · ekz.: " + f["fact"])

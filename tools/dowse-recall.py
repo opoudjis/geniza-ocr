@@ -166,9 +166,20 @@ def parts_prep(a):
            "--partial", f"the recall sample (the runbook, step 11): a second reading of parts {','.join(map(str, pick))}, blind to the first"]
     if a.readers_file: cmd += ["--readers-file", a.readers_file]   # a redowse's stage (the option's note, in main)
     if a.context: cmd.append("--context")
+    if a.config: cmd += ["--config", a.config]   # a dated config (the dowse runbook's build debt of 2026-11-10; Miles, 2026-12-08)
     import subprocess
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode: sys.exit(f"refusing: the brief filler stopped:\n{(p.stdout + p.stderr)[-1500:]}")
+    # NO PART WITHOUT ITS BRIEF (2026-12-08): a part whose texts are in a dated config (Esperanto (UEA): readers 1–268 in
+    # brief-config-2026-10-30u.json) got no brief from the default config, and nothing said so; now refused, before the
+    # recall file is written
+    lost = [k for k in pick if not os.path.exists(os.path.join(D, f"facts-brief-{rtag}-{k}.md"))]
+    if lost:
+        dated = sorted(os.path.basename(x) for x in glob.glob(os.path.join(D, "brief-config-*.json")))
+        sys.exit(f"refusing: no brief for part(s) {', '.join(map(str, lost))} after the filler ran"
+                 + (f"; this source has dated configs ({', '.join(dated)}): fill those parts with the filler's own command,"
+                    f" --only {','.join(map(str, lost))} --config <the dated config>, or rerun with --config" if dated else "")
+                 + f"; the recall file is not written")
     readers = [{"label": f"geniza/dowse/{a.source}/facts-return-{rtag}-{k}.md", "agentType": "file-reader-writer",
                 "prompt": f"Legu la briefon ĉe {D}/facts-brief-{rtag}-{k}.md kaj sekvu ĝin ĝis la fino."} for k in pick]
     open(out, "x", encoding="utf-8").write(
@@ -242,6 +253,7 @@ def main():
     # reading would be given other pages under the same numbers
     ap.add_argument("--readers-file", default="", help="parts: the stage's readers file (redowse-readers-<tag>.txt), passed to the brief filler")
     ap.add_argument("--context", action="store_true", help="parts: the stage's marked context pages, as the redowse's own briefs had (--context)")
+    ap.add_argument("--config", default="", help="parts: a dated config (a name in dowse/<source>/, or a path), passed to the brief filler; a drawn part left without a brief is refused either way")
     ap.add_argument("--ranges", help="whole chapters or sections, «45-50,70-79»"); ap.add_argument("--stage-date", default="2026-10-14")
     ap.add_argument("--write", action="store_true", help="compare: the full report to dowse/<source>/recall-compare-<tag>.md "
                     "(create-only), only the rates on screen; so no shell redirect is needed (the editor, 2026-10-15)")

@@ -226,6 +226,12 @@ def prep(tag, args):
             for r in csv.DictReader(open(os.path.join(D, f"port-rows-{t2}.tsv"), encoding="utf-8"), delimiter="\t"):
                 excl.add((r["file"], r["text"]))
     reg, rows = register()
+    # --rows FILE (2026-12-08, the lost-lines pass; the editor 20:0x): the lines of a TSV (file, line, person, item,
+    # page, text), handed out as «kept, no twin» though the register in force keeps them out: the lost lines the r20 trial
+    # found, which a fresh register would have brought back whole (the editor 14:4x: kept out until this pass)
+    if "--rows" in args:
+        reg = args[args.index("--rows") + 1]
+        rows = [dict(r, status="kept, no twin") for r in csv.DictReader(open(reg, encoding="utf-8"), delimiter="\t")]
     todo = [r for r in rows if r["status"] == "kept, no twin" and (r["file"], r["text"]) not in excl]
     if "--retry" in args:
         # the lines an earlier tag's legiloj sent back for want of the page, or did not return: the whole page now

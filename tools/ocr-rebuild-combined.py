@@ -78,6 +78,12 @@ def main():
     # this item only; failure map R112): Dulichenko 1990 prints Latin and Cyrillic on one line; its ABBYY layer reads both, and our
     # one-model readings turn one into garbage of the other. The 90% guard below still applies, and our readings stay in the search.
     LAYER_PREFERRED = {"dulichenko-1990-mezhdunarodnye-vspomogatelnye-yazyki"}
+    # A RUSSIAN BOOK KEEPS ITS RUSSIAN READING AS THE PREFERRED TEXT (the editor, 2026-12-04 11:1x,, an exception to
+    # the editor had ruled that Latin-script readings take precedence, since these are Esperanto publications below, these two items only): cupel 26b's two Russian books,
+    # declared Russian first at C5 (2026-12-03 13:2x); their Latin reading is the Esperanto model's misread of the Cyrillic.
+    # The stems on disk are their UTF-8 names read as Latin-1, so they are written here in Cyrillic and encoded so.
+    RUSSIAN_PREFERRED = {s.encode("utf-8").decode("latin-1")
+                         for s in ("Международная_миссия_волапюка_1891", "Бик_Отзывы_реферат")}
     # A LISTED PAGE KEEPS THE PLAIN READING (the same word; tools/ocr-entry-pages.py): a numbered list whose column readings
     # part the numbers from their entries; those readings join the search text only
     plain_list = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(a.root))), "ocr", "method", "PLAIN-OVER-COLUMNS.tsv")
@@ -96,6 +102,36 @@ def main():
 
     def realwords(t):
         return sum(1 for x in RW.findall(t) if x.lower() in LEXW)
+
+    # A COLUMN RE-READ DISPLACES A SECOND-MODEL MERGE ONLY WHERE IT READS THE ITEM'S LANGUAGES NO WORSE (2026-12-01, cupel26a,
+    # failure map R159; the editor 09:0x). The column passes read
+    # with `deu` (rounds 1-2, blocks) or the batch's LANGS (gutter) and were kept against the conversion's reading, never
+    # against the merge: *O jazyce mezinárodním*'s Czech merge (0.90 on Czech ∪ Esperanto) lost to a `deu` column reading
+    # (0.44) on 31 pages; about 2,520 merged pages corpus-wide so. Now a `.cols`, `.blocks` or `.gutter` re-read replaces a
+    # merge only where its share of 3+-letter words in Esperanto ∪ the item's declared languages ∪ the merge's language is no
+    # lower than the merge's; otherwise the merge stands and the re-read is APPENDED to the SEARCH text («+cols-held» …).
+    # Either reading under 30 such words: the re-read stands, as before.
+    import ocr_text_languages as TL
+    LEXDIR_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lexicons")
+    CODE2NAME = {"fra": "french", "deu": "german", "ces": "czech", "pol": "polish", "cat": "catalan", "nld": "dutch",
+                 "spa": "spanish", "swe": "swedish", "ita": "italian", "dan": "danish", "est": "estonian", "eng": "english",
+                 "slk": "slovak", "por": "portuguese", "hun": "hungarian", "fil": "tagalog"}
+    _LX = {}
+
+    def lexset(name):
+        if name not in _LX:
+            p = os.path.join(LEXDIR_, name + ".txt")
+            _LX[name] = ({x.strip().lower() for x in open(p, encoding="utf-8", errors="ignore") if x.strip()}
+                         if os.path.exists(p) else set())
+        return _LX[name]
+
+    def lang_share(path, names):
+        ws = [x.lower() for x in RW.findall(open(path, encoding="utf-8", errors="ignore").read())]
+        if len(ws) < 30:
+            return None
+        return sum(1 for x in ws if any(x in lexset(nm) for nm in names)) / len(ws)
+
+    ARBLANG = re.compile(r"\.([a-z]{3}(?:\+[a-z]{3})*)\.arb(?:\.[^.]+)?\.txt$")
 
     corpora = sorted({c for c, _ in win})
     changed = tally = 0
@@ -117,6 +153,12 @@ def main():
                     if p["verdict"] == "accept"
                     and os.path.exists(os.path.join(d, f"page-{p['page']:04d}.rus.txt"))}
                    if os.path.exists(rj) else set())
+        # RUSSIAN_PREFERRED's mixed pages (the editor 2026-12-04 11:2x,: the 1891 grammar's pages, Volapük in Latin beside
+        # Russian): the PREFERRED text takes the Russian reading there too; the SEARCH text is unchanged («never swapped»)
+        mixed_rus = ({p["page"] for p in json.load(open(rj, encoding="utf-8"))["pages"]
+                      if str(p["verdict"]).startswith("mixed")
+                      and os.path.exists(os.path.join(d, f"page-{p['page']:04d}.rus.txt"))}
+                     if corpus in RUSSIAN_PREFERRED and os.path.exists(rj) else set())
         for n in sorted(pages):
             plain = (corpus, n) in PLAIN
             w = None if plain else win.get((corpus, n))
@@ -136,10 +178,30 @@ def main():
             # A SECOND-MODEL MERGE (tools/ocr-second-model.py) for THIS page's chosen reading
             #   replaces it — never a merge made with a reading that is no longer chosen.
             arb, chain = SM.best_merge(pages[n][:-len(".txt")], recipe)
+            merge_src, merge_names, held = None, None, []    # R159: the merge a column re-read must read no worse than
             if arb:
                 src, recipe = arb, recipe + "+" + "+".join(chain)
+                merge_src = arb
             elif emended_tl:
                 recipe += "+emended"
+
+            # A PAGE A COMMITTED LINE QUOTES KEEPS THE RE-READ ITS READERS READ (2026-12-01, failure map R162; the editor 13:4x,
+            # the editor approved going ahead with the repair): R159 put the merge back over the column re-read on pages whose dowse lines quote the re-read
+            # (4,570 lines on 1,379 pages); `page-NNNN.cited-reread`, written by tools/ocr-cited-reread.py, restores the rule
+            # before R159 on that page alone (the re-read displaces the merge), and the merge goes to the SEARCH text («+merge-kept»)
+            cited_reread = os.path.exists(pages[n][:-len(".txt")] + ".cited-reread")
+
+            def displaces(reread):
+                """R159: may this column re-read replace the merge? (always, where no merge was chosen, or the page is cited)"""
+                nonlocal merge_names
+                if not merge_src or cited_reread:
+                    return True
+                if merge_names is None:
+                    m_ = ARBLANG.search(os.path.basename(merge_src))
+                    merge_names = {"esperanto"} | set(TL.languages(corpus) or ()) | (
+                        {CODE2NAME[c] for c in m_.group(1).split("+") if c in CODE2NAME} if m_ else set())
+                a_, b_ = lang_share(merge_src, merge_names), lang_share(reread, merge_names)
+                return a_ is None or b_ is None or b_ >= a_
             # A RUSSIAN page (`tools/ocr-russian-pages.py`: Cyrillic that the Esperanto model misread
             # as Latin letters, re-read with the Russian model and ACCEPTED page by page in
             # `RUSSIAN.json`) takes the Russian reading whole. Blind look 2026-09-26: of 30 accepted
@@ -160,20 +222,29 @@ def main():
             # measure psm 3 first): psm 3, written only where it reads the columns apart and is no worse; outranks the re-OCR it replaces.
             cols = pages[n][:-len(".txt")] + ".cols.txt"
             if os.path.exists(cols) and n not in russian and not plain:
-                src, recipe = cols, "cols"
+                if src == merge_src and not displaces(cols):
+                    held.append(("cols", cols))
+                else:
+                    src, recipe = cols, "cols"
             # THE LAYOUT CUT BY TESSERACT'S BLOCKS (`page-NNNN.blocks.txt`, tools/ocr-reocr-best.py blocks, 2026-10-18): where
             # psm 3 was refused, its blocks read one by one; written only where no worse, so it stands where `.cols` does not
             blocks = pages[n][:-len(".txt")] + ".blocks.txt"
             if os.path.exists(blocks) and n not in russian and not plain:
-                src, recipe = blocks, "blocks"
+                if src == merge_src and not displaces(blocks):
+                    held.append(("blocks", blocks))
+                else:
+                    src, recipe = blocks, "blocks"
             # THE GUTTER CUT (`page-NNNN.gutter.txt`, tools/ocr-gutter-cut.py, C7c.2b, 2026-10-27, the editor «hold, recut, build
             # the bloody thing»): a page in columns cut at its gutters band by band, each column read top to bottom; written only
             # where no worse; outranks the column and block re-reads it was made to replace (the Revuo's blocks read alternately)
             gutter = pages[n][:-len(".txt")] + ".gutter.txt"
             gutter_prev = None
             if os.path.exists(gutter) and n not in russian and not plain:
-                gutter_prev = src                            # the reading it replaces: appended to the SEARCH text (below)
-                src, recipe = gutter, "gutter"
+                if src == merge_src and not displaces(gutter):
+                    held.append(("gutter", gutter))
+                else:
+                    gutter_prev = src                        # the reading it replaces: appended to the SEARCH text (below)
+                    src, recipe = gutter, "gutter"
             # A FRAKTUR RE-READ (`page-NNNN.frk.txt`, tools/ocr-reocr-best.py fraktur, 2026-10-18, the editor «if they are open,
             # then surely they need to be rsolved»): a German page in Fraktur read with frk+deu; outranks the column re-read.
             frk = pages[n][:-len(".txt")] + ".frk.txt"
@@ -215,7 +286,14 @@ def main():
             # PREFERRED text keeps the Latin reading, and PREFERRED.tsv names the Russian file as the second script.
             # A single text with both scripts in place is the ideal, not yet built.
             second_script = ""
-            if recipe in ("rus", "orus"):
+            if recipe in ("rus", "orus") and corpus in RUSSIAN_PREFERRED:
+                pref_recipe = recipe + " (Russian primary)"   # RUSSIAN_PREFERRED (above): the Russian reading stays
+            elif n in mixed_rus and recipe not in ("vision", "ruled", "hand"):
+                rsrc = RR.russian_reading_path(pages[n])
+                pref_base = open(rsrc, encoding="utf-8", errors="ignore").read()
+                pref_recipe = ("orus" if rsrc.endswith(".orus.txt") else "rus") + " (Russian primary, mixed page)"
+                pref_src, second_script = rsrc, os.path.basename(src)
+            elif recipe in ("rus", "orus"):
                 pref_base = open(latin_src, encoding="utf-8", errors="ignore").read()
                 pref_recipe, pref_src, second_script = latin_recipe + " (Latin primary)", latin_src, os.path.basename(src)
             # A HAND-KEYED ADDITION (`page-NNNN.hand-add.txt`): the editor typed only the part of
@@ -254,9 +332,25 @@ def main():
             if recipe.split("+")[0] == "gutter" and gutter_prev and os.path.exists(gutter_prev):
                 text = text.rstrip("\n") + "\n" + open(gutter_prev, encoding="utf-8", errors="ignore").read()
                 recipe += "+gutter-prev"
-            for kind in ("frk", "cols"):
+            # R162: on a cited page whose re-read displaced the merge, the merge kept in the SEARCH text (the gutter's own
+            # «gutter-prev» already carries it where the gutter replaced the merge itself)
+            if (cited_reread and merge_src and src != merge_src and os.path.exists(merge_src)
+                    and not (recipe.split("+")[0] == "gutter" and gutter_prev == merge_src)):
+                text = text.rstrip("\n") + "\n" + open(merge_src, encoding="utf-8", errors="ignore").read()
+                recipe += "+merge-kept"
+            # «local» (2026-11-16, tools/ocr-reocr-best.py local): a page read again under a local threshold, small print on
+            # tinted paper that Tesseract's own binarisation loses (the Revuo 1904's wrappers), appended like the others
+            # R159: the column re-reads a merge held off (they read the item's languages worse), APPENDED to the SEARCH text
+            # only, where the page's reading is still that merge (not where a later rank, Fraktur, vision, ruled or hand, took it)
+            if src == merge_src:
+                for kind, hp in held:
+                    text = text.rstrip("\n") + "\n" + open(hp, encoding="utf-8", errors="ignore").read()
+                    recipe += f"+{kind}-held"
+            for kind in ("frk", "cols", "local"):
                 ap_ = pages[n][:-len(".txt")] + f".{kind}-add.txt"
-                if os.path.exists(ap_) and recipe.split("+")[0] not in ("hand", "ruled"):
+                # not the frk-add where the page's own reading is now Fraktur (2026-11-16: a page refused once and kept on
+                # the second pass, the long s folded, would else carry the same Fraktur reading twice)
+                if os.path.exists(ap_) and recipe.split("+")[0] not in ("hand", "ruled") and not (kind == "frk" and recipe.split("+")[0] == "frk"):
                     t_ = open(ap_, encoding="utf-8", errors="ignore").read()
                     text = text.rstrip("\n") + "\n" + (t_.replace("ſ", "s") if kind == "frk" else t_)
                     recipe += f"+{kind}-add"

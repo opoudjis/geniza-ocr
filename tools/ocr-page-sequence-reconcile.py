@@ -43,7 +43,10 @@ def reader_numbers(paths):
             if len(c) < 3:
                 continue
             # [A-Za-z0-9]: an item named by its ÖNB id («13162CBF_iiif») was read as «CBF_iiif» (2026-10-30, cupel19c)
-            m = re.search(r"([A-Za-z0-9][\w.-]+)\s*/\s*(?:PDF\s*)?p\.?\s*0*(\d{1,4})\b", c[0])
+            # the whole cell first: an item named with spaces, brackets or a comma («Lingvo Libro LM 1934», «Por Francujo,
+            # per Esperanto») was read as its last word, so its readers' numbers were lost (2026-11-14, cupel24a, Miles)
+            m = (re.match(r"^\s*(.+?)\s*/\s*(?:PDF\s*)?p\.?\s*0*(\d{1,4})\s*$", c[0])
+                 or re.search(r"([A-Za-z0-9][\w.-]+)\s*/\s*(?:PDF\s*)?p\.?\s*0*(\d{1,4})\b", c[0]))
             n = re.match(r"^\s*(\d{1,4})\b", c[1])
             if m and n:
                 out[m.group(1)][int(m.group(2))] = int(n.group(1))

@@ -4,6 +4,9 @@ postprocessing; on the first measure, the clear garbles, with x's and figures in
 
     tools/name-ungarble.py measure FACTS-FILE… [--ido IDO-NAMES.tsv] [--tag TAG] [--write]
     tools/name-ungarble.py apply FACTS-FILE… [--tag TAG] (--review | --write)
+    tools/name-ungarble.py backlog SCORES-HEADS.tsv SCORES-LISTS.tsv --lo 0 --min 1 --pieces N --tag TAG   (2026-12-06)
+    tools/name-ungarble.py backlog-apply --tag TAG (--review | --write)                                   (2026-12-06)
+    tools/name-ungarble.py backlog-vision --tag TAG (--review | --write)                                  (2026-12-08)
 
 apply: the classes «transliteration», «ungarblable» and «near a head» as «rename» rows [OLD, qual, NEW, qual,
 «legita»] in each source's dowse/<source>/facts-config.json, one per head; the assembler (dowse-facts-assemble.py)
@@ -44,6 +47,7 @@ The next stage, once the measure is reviewed: the targets as «rename» rows in 
 tools/adresaro-numbers.py --apply writes them), then reassembly and harvest. Not built yet. Ezri."""
 import argparse, collections, csv, datetime, difflib, glob, itertools, os, re, sys, unicodedata
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import presence_only as PO   # the lower-confidence mark (2026-11-16)
 import factline as FL   # a line's own fields (the kind field for --lists, 2026-10-28)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
@@ -103,6 +107,43 @@ def surnames():
             m = re.match(r'"(.*)"(?:@[\w-]+)?\s*$', l.strip())
             if m: out.add(compact(m.group(1)))
     return out
+
+def roster_less_variants(roster, ratio=10, floor=20, attest=None):
+    """The roster less the labels that are one letter off a label with many times their lines (build debt r23, the dress
+    runbook l. 397: «a variant the harvest has made a profile of counts as "on the roster" and is never scored»: SKEEL-GJÖRLING,
+    THORSTEINSON beside THORSTEINSSON, 2026-12-06; 2026-12-08). A label of six letters or more whose profile has fewer than a
+    tenth of the lines of a label one edit away (that label 20 lines or more) counts for nothing as a roster entry, as the
+    garbled ones already do; it is then scored like any head, under every check the scoring has. Never dropped: a surname
+    Wikidata attests (ALBERTI beside ALBERTO, ASMUSSEN: real names, not variants; the first trial dropped 3,390 labels so),
+    and a feminine or masculine form of the larger label (ALEKSANDROVA)."""
+    lines = {}
+    for lab in set(roster.values()):
+        p = os.path.join(G, "profiles", lab + ".md")
+        try:
+            with open(p, encoding="utf-8") as fh: head = fh.read(600)
+        except OSError: continue
+        m = re.search(r"\*\*(\d+) faktoj", head)
+        if m: lines[lab] = int(m.group(1))
+    big = {compact(l): l for l, n in lines.items() if n >= floor}
+    index = collections.defaultdict(set)
+    for k in big:
+        index[k].add(k)
+        for i in range(len(k)): index[k[:i] + k[i + 1:]].add(k)
+    drop = {}
+    for lab, n in lines.items():
+        k = compact(lab)
+        if len(k) < 6 or k in big and lines[lab] >= floor: continue
+        if attest and k in attest: continue
+        cands = set(index.get(k, ()))
+        for i in range(len(k)): cands |= index.get(k[:i] + k[i + 1:], set())
+        for K in cands:
+            if K != k and lines[big[K]] >= ratio * max(n, 1) and distance(k, K, 1) <= 1 and not gender(k, K) and not gender(K, k):
+                drop[lab] = big[K]; break
+    if drop:
+        print(f"the roster less {len(drop)} labels one letter off a label with {ratio} times their lines (r23), e.g. "
+              + ", ".join(f"{l} ({lines[l]}) ~ {b} ({lines[b]})" for l, b in list(sorted(drop.items()))[:6]))
+    return {k: v for k, v in roster.items() if v not in drop}
+
 
 def harvest_aliases():
     """The harvest's own variant names (head as written → the head it is filed under): the names register's spellings,
@@ -256,6 +297,26 @@ def ocr_context(src, name, lists, most=3):
                         + [f"l. {i + 1}: {text[i].strip()}" for i in near]))
     return out
 
+def garbled_targets(paths):
+    """{compact form as read: {targets}} for every fold the scorings scored at 0 or more: the heads that are themselves read as
+    a garble of another (build debt r24, the dress runbook l. 398: «the +1 rule picks the commoner form as the target even where
+    it is itself a garble (RASCZI → RASEZI, both RAJCZY's, 2026-12-06u): a target that scores as a garble of a third head should
+    go to the backlog, not fold»; 2026-12-08)."""
+    out = collections.defaultdict(set)
+    for p in paths:
+        for r in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+            if float(r["score"]) >= 0 and r["target"]: out[compact(re.sub(r"\s*\(.*", "", r["as read"]))].add(r["target"])
+    return out
+
+
+def garble_of_third(gt, h, new):
+    """The third head a fold's target is itself scored as a garble of (not the fold's own head, not the target), or None."""
+    ch, cn = compact(re.sub(r"\s*\(.*", "", h)), compact(re.sub(r"\s*\(.*", "", new or ""))
+    for t3 in sorted(gt.get(cn, ())):
+        if compact(re.sub(r"\s*\(.*", "", t3)) not in (ch, cn): return t3
+    return None
+
+
 def apply_scored(paths, a):
     """apply-scored SCORES.tsv… --min 1 (--review | --write) --tag T (2026-10-30; the editor 16:3x, on the folds of tag
     2026-10-30l): every fold scored at --min or more, heads and list names
@@ -271,12 +332,21 @@ def apply_scored(paths, a):
         for r in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
             if float(r["score"]) >= a.min: best.setdefault((r["source"], r["as read"]), []).append((float(r["score"]), r["target"], os.path.basename(p)))
     per, left = collections.defaultdict(list), []
+    gt = garbled_targets(paths)
+    # THE CHAIN'S SOURCES ONLY (2026-12-08, Miles; build debt r26, the fold as a stage of tools/harvest-chain.py): scored over
+    # every facts file, since the targets are every file's heads, but written only into the configs of --sources, the
+    # sources the chain reassembles; another source's folds are counted and left to the next pass over every file
+    keep = {s.strip() for s in (getattr(a, "sources", None) or "").split(",") if s.strip()}
+    elsewhere = collections.Counter(src for (src, _h) in best if keep and src not in keep)
+    if keep: best = {k: v for k, v in best.items() if k[0] in keep}
     for (src, h), cands in sorted(best.items()):
         tgts = {t for _s, t, _p in cands}
         s = max(x[0] for x in cands)
         if len(tgts) > 1: left.append((src, h, s, " / ".join(sorted(tgts)), "two targets at the bar")); continue
         new = tgts.pop()
         if h in held: left.append((src, h, s, new, "an open vision request")); continue
+        t3 = garble_of_third(gt, h, new)
+        if t3: left.append((src, h, s, new, f"the target is itself read as a garble of {t3}: to the backlog (r24)")); continue
         m = re.match(r"(.+?)(?: \((.*)\))?$", h); name, q = m.group(1).strip(), (m.group(2) or "").strip()
         sig = compact(new) == compact(h) and all(len(w.strip(".")) <= 2 for w in re.split(r"[\s\-—]+", new) if w)
         if not new or (implausible(new) and not sig) or new == name: left.append((src, h, s, new, "no usable target")); continue
@@ -303,7 +373,9 @@ def apply_scored(paths, a):
                  + (f"**{sum(written.values())} «rename» rows marked «legita» written** into the sources' `facts-config.json`" if a.write else
                     f"**For review: nothing written.** {sum(written.values())} rows would be written")
                  + f"; {sum(had.values())} heads had a rename row already, left. Each line folded keeps «⟦nomo legita: OLD → NEW⟧» at its next "
-                 "assembly; to undo a fold, remove its row and reassemble.\n\n" + (f"No facts-config.json: {', '.join(nocfg)}\n\n" if nocfg else ""))
+                 "assembly; to undo a fold, remove its row and reassemble.\n\n" + (f"No facts-config.json: {', '.join(nocfg)}\n\n" if nocfg else "")
+                 + (f"Only the sources {', '.join(sorted(keep))} (`--sources`): {sum(elsewhere.values())} heads at the bar in "
+                    f"{len(elsewhere)} other sources left to the next pass over every file.\n\n" if keep else ""))
         fh.write("| score | source | head as read | folded to | from |\n|---:|---|---|---|---|\n")
         for src, folds in sorted(per.items()):
             for name, q, new, nq, s, frm in sorted(folds, key=lambda f: (-f[4], f[0])):
@@ -313,7 +385,8 @@ def apply_scored(paths, a):
             for src, h, s, t, why in sorted(left, key=lambda x: (x[4], x[0], x[1])): fh.write(f"| {s:+g} | {src} | {h} | {t} | {why} |\n")
     print(f"{sum(written.values())} rows {'written' if a.write else 'to write'} in {len([s for s in written if written[s]])} sources; "
           f"{sum(had.values())} had a row already; {len(left)} left (" + ", ".join(f"{k} {v}" for k, v in collections.Counter(x[4] for x in left).items())
-          + f"); {'missing config: ' + ', '.join(nocfg) if nocfg else 'every config found'} → {os.path.relpath(out, ROOT)}")
+          + f"); {'missing config: ' + ', '.join(nocfg) if nocfg else 'every config found'}"
+          + (f"; {sum(elsewhere.values())} at the bar in {len(elsewhere)} other sources, left" if keep else "") + f" → {os.path.relpath(out, ROOT)}")
 
 def apply(rows, a, out):
     """The folds as «rename» rows marked «legita», one per head, into each source's dowse/<source>/facts-config.json
@@ -879,12 +952,197 @@ def compare(old, new, out=None):
         with open(out, "x", encoding="utf-8") as fh: fh.write("\n".join(doc) + "\n")
     print(f"{len(B)} folds; {len(up)} newly at +1 or more, {len(down)} fallen below" + (f" → {os.path.relpath(out, ROOT)}" if out else ""))
 
+BACKLOG_V = {"SAMA": "OCR form", "ALIA": "keep apart", "DIVIDITA": "vision", "NECERTA": "left"}
+def _backlog_dir(tag): return os.path.join(G, "dowse", f"UNGARBLE-BACKLOG-{tag}")
+
+def backlog_brief(paths, a):
+    """backlog SCORES.tsv… --lo 0 --min 1 --pieces N --tag T (the dress runbook 10e, «Below +1, the backlog is reviewed by a
+    legilo periodically, at the end of a major phase … highest score first, each verdict lodged in the names register»; the
+    editor 2026-12-06 00:4x, at pass 1's end): every fold scored from --lo to below --min, highest
+    first, heads' file before the lists', less those the register already names (any row whose names hold the form as read)
+    and those a «rename» row already folds; written as N briefs for file-reader-writers, dowse/UNGARBLE-BACKLOG-<T>/
+    BRIEF-pNN.md, each fold with its features, a line of its target in the same source and the OCR at up to three of its
+    places, and ITEMS.tsv (id, score, kind, source, as read, target, features). Create-only. Ezri, 2026-12-06."""
+    import json
+    d = _backlog_dir(a.tag)
+    if os.path.exists(d): sys.exit("refusing: " + d + " exists")
+    named = set()
+    for l in open(os.path.join(G, "profiles", "NAMES-REGISTER.tsv"), encoding="utf-8"):
+        p = l.rstrip("\n").split("\t")
+        if l.startswith("#") or len(p) < 4: continue
+        for n in p[0].split(";"): named.add(fold(re.sub(r"\s*\(.*", "", n)).strip().lower())
+    folded = {}
+    rows, seen = [], set()
+    gt = garbled_targets(paths)
+    for p in paths:
+        kind = "list" if "-LISTS-" in os.path.basename(p) else "head"
+        for r in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+            s = float(r["score"])
+            # at or over the bar too, a fold whose target is itself read as a garble of a third head (r24): apply-scored leaves it
+            if not (a.lo <= s < a.min or (s >= a.min and garble_of_third(gt, r["as read"], r["target"]))): continue
+            src, h = r["source"], r["as read"]
+            if src not in folded:
+                cp = os.path.join(G, "dowse", src, "facts-config.json")
+                folded[src] = {x[0] for x in json.load(open(cp, encoding="utf-8")).get("rename", [])} if os.path.exists(cp) else set()
+            if h in folded[src] or fold(re.sub(r"\s*\(.*", "", h)).strip().lower() in named: continue
+            k = (src, h, r["target"])
+            if k in seen: continue
+            seen.add(k); rows.append((s, kind, r))
+    rows.sort(key=lambda x: (-x[0], x[1] != "head", x[2]["source"], x[2]["as read"]))
+    os.makedirs(d)
+    items = [(f"U{i}", s, kind, r) for i, (s, kind, r) in enumerate(rows, 1)]
+    with open(os.path.join(d, "ITEMS.tsv"), "x", encoding="utf-8") as fh:
+        fh.write("id\tscore\tkind\tsource\tas read\ttarget\ttarget form\tfeatures\n")
+        for u, s, kind, r in items:
+            fh.write("\t".join([u, f"{s:+g}", kind, r["source"], r["as read"], r["target"], r.get("target form", ""), r.get("features", "")]) + "\n")
+    n = max(1, a.pieces); per = -(-len(items) // n)
+    for pi in range(n):
+        part = items[pi * per:(pi + 1) * per]
+        if not part: break
+        ret = os.path.join(d, f"RETURN-p{pi + 1:02d}.md")
+        L = [f"# La malfermitaj kunfandoj de la nomoj, parto {pi + 1} el {n} ({a.tag})", "",
+             "## La briefo", "",
+             "Ĉiu ero sube estas nomo, kiel la OSR legis ĝin («Legita»), kaj la nomo, al kiu la ilo volus kunfandi ĝin (la «celo»). "
+             "La poentaro de la ilo estas sub +1, do ĝi ne kunfandis sen legilo. Juĝu el la OSR-teksto ĉe la lokoj kaj el la linio de la celo, "
+             "ĉu temas pri la sama persono, nur misa legaĵo (SAMA), pri alia persono kun simila nomo (ALIA), pri lokoj, el kiuj kelkaj estas "
+             "la celo kaj kelkaj alia persono (DIVIDITA), aŭ ĉu la teksto ne sufiĉas por decidi (NECERTA). Vera familia nomo, presita ĝuste, "
+             "ne estas misa legaĵo, eĉ se ĝi similas al la celo. Ne divenu: NECERTA estas bona respondo.", "",
+             f"Skribu per Write la dosieron {ret}: unu linio por ĉiu ero, en la ordo de la eroj, kun tri kampoj apartigitaj per TAB: "
+             "la numero (U…), la verdikto (SAMA, ALIA, DIVIDITA aŭ NECERTA), kaj la kialo en ne pli ol dudek vortoj. "
+             "La lasta linio estu «Fino.». Via fina mesaĝo estu nur la nombro de la eroj juĝitaj.", "", "## La eroj", ""]
+        for u, s, kind, r in part:
+            src, h = r["source"], r["as read"]
+            tf = r["target"].strip()
+            L.append(f"### {u} · {s:+g} · {'kapo' if kind == 'head' else 'nomo en listo'} · {src}")
+            L.append(f"- Legita: «{h}» (presite «{r.get('OCR form', '')}») → la celo: «{tf}» (presite «{r.get('target form', '')}»)")
+            if r.get("features"): L.append(f"- La trajtoj (la ilo): {r['features']}")
+            try:
+                fp = os.path.join(G, "profiles", "by-source", f"{src}-dowse.md"); ocr_context(src, h, kind == "list", 0)
+                byh = _FACTS[fp][1]; tl = byh.get(re.sub(r"\s*\(.*", "", tf).strip(), [])
+                if tl: L.append(f"- La celo en la sama fonto ({len(tl)} linioj), ekzemple: {(tl[0].get('fact') or '')[:200]}")
+            except Exception: pass
+            for loc, lines in ocr_context(src, h, kind == "list"):
+                L.append(f"- Loko {loc[:120]}:")
+                L += [f"    - {x[:220]}" for x in lines]
+            L.append("")
+        open(os.path.join(d, f"BRIEF-p{pi + 1:02d}.md"), "x", encoding="utf-8").write("\n".join(L) + "\n")
+    print(f"{len(items)} folds from {a.lo:+g} to below {a.min:+g} in {min(n, -(-len(items) // per) if items else 0)} briefs → {d}")
+
+def backlog_apply(a):
+    """backlog-apply --tag T (--review | --write): the readers' verdicts (RETURN-pNN.md) against ITEMS.tsv: SAMA a register
+    row «OCR form» (the form as read → the target, scoped to its source), ALIA a «keep apart» row, DIVIDITA a line of
+    VISION.tsv for the vision reads, NECERTA left; every row «proposed». --write appends the rows to
+    profiles/NAMES-REGISTER.tsv and writes APPLIED.md (create-only); --review prints only. Ezri, 2026-12-06."""
+    d = _backlog_dir(a.tag)
+    items = {r["id"]: r for r in csv.DictReader(open(os.path.join(d, "ITEMS.tsv"), encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE)}
+    verd, bad = {}, []
+    for f in sorted(glob.glob(os.path.join(d, "RETURN-p*.md"))):
+        for l in open(f, encoding="utf-8"):
+            p = l.rstrip("\n").split("\t")
+            if len(p) >= 2 and p[0] in items:
+                v = p[1].strip().upper()
+                if v not in BACKLOG_V: bad.append(l.strip()); continue
+                verd[p[0]] = (v, p[2].strip() if len(p) > 2 else "", os.path.basename(f))
+    missing = [u for u in items if u not in verd]
+    c = collections.Counter(v for v, _w, _f in verd.values())
+    print(f"{len(verd)} of {len(items)} judged: " + ", ".join(f"{k} {c[k]}" for k in BACKLOG_V) + f"; unreadable {len(bad)}; no verdict {len(missing)}")
+    if not a.write: return
+    out = os.path.join(d, "APPLIED.md")
+    if os.path.exists(out): sys.exit("refusing to overwrite: " + out)
+    reg, vis = [], []
+    for u, (v, why, f) in sorted(verd.items(), key=lambda x: int(x[0][1:])):
+        r = items[u]; tf = r["target"].strip(); src = r["source"]; h = r["as read"]
+        srcnote = (f"name-ungarble.py backlog {a.tag} (the dress runbook 10e), the source {src}, {r['kind']}, score {r['score']}; "
+                   f"the legilo's verdict {v} (dowse/UNGARBLE-BACKLOG-{a.tag}/{f}, {u})")
+        note = (why or "") + f"; scoped to {src}, not a fact key"
+        if v == "SAMA": reg.append([h, tf, tf, "OCR form", "", "", srcnote, "proposed", note])
+        elif v == "ALIA": reg.append([f"{h}; {tf}", "(keep apart)", f"{h} ({src}); {tf}", "keep apart", "", "", srcnote, "proposed", note])
+        elif v == "DIVIDITA": vis.append("\t".join([u, src, h, tf, why]))
+    # SAMA also folded (the editor 2026-12-06 01:4x,, to the register rows and the folds together: the harvest does not
+    # fold by an «OCR form» row, 10e): a «rename» row marked «legita» per fold, as apply-scored writes them; SOURCES.txt for
+    # the reassembly
+    import json
+    per = collections.defaultdict(list)
+    for u, (v, why, f) in verd.items():
+        if v != "SAMA": continue
+        r = items[u]; h, new = r["as read"], r["target"].strip()
+        m = re.match(r"(.+?)(?: \((.*)\))?$", h); nm = re.match(r"(.+?)(?: \((.*)\))?$", new)
+        per[r["source"]].append([m.group(1).strip(), (m.group(2) or "").strip(), nm.group(1).strip(), (nm.group(2) or "").strip(), "legita"])
+    folded_n, srcs = 0, []
+    for src, rows_ in sorted(per.items()):
+        cp = os.path.join(G, "dowse", src, "facts-config.json")
+        if not os.path.exists(cp): continue
+        cfg = json.load(open(cp, encoding="utf-8")); have = {(x[0], x[1]) for x in cfg.get("rename", [])}
+        add = [x for x in rows_ if (x[0], x[1]) not in have]
+        if not add: continue
+        cfg.setdefault("rename", []).extend(add); folded_n += len(add); srcs.append(src)
+        with open(cp + ".tmp", "w", encoding="utf-8") as fh: json.dump(cfg, fh, ensure_ascii=False, indent=1); fh.write("\n")
+        os.replace(cp + ".tmp", cp)
+    open(os.path.join(d, "SOURCES.txt"), "x", encoding="utf-8").write("\n".join(srcs) + "\n")
+    print(f"folded: {folded_n} «legita» rename rows in {len(srcs)} sources (SOURCES.txt)")
+    rp = os.path.join(G, "profiles", "NAMES-REGISTER.tsv"); t = open(rp, encoding="utf-8").read()
+    assert t.endswith("\n")
+    open(rp, "a", encoding="utf-8").write("".join("\t".join(x) + "\n" for x in reg))
+    if vis: open(os.path.join(d, "VISION.tsv"), "x", encoding="utf-8").write("id\tsource\tas read\ttarget\twhy\n" + "\n".join(vis) + "\n")
+    open(out, "x", encoding="utf-8").write(f"# The ungarbler's backlog, the verdicts applied ({a.tag})\n\n{len(verd)} of {len(items)} judged: "
+        + ", ".join(f"{k} {c[k]}" for k in BACKLOG_V) + f". {len(reg)} rows appended to profiles/NAMES-REGISTER.tsv (proposed); "
+        f"{len(vis)} for vision (VISION.tsv); unreadable lines {len(bad)}; no verdict {len(missing)}.\n")
+    print(f"written: {len(reg)} register rows, {len(vis)} for vision → {out}")
+
+
+def backlog_vision(a):
+    """backlog-vision --tag T (--review | --write): the backlog's DIVIDITA verdicts (VISION.tsv) as real vision requests in
+    ocr/VISION-REQUESTS.tsv (build debt r25, the dress runbook l. 395: «Still wanted: the split ones sent as real vision
+    requests (VISION.tsv is a list)»; 2026-12-08): for each, up to three of the head's lines in its source's facts file give
+    the locator key, the PDF page and the line; one request a line, «found by» naming the backlog item, Ezri's status «open»,
+    Miles's empty. A row already there for the same item is not written again. --review prints the rows only."""
+    d = _backlog_dir(a.tag)
+    vp = os.path.join(d, "VISION.tsv")
+    if not os.path.exists(vp): sys.exit("no VISION.tsv in " + d)
+    rq = os.path.join(G, "ocr", "VISION-REQUESTS.tsv")
+    have = open(rq, encoding="utf-8").read()
+    assert have.endswith("\n")
+    today = datetime.date.today().isoformat()
+    n0 = len(re.findall(rf"(?m)^VR-{today}-\d+", have))
+    loc = re.compile(r"^(.+?), PDF (\d+(?: \(prese [^)]*\))?), l\. (\d+(?:[–-]\d+)?)$")
+    new = []
+    for r in csv.DictReader(open(vp, encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
+        found = f"name-ungarble.py backlog {a.tag}, {r['id']} (dowse/UNGARBLE-BACKLOG-{a.tag}/VISION.tsv)"
+        if found in have: print("already requested:", r["id"]); continue
+        fp = os.path.join(G, "profiles", "by-source", f"{r['source']}-dowse.md")
+        allf = [l for l in open(fp, encoding="utf-8") if l.startswith("- $$$")] if os.path.exists(fp) else []
+        lines = [l for l in allf if l.startswith(f"- $$$ {r['as read']} $$$")]
+        # a list item (a name inside another line's kind field, «kun: … DE BEUCKELAERE …»): the lines that carry it
+        lines = lines or [l for l in allf if re.search(r"(?<![\w-])" + re.escape(r["as read"]) + r"(?![\w-])", l)]
+        if not lines: print("no lines of", r["as read"], "in", os.path.relpath(fp, G)); continue
+        for l in lines[:3]:
+            ps = l.rstrip("\n").split(" · ")
+            m = next((loc.match(p.strip()) for p in ps if loc.match(p.strip())), None)
+            if not m: continue
+            quote = ps[ps.index(m.group(0)) - 1].strip() if m.group(0) in ps else ""
+            n0 += 1
+            new.append("\t".join([f"VR-{today}-{n0}", today, m.group(1), m.group(1), m.group(2), m.group(3), f"«{quote}»",
+                                  f"the ungarbler's backlog judged «{r['as read']}» split (DIVIDITA): some of its lines may be "
+                                  f"{r['target']}, some another person; the print decides: {r['why']}", found, "", "open"]))
+    for x in new: print(x)
+    if a.write and new:
+        open(rq, "a", encoding="utf-8").write("".join(x + "\n" for x in new))
+    print(f"{len(new)} requests {'appended to ocr/VISION-REQUESTS.tsv' if a.write else '(review: nothing written)'}")
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["measure", "apply", "score", "compare", "reweigh", "apply-scored"]); ap.add_argument("facts", nargs="+")
+    ap.add_argument("mode", choices=["measure", "apply", "score", "compare", "reweigh", "apply-scored", "backlog", "backlog-apply", "backlog-vision"]); ap.add_argument("facts", nargs="*")
+    ap.add_argument("--lo", type=float, default=0, help="backlog: the lowest score taken (the band from --lo to below --min)")
+    ap.add_argument("--pieces", type=int, default=4, help="backlog: the number of briefs")
     ap.add_argument("--min", type=float, default=1, help="apply-scored: the bar (the editor's +1)")
+    ap.add_argument("--sources", help="apply-scored: the sources whose configs take rows, comma-separated (a harvest chain's, "
+                    "build debt r26); the folds of the others counted and left to the next pass over every file")
     ap.add_argument("--out", help="compare: the document to write (create-only)")
     ap.add_argument("--weights", help="score: a TSV «feature<TAB>points» overriding WEIGHTS (the editor's points, to try out)")
+    ap.add_argument("--variants-off-roster", action="store_true",
+                    help="r23: a roster label one letter off a label with ten times its lines counts for nothing (not attested in "
+                         "Wikidata, not a gender pair); 1,403 labels on the roster of 2026-12-02, mostly garbles but some real names "
+                         "Wikidata lacks (AULARD ~ ALLARD): off until a measure with it has been read")
     ap.add_argument("--roster", help="a dowse/ROSTER-FULL-CROSS-ARC-*.txt other than the latest")
     ap.add_argument("--ido"); ap.add_argument("--tag", default=datetime.date.today().isoformat()); ap.add_argument("--write", action="store_true")
     ap.add_argument("--review", action="store_true", help="apply: the review document only, no config touched")
@@ -898,6 +1156,14 @@ def main():
     ap.add_argument("--strict", action="store_true", help="heads: a roster name counts only if it heads lines in two sources "
                     "or more, or three lines or more (every head has a profile of its own; implied by --suspects)")
     a = ap.parse_args()
+    if a.mode == "backlog": return backlog_brief(a.facts, a)
+    if a.mode == "backlog-vision":
+        if a.review == a.write: sys.exit("backlog-vision: --review or --write")
+        return backlog_vision(a)
+    if a.mode == "backlog-apply":
+        if a.review == a.write: sys.exit("backlog-apply: --review or --write")
+        return backlog_apply(a)
+    if not a.facts: sys.exit(f"{a.mode}: name the facts files")
     if a.mode == "compare": return compare(*a.facts, out=a.out)
     if a.mode == "apply-scored":
         if a.review == a.write: sys.exit("apply-scored: --review or --write")
@@ -929,9 +1195,20 @@ def main():
         for i in range(1, len(segs)):
             pre = compact("".join(segs[:i]))
             if len(pre) >= 4 and segs[i - 1] not in PARTICLES: roster.setdefault(pre, parts[0])
+    if a.variants_off_roster: roster = roster_less_variants(roster, attest=surnames() if SURNAMES else None)
     register = {}   # the names register's confirmed and proposed spellings: each form → the main form
+    # its «OCR form» rows are folds too, and «keep apart» rows pairs never to fold (2026-12-08, the dress runbook l. 396, build debt
+    # r22: the measure read «spelling» rows only, so a garble the backlog had already ruled was scored again, and a pair ruled
+    # two people could be folded)
+    apart = set()
     for row in csv.DictReader((l for l in open(os.path.join(G, "profiles", "NAMES-REGISTER.tsv"), encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
-        if (row.get("relation") or "").strip() != "spelling": continue
+        rel = (row.get("relation") or "").strip()
+        if rel == "keep apart":
+            other = (row.get("main_form") or "").strip()
+            for f in re.split(r";\s*", row.get("name") or ""):
+                if f.strip() and other: apart.add(frozenset((compact(re.sub(r"\s*\(.*", "", f)), compact(re.sub(r"\s*\(.*", "", other)))))
+            continue
+        if rel not in ("spelling", "OCR form"): continue
         main = (row.get("main_form") or row.get("same_as") or "").strip()
         for f in re.split(r";\s*", row.get("name") or "") + [row.get("same_as") or "", main]:
             for k in head_keys(f.strip()) if f.strip() else []: register.setdefault(k, main)
@@ -948,18 +1225,25 @@ def main():
     attest = surnames() if SURNAMES else None
     if attest is None: print("no Wikidata surnames in sources/web-2026-10-27-surnames/: the riskier folds are not checked")
     classes = ["on the roster", "known variant", "transliteration", "Ido roster", "ungarblable", "near a head", "attested, not folded",
-               "gender variant, not folded", "sh ~ sch, not folded", "garbled", "unknown"]
+               "gender variant, not folded", "sh ~ sch, not folded", "-skij ~ -ski, not folded", "kept apart by the register, not folded",
+               "garbled", "unknown"]
     per, rows = {}, collections.defaultdict(list)
     allheads = {fp: collections.Counter(m.group(1).strip() for l in open(fp, encoding="utf-8") for m in [re.match(r"- \$\$\$ (.+?) \$\$\$", l)] if m)
                 for fp in a.facts}
     total = collections.Counter()
     for heads in allheads.values(): total.update(heads)
-    targets = allheads   # the heads a name may fold to: always the lines' own heads
+    # A LESS RELIABLE READING IS NO TARGET (agreed by the editor 2026-11-16; tools/presence_only.py): a head seen only on the
+    # marked lines of PRESENCE ONLY items vouches for no fold and is no name to fold to; its own lines are still measured
+    sound = {fp: collections.Counter(m.group(1).strip() for l in open(fp, encoding="utf-8") if not PO.marked(l)
+                                     for m in [re.match(r"- \$\$\$ (.+?) \$\$\$", l)] if m) for fp in a.facts}
+    stotal = collections.Counter()
+    for heads in sound.values(): stotal.update(heads)
+    targets = sound   # the heads a name may fold to: always the lines' own heads
     if a.strict and not a.lists:
         # a head always has a profile of its own, so the roster would vouch for every garble (SCNNAREZ, 1 line): a roster
         # name counts for a head only if it heads lines in two sources or more, or three lines or more, or is an extra
         nsrc, nlin = collections.Counter(), collections.Counter()
-        for heads in allheads.values():
+        for heads in sound.values():
             for h, n in heads.items():
                 for k in head_keys(h): nsrc[k] += 1; nlin[k] += n
         xp = os.path.join(ROOT, "tools", "cross-arc-roster-extra.txt")
@@ -972,7 +1256,7 @@ def main():
         allheads = {fp: list_names(fp) for fp in a.facts}   # what is measured: the names inside the lists
         # the roster is built from the profiles, and the harvest makes a profile of every name a list copies to (MORAVIV,
         # SCNNAREZ: 2026-10-28), so a garble would vouch for itself: a roster name counts only if it heads lines somewhere
-        hk_all = {k for h in total for k in head_keys(h)}
+        hk_all = {k for h in stotal for k in head_keys(h)}
         extra = {compact(l.split(" | ")[0].strip()) for l in open(os.path.join(ROOT, "tools", "cross-arc-roster-extra.txt"), encoding="utf-8")
                  if l.strip() and not l.startswith("#")} if os.path.exists(os.path.join(ROOT, "tools", "cross-arc-roster-extra.txt")) else set()
         roster = {k: v for k, v in roster.items() if k in hk_all or compact(v) in hk_all or compact(v) in extra}
@@ -980,11 +1264,11 @@ def main():
         for k, lab in roster.items(): rskel.setdefault(skeleton(k), lab)
         for k, m in register.items(): rskel.setdefault(skeleton(k), m)
     allk = {}   # each key → the head of all files with the most lines under it (for a recurring misreading)
-    for h, n in total.most_common():
+    for h, n in stotal.most_common():
         if not implausible(h):
             for k in head_keys(h): allk.setdefault(k, (h, n))
     hskel = {}   # each skeleton → the head of all files with the most lines under it
-    for h, n in total.most_common():
+    for h, n in stotal.most_common():
         if not implausible(h): hskel.setdefault(skeleton(head_keys(h)[0]) if head_keys(h) else "", (h, n))
     for fp in a.facts:
         src = re.sub(r"-dowse\.md$", "", os.path.basename(fp))
@@ -1025,7 +1309,7 @@ def main():
                         if t: break
                     if t: break
                 near = ""
-                if not t:
+                if not t and keys:   # a head with no surname key (2026-12-06, Ezri: the rescore of the backlog stopped on one) has no near head
                     k0 = keys[0]; best = None   # among the clean heads only, the one with the most lines (BORRACX: BORRACK,
                     # not the garbled BORCACX the first match gave; the editor, 20:3x)
                     for k2, (h2, n2) in hk.items():
@@ -1080,6 +1364,22 @@ def main():
                 b1 = compact(re.sub(r"\s*\(.*", "", h)); b2 = compact(re.sub(r"\s*\(.*", "", tg or ""))
                 if tg and b1 != b2 and b1.replace("sch", "sh") == b2.replace("sch", "sh"):
                     c, t = "sh ~ sch, not folded", f"{t}; Sh- and Sch- are separate surnames"
+            # -SKIJ AND -SKI ARE THE REGISTER'S, NEVER A FOLD (the editor, 2026-11-06: a Russian takes -SKIJ, a Pole or Bulgarian
+            # -SKI, a fold never changes a printed -skij ending into -ski; the dress runbook l. 380, build debt r21, 2026-12-08): skeleton()
+            # levels -IJ ~ -I, so a pair differing only so had been folded toward the head with more lines
+            if c in FOLD + ("attested, not folded",):
+                tg = target_head(t)
+                e1 = compact(re.sub(r"\s*\(.*", "", h)); e2 = compact(re.sub(r"\s*\(.*", "", tg or ""))
+                # a w ~ v levelled too (2026-12-08: MALINOWSKI, a Pole of Warsaw, and MALINOVSKIJ, a Russian of Moscow, are
+                # two men, and skeleton() levels both letters); the main forms are nominated by tools/skij-main-forms.py
+                lv = lambda e: re.sub(r"(?:ij|iy|ii|y)$", "i", e.replace("w", "v"))
+                end = lambda e: re.search(r"(?:ij|iy|ii|y|i)?$", e).group(0)
+                if tg and lv(e1) == lv(e2) and end(e1) != end(e2):   # the endings differ (a w ~ v alone is the ungarbler's)
+                    c, t = "-skij ~ -ski, not folded", f"{t}; the ending is the register's main form (tools/skij-main-forms.py), not a fold"
+            if c in FOLD + ("attested, not folded",):
+                tg = target_head(t)
+                if tg and frozenset((compact(re.sub(r"\s*\(.*", "", h)), compact(re.sub(r"\s*\(.*", "", tg)))) in apart:
+                    c, t = "kept apart by the register, not folded", f"{t}; a «keep apart» row of the names register"
             cnt[c] += 1; lines[c] += n
             if c != "on the roster": rows[c].append((src, h, n, t))
         per[src] = (cnt, lines)

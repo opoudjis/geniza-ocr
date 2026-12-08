@@ -176,8 +176,11 @@ def main():
             elif hd and dfa.is_out(hd.group(1), hd.group(2) or "", reg): out["out of scope by the register"].append((raw, ""))
             else: out["NOT FOUND: for the editor"].append((raw, ""))
         seen = {m[6] for m in ms}                   # a line the harvest's parser cannot read is listed, never lost
+        # seen holds each line as rows() repaired it (form_repair), so the report's line is repaired the same way before
+        # the test (2026-12-01: «prese ?» → «prese sen numero», a qualifier upper-cased: 13 lines of the cleanup of
+        # batches 87/88/98 listed both as NOT FOUND and as UNREAD, which --restore-missing would have restored twice)
         for l in mine:
-            if l not in seen: out["UNREAD by the parser: for the editor"].append((l, ""))
+            if hf.form_repair(l.rstrip("\n")) not in seen: out["UNREAD by the parser: for the editor"].append((l, ""))
         ms = ms + [None] * len(out["UNREAD by the parser: for the editor"])
         order = ["UNREAD by the parser: for the editor", "NOT FOUND: for the editor", "out of scope by the register", "«NOMO» in the alignment", "«JAM» in the alignment",
                  "the same fact now, under another person", "the same fact now, same person"]

@@ -40,6 +40,13 @@ def main():
     table = {}
     with open(os.path.join(G, "OCR-ITEM-TABLE.tsv"), encoding="utf-8") as fh:
         for r in csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t"): table[r["item"]] = r
+    # A RULED YEAR WINS (the editor 2026-11-18 21:1x, on legitaj-fontoj): the item
+    # table's «year» is parsed from the name, and the Bitoteko files' names begin with their handle («1880_Nova_sento_1910»,
+    # «1996_Moderna_Humoro_1911»); where the editor ruled the year («written_from» «ruled», tools/ocr-item-dates.py RULED),
+    # that year is the item's here (six rows on 2026-11-18, among them Lingvo Internacia 1914.7, published 1920)
+    for r in table.values():
+        if (r.get("written_from") or "").strip().startswith("ruled") and re.search(r"(1[5-9]\d\d|20\d\d)", r.get("written") or ""):
+            r["year"] = r["written"]
     rows, items = [], []
     for fp in sorted(glob.glob(os.path.join(G, "profiles", "by-source", "*-dowse.md"))):
         src = os.path.basename(fp)[:-len("-dowse.md")]
@@ -133,7 +140,12 @@ def main():
     def new_style(steps):
         tg = re.search(r"readers (\d{4}-\d\d-\d\d)", steps)
         return "dedupe " in steps or bool(tg and tg.group(1) >= "2026-10-18")
-    keep = {r[0] for r in rows if new_style(r[6]) and r[0] not in redo}
+    # (and a hand-entered source, its facts file written by hand: no readers' tag and no filed return in its dowse folder,
+    # as tools/source-stages.py counts it at sinter; the editor 2026-11-18 20:4x, AmChessBull, BAnQ, BiogCanFr …)
+    def hand_entered(src):
+        d = os.path.join(D, src)
+        return not (os.path.isdir(d) and any(re.match(r"facts-return-.+\.md$", n) for n in os.listdir(d)))
+    keep = {r[0] for r in rows if (new_style(r[6]) or (not r[8] and hand_entered(r[0]))) and r[0] not in redo}
     def siglum_of(key):
         for rx, row, _ in sigla.load():
             if rx.search(key): return row["siglum"] if row.get("status") == "signed" else None
@@ -189,6 +201,13 @@ def main():
     # not here; the word count follows
     if staged:
         _now = {it: l[-1][1] for it, l in hist.items() if l}
+        # A RUN IN TWO TABLES (the editor 2026-11-18 13:0x, to:
+        # showed annoyance and asked that such items be counted under both headings, marked as partial in both tables): a run whose items stand at more than one stage
+        # now is listed, and counted, in each of its stages' tables, its Etapo marked «(parte)» in each
+        _ustages = collections.defaultdict(set)
+        _tr = SS.table()
+        for it, s_ in _now.items(): _ustages[SS.unit_of(it, _tr)].add(s_)
+        part = lambda u: " (parte)" if len(_ustages.get(u, ())) > 1 else ""
         for s in [s for s, a in agg.items() if all(it in _now for it in a["items"]) and not any(_now[it] == "sinter" for it in a["items"])]:
             del agg[s]
         _live = {src for a in agg.values() for src in a["srcs"]}
@@ -205,6 +224,52 @@ def main():
     # PRIMARA OR SEKUNDARA (2026-10-27; the editor: «primara» and «sekundara», defined in the conventions,
     # and a column of Legitaj fontoj): from the item table's «kind» of the source's items; both where they differ
     KIND = {"PRIMARY": "primara", "SECONDARY": "sekundara"}
+    # THE BPEAPE NUMBER (the editor 2026-11-18 12:3x: he asked that, where a journal listed on the legitaj-fontoj site page has a BPEAPE number, it be added in brackets after the title): the commonest «bpeape» of the row's items in the item
+    # table, after the work's first italic title (else at the end), linked to the bibliography's PDF page as osr-korpuso
+    # links it (tools/genizo-osr-list.py; bpeape-entries.tsv)
+    BP_PAGE = {}
+    bpp = os.path.join(ROOT, "published", "heterophony-resources", "bpeape-proofreading", "sources", "derived", "bpeape-entries.tsv")
+    if os.path.exists(bpp):
+        for l in open(bpp, encoding="utf-8"):
+            x = l.split("\t", 2)
+            if len(x) > 1 and x[0].isdigit() and x[1].isdigit(): BP_PAGE[x[0]] = x[1]
+    def with_bp(title, its):
+        c = collections.Counter(b for b in ((table.get(i, {}).get("bpeape") or "").strip() for i in its) if b.isdigit())
+        if not c: return title
+        b = c.most_common(1)[0][0]
+        tag = " (BPEAPE " + (f"[{b}](https://bibliotekoj.org/bpeape.pdf#page={BP_PAGE[b]})" if b in BP_PAGE else b) + ")"
+        m = re.search(r"\*[^*]+\*", title)
+        return title[:m.end()] + tag + title[m.end():] if m else title + tag
+    # THE CONLANG OF A NON-ESPERANTO SOURCE (the editor 2026-11-18: the legitaj-fontoj page should mark Volapük and Ido journals by their language, for example (en Volapuko), and do the same for every planned-language journal that is not in Esperanto): each item's
+    # main language from the newest language table (as tools/genizo-osr-list.py), else the item table's «none: ‹language›»
+    # in its bpeape cell, else the typed texts' prefix below; a row marked where at least half its items share one planned
+    # language other than Esperanto, «(en ‹language›)» after the work's first italic title (else at the end)
+    CONLANG = {"volapuk": "Volapuko", "ido": "Ido", "occidental": "Okcidentalo", "novial": "Novialo",
+               "latino-sine-flexione": "Latino sine flexione", "interlingua": "Interlingvao", "idiom-neutral": "Idiom Neutral"}
+    BYNAME = {"volapük": "volapuk", "volapuk": "volapuk", "ido": "ido", "occidental": "occidental", "novial": "novial",
+              "latino sine flexione": "latino-sine-flexione", "interlingua": "interlingua", "idiom neutral": "idiom-neutral"}
+    # (not «vpfb-»: the Facebook group's texts are about Volapük in German, Russian, Catalan and Esperanto as often as in it)
+    PREFIX = (("cosmoglotta-", "occidental"), ("german-occidentalist-", "occidental"))
+    lt = sorted(glob.glob(os.path.join(G, "OCR-TEXT-LANGUAGES-20*.tsv")))
+    LMAIN = {}
+    if lt:
+        for l in open(lt[-1], encoding="utf-8"):
+            x = l.rstrip("\n").split("\t")
+            if l.startswith("#") or len(x) < 2 or x[0] == "item" or not x[1].strip(): continue
+            LMAIN[x[0]] = x[1].split(",")[0].strip()
+    def lang_of(it):
+        if it in LMAIN: return LMAIN[it]
+        m = re.match(r"none:\s*([^;(]+)", (table.get(it, {}).get("bpeape") or "").strip())
+        if m and m.group(1).strip().lower() in BYNAME: return BYNAME[m.group(1).strip().lower()]
+        return next((lg for p, lg in PREFIX if it.startswith(p)), "")
+    def with_lang(title, its):
+        if not its or "(en " in title: return title
+        c = collections.Counter(lang_of(i) for i in its)
+        lg, n = c.most_common(1)[0]
+        if lg not in CONLANG or 2 * n < len(its): return title
+        tag = f" (en {CONLANG[lg]})"
+        m = re.search(r"\*[^*]+\*", title)
+        return title[:m.end()] + tag + title[m.end():] if m else title + tag
     for s in sorted(agg, key=fold):
         a = agg[s]
         ks = sorted({KIND.get((table.get(it, {}).get("kind") or "").strip(), "") for it in a["items"]} - {""})
@@ -214,8 +279,8 @@ def main():
             sy = [int(m.group(1)) for it in a["items"] if (table.get(it, {}).get("kind") or "").strip() == "SECONDARY"
                   for m in [re.search(r"(1[6-9]\d\d|20\d\d)", table.get(it, {}).get("year") or "")] if m]
             if sy and min(sy) > 1914: kind = "primara; sekundara post 1914"
-        P.append(f"| {s} | {eo.get(s, s)} | {kind} | {yrs(a['years'] or sigyear(s))} | {len(a['items'])} | {sp(a['lines'])} |"
-                 + (f" {SS.etapo(a['items'], hist) or '—'} |" if staged else ""))
+        P.append(f"| {s} | {with_bp(with_lang(eo.get(s, s), a['items']), a['items'])} | {kind} | {yrs(a['years'] or sigyear(s))} | {len(a['items'])} | {sp(a['lines'])} |"
+                 + (f" {SS.etapo(a['items'], hist) or '—'}{part(s)} |" if staged else ""))
     if staged:
         # the sources below sinter, one table a stage, each source by its siglum or title key, its items at that stage now
         now = {it: l[-1][1] for it, l in hist.items() if l}
@@ -228,6 +293,46 @@ def main():
         # though in the end everything with a siglum gets its own entry)
         signed = {row["siglum"] for _, row, _ in sigla.load() if row.get("status") == "signed"}
         trows = SS.table()
+        # WORDS AND FACTS BELOW SINTER (the editor 2026-11-18 12:5x: the sinter table's heading gives fontoj, eroj, vortoj and
+        # faktoj; the cupel table shows only sources and items and should also show words and facts, and words above all: read as the
+        # dowse table, which has facts, and the cupel table, which has none): an item's words, every whitespace token of its
+        # text (sources/ocr-preferred/ or born-digital-text/, the triage's count); a dowse item's facts, its lines in the
+        # facts files by their locator's key where it is harvested (held at dowse by the smelt freeze), else the lines of the
+        # filed whole returns whose page lists name it (before the harvest's dedupe)
+        _wc = {}
+        def words(it):
+            if it not in _wc:
+                p = next((x for x in (os.path.join(G, "sources", sub, it + ".txt") for sub in ("ocr-preferred", "born-digital-text"))
+                          if os.path.exists(x)), "")
+                _wc[it] = len(open(p, encoding="utf-8", errors="replace").read().split()) if p else 0
+            return _wc[it]
+        bykey_all = {(r.get("key") or "").strip(): it for it, r in table.items() if (r.get("key") or "").strip()}
+        tagged = {r[0] for r in rows if r[8]}
+        harvested = {it for it, _k, src, _h in items if src in tagged}
+        item_lines = collections.Counter()
+        for r in rows:
+            for l in open(os.path.join(G, "profiles", "by-source", f"{r[0]}-dowse.md"), encoding="utf-8"):
+                if not l.startswith("- $$$"): continue
+                m = re.search(r" · ([A-Za-z0-9._-]+), (?:PDF \d|¶ ?\d|l\. ?\d)", l)
+                if m and m.group(1) in bykey_all: item_lines[bykey_all[m.group(1)]] += 1
+        ret = []   # (the items a filed whole return's page list names, its lines)
+        for d in glob.glob(os.path.join(D, "*")):
+            if not os.path.isdir(d): continue
+            names = set(os.listdir(d))
+            for n in names:
+                m = re.match(r"facts-pages-(.+?-\d+)\.txt$", n)
+                if not m or f"facts-return-{m.group(1)}.md" not in names: continue
+                seen = {t.group(1) for l in open(os.path.join(d, n), encoding="utf-8", errors="replace")
+                        for t in [re.match(r"=== teksto: (.+?) ===\s*$", l)] if t}
+                if not seen and "brief-config.json" in names:
+                    import json
+                    try: tx = json.load(open(os.path.join(d, "brief-config.json"), encoding="utf-8")).get("texts", [])
+                    except ValueError: tx = []
+                    if isinstance(tx, str): tx = re.findall(r"'([^']+)'", tx)
+                    seen = {os.path.basename(x)[:-4] if x.endswith(".txt") else os.path.basename(x) for x in tx}
+                k = sum(1 for l in open(os.path.join(d, f"facts-return-{m.group(1)}.md"), encoding="utf-8", errors="replace")
+                        if l.startswith("- $$$"))
+                ret.append((seen, k))
         for stage in ("dowse", "cupel", "blank"):
             groups, minor = collections.defaultdict(list), collections.defaultdict(list)
             for it, s in now.items():
@@ -237,16 +342,22 @@ def main():
                 else: minor[KIND.get((table.get(it, {}).get("kind") or "").strip(), "—")].append(it)
             if not groups and not minor: continue
             n_minor = len({SS.unit_of(i, trows) for v in minor.values() for i in v})
-            P += ["", HEAD[stage], "", f"**{len(groups) + n_minor} fontoj, {sp(sum(len(v) for v in groups.values()) + sum(len(v) for v in minor.values()))} eroj.**", "",
+            its_all = [i for v in groups.values() for i in v] + [i for v in minor.values() for i in v]
+            extra = ""
+            if stage in ("dowse", "cupel"): extra += f", {sp(sum(words(i) for i in its_all))} vortoj"
+            if stage == "dowse":
+                unh = {i for i in its_all if i not in harvested}
+                extra += f", {sp(sum(item_lines[i] for i in its_all if i in harvested) + sum(k for s_, k in ret if s_ & unh))} faktoj"
+            P += ["", HEAD[stage], "", f"**{len(groups) + n_minor} fontoj, {sp(len(its_all))} eroj{extra}.**", "",
                   "| Siglo | Fonto | Speco | Jaroj | Eroj | Etapo |", "|---|---|---|---|---|---|"]
             def row(label, title, its, kind=None):
                 ks = [kind] if kind else sorted({KIND.get((table.get(i, {}).get("kind") or "").strip(), "") for i in its} - {""})
                 ys = [int(m.group(1)) for i in its for m in [re.search(r"(1[6-9]\d\d|20\d\d)", table.get(i, {}).get("year") or "")] if m]
-                return f"| {label} | {title.replace('|', '/')} | {' kaj '.join(ks) or '—'} | {yrs(ys or sigyear(label))} | {sp(len(its))} | {SS.etapo(its, hist) or '—'} |"
+                return f"| {label} | {title.replace('|', '/')} | {' kaj '.join(ks) or '—'} | {yrs(ys or sigyear(label))} | {sp(len(its))} | {SS.etapo(its, hist) or '—'}{part(label) if label != '—' else ''} |"
             for u in sorted(groups, key=fold):
                 its = groups[u]
                 title = eo.get(u) or next(((table.get(i, {}).get("title") or "").strip() for i in its if (table.get(i, {}).get("title") or "").strip()), u)
-                P.append(row(u, title, its))
+                P.append(row(u, with_bp(with_lang(title, its), its), its))
             for k in sorted(minor, key=fold):
                 its = minor[k]
                 nt = len({SS.unit_of(i, trows) for i in its})

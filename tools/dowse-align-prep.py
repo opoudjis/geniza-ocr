@@ -25,6 +25,21 @@ LOC = re.compile(r"(?:^|; | · )([^·;]+?), (?:PDF|¶) (\d+)\b")
 def ipages(l):
     return {(m.group(1).strip(), m.group(2)) for m in LOC.finditer(l.split(" · [")[0])}
 
+def as_dated(l, sdr):
+    """a full-form return line as the assembler dates it by «saying_dates» ([[locator piece, date, note]]): an undated
+    «juĝo» or «aserto» whose voice is «✅» takes the year of the source whose locator piece it cites (the assembler's first
+    rule, dowse-facts-assemble.py «saying_dates»; its other two rules move or add a date in the labels only)."""
+    m = re.match(r"^(- \$\$\$ .+? \$\$\$(?: \([^)]*\))?) \*\*\[sen dato\]\*\*( · \{\s*(?:juĝo|aserto)\b.*)$", l)
+    if not m or not sdr: return l
+    head, conf = l.rsplit(" · ", 1)
+    if not conf.lstrip().startswith("✅"): return l
+    loc = " · ".join(f for f in head.split(" · ") if re.search(r"(?:PDF|¶) \d+", f))
+    sd = next((x for x in sdr if x[0] in loc), None)
+    if not sd: return l
+    add = f"pruvo: la jaro de la fonto, {sd[2]}"
+    conf = conf.rstrip()[:-1] + f"; {add})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({add})"
+    return f"{m.group(1)} **{sd[1]}**" + (m.group(2).rsplit(" · ", 1)[0]) + " · " + conf
+
 def main():
     if len(sys.argv) < 3: sys.exit(__doc__)
     date, args = sys.argv[1], sys.argv[2:]
@@ -58,6 +73,16 @@ def main():
             rs = set(rest)
             new = [l.rstrip("\n") for l in open(os.path.join(G, "profiles", "by-source", f"{s}-dowse.md"), encoding="utf-8")
                    if l.startswith("- $$$") and l.rstrip("\n") not in rs]
+        else:
+            # A FULL-FORM RETURN AS THE FACTS FILE WILL DATE IT (the dress runbook's «Not built yet», built 2026-12-08, Miles;
+            # the editor): an undated «juĝo» or «aserto» of the source's own author («») takes the settings'
+            # «saying_dates» year, as dowse-facts-assemble.py gives it, so an aligner does not keep a restored dated
+            # judgement as more precise than the same new line shown «[sen dato]»
+            sdr = json.load(open(os.path.join(D, "facts-config.json"), encoding="utf-8")).get("saying_dates", [])
+            dated = [as_dated(l, sdr) for l in new]
+            n_sd = sum(1 for x, y in zip(new, dated) if x != y)
+            if n_sd: print(f"{s}: {n_sd} new lines shown dated by «saying_dates»")
+            new = dated
         brief0 = f"facts-brief-{date}.md" if os.path.exists(os.path.join(D, f"facts-brief-{date}.md")) else \
             sorted(f for f in os.listdir(D) if f.startswith("facts-brief-"))[-1]
         # every brief of the date (2026-10-26: a grouped brief, facts-brief-<date>-gA-B.md, names only its parts' texts; one

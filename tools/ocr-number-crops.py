@@ -46,7 +46,9 @@ DEPTH, WIDTH, H = 0.12, 0.24, 120
 
 def corners_for(item, spec):
     hit = max((p for p in spec if item.startswith(p)), key=len, default=None)
-    return spec[hit] if hit else ["tl", "tr"]
+    # «is not None» (2026-11-30, cupel26a, failure map R157): the empty prefix («--corners =tl,tr,…», every item) is
+    # falsy, and «if hit» sent every item to the default tl,tr
+    return spec[hit] if hit is not None else ["tl", "tr"]
 
 
 def ink_share(g):

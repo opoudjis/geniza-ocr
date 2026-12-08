@@ -45,7 +45,8 @@ COUNTRIES = {"Austria-Hungary": "Aŭstrujo-Hungarujo", "Belgium": "Belgujo", "Br
              "Netherlands": "Nederlando", "Norway": "Norvegujo", "Persia": "Persujo", "Peru": "Peruo", "Portugal": "Portugalujo",
              "Russia": "Rusujo", "Spain": "Hispanujo", "Sweden": "Svedujo", "Switzerland": "Svisujo", "USA": "Usono",
              "Caucasus": "Kaŭkazo", "Crimea": "Krimeo", "Estonia": "Estonujo", "Lithuania": "Litovujo", "Poland": "Polujo",
-             "Ukraine": "Ukrainujo"}
+             "Ukraine": "Ukrainujo",
+             "Swiss": "svisa"}   # «France (Swiss)» → «Francujo (svisa)», as «Malta (Brit.)» (Ezri, 2026-11-11: Dor, Guillaume)
 
 def country(c):
     """The card's country in Esperanto («Russia (Poland)» → «Rusujo (Polujo)»); a name not in the table as it stands."""
@@ -64,10 +65,30 @@ def smelt_state(stem):
 
 NOT_SMELTED = {"zamenhof"}   # on the list, no biography (the editor, 2026-10-29 13:0x; below)
 
+# FULL NAMES, AS THE BIOGRAPHIES ARE TITLED (Miles, 2026-11-11; the editor, of the live page: names showed a random mix of capitals and title case, which also needed tidying, and he asked for full names, the same ones the biographies are titled with): a person
+# with a biography by its title (the gist view's «# La skiza biografio de …», as the PDF takes it), the rest of the card
+# by its full_name, an Idist not on the card by the register's «SURNAME (Given)» turned «Given Surname».
+# THE ORDER BY SURNAME, DIACRITICS FOLDED (the editor): the name printed unchanged.
+def fold(s):
+    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).casefold()
+
+def bio_title(stem):
+    gs = sorted(glob.glob(os.path.join(G, "smelt", stem, "S4-GIST-VIEW-*.md")))
+    if not gs: return None
+    m = re.search(r"(?m)^# (?:La skiza biografio de )?(.+)$", open(gs[-1], encoding="utf-8").read())
+    return m.group(1).strip() if m else None
+
+PARTICLES = {"de", "del", "della", "der", "di", "da", "du", "la", "le", "van", "von"}
+def surname_case(s):
+    """«DEL BARRIO» → «del Barrio», «SZENTKERESZTY» → «Szentkereszty», «SKEEL-GIÖRLING» → «Skeel-Giörling»."""
+    ws = s.split()
+    return " ".join(w.lower() if w.lower() in PARTICLES and i < len(ws) - 1
+                    else "-".join(p[:1].upper() + p[1:].lower() for p in w.split("-")) for i, w in enumerate(ws))
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true"); a = ap.parse_args()
-    eo, seen = [], set()
+    eo, seen, sortkey, shown = [], set(), {}, {}
     # THE CARD OF THE RELEASE (Miles, 2026-11-11, the prosopography 0.1; the editor): the v0.3 tables
     # lacked McKenzie (added to the Lingva Komitato list later) and kept three stems the smelt renamed, so the page counted
     # 33 biographies of the release's 37. The card is 1.0.0, aligned with the prosopography 0.1; its stem column still
@@ -76,20 +97,37 @@ def main():
     for f, part in ((f"bingo-card-v{CARD}.csv", "la albumo de Schuck"), (f"bingo-card-v{CARD}-supplement.csv", "la suplemento"),
                     (f"bingo-card-v{CARD}-lk1905.csv", "la Lingva Komitato antaŭ 1909")):
         for r in rows(os.path.join(G, "bingo-card", f)):
-            st = (r.get("stem") or "").strip()
-            st = RENAMED.get(st, st)
+            st0 = (r.get("stem") or "").strip()
+            st = RENAMED.get(st0, st0)
             if not st or st in seen: continue
             seen.add(st)
             pr = profile(st)
+            # the surname for the order: the profile's head where it is the bare surname in capitals, else the card's stem
+            head = pr[0] if pr else ""
+            sortkey[st] = fold(head if head and head == head.upper() else st0)
+            shown[st] = bio_title(st) or (r.get("full_name") or "").strip() or head or st.upper()
             ido = "🟦" in (r.get("tags_in_sequence") or "")
             # ZAMENHOF IS NOT SMELTED (the editor, 2026-10-29 13:0x
             #): 18,745 facts, a fifth of the whole list's; listed, his
             # profile and fact files published as everyone's, no biography
             state = "ne fandota" if st in NOT_SMELTED else smelt_state(st)
-            eo.append((pr[0] if pr else st.upper(), r.get("country", ""), part, pr[1] if pr else 0, state, ido, st))
+            eo.append((shown[st], r.get("country", ""), part, pr[1] if pr else 0, state, ido, st))
     # the Ido list, part (a): the register's Idists in or provisional who joined by 1918 (or whose date is not known)
     io, uncertain, undated = [], 0, 0
-    for r in rows(os.path.join(G, "profiles", "SCOPE-REGISTER.tsv")):
+    reg = rows(os.path.join(G, "profiles", "SCOPE-REGISTER.tsv"))
+    # a bare register name («JESPERSEN») takes the given name of the surname's one qualified row («JESPERSEN (Otto)»)
+    givens = {}
+    for r in reg:
+        q = re.fullmatch(r"(.+?) \((.+)\)", r["name"].strip())
+        if q: givens.setdefault(q.group(1), set()).add(q.group(2))
+    def io_shown(name):
+        st = slug(name.split(" (")[0]) if not profile(slug(name)) else slug(name)
+        if st in shown: return shown[st]
+        q = re.fullmatch(r"(.+?)(?: \((.+)\))?", name.strip())
+        sur, given = q.group(1), q.group(2)
+        if not given and len(givens.get(sur, ())) == 1: given = next(iter(givens[sur]))
+        return f"{given} {surname_case(sur)}" if given else surname_case(sur)
+    for r in reg:
         if "Ido" not in (r.get("movement") or "") or r.get("verdict") not in ("in", "provisional"): continue
         j = (r.get("joined_io") or "").strip()
         y = re.search(r"(1[89]\d\d)", j)
@@ -145,7 +183,7 @@ def main():
     L = []
     L.append(f"## La esperantistoj ({len(eo)}; biografio verkita: {done_eo})\n")
     L.append("| persono | lando | el | faktoj | biografio |\n|---|---|---|---:|---|")
-    for h, c, part, n, s, ido, st in sorted(eo, key=lambda x: x[0]):
+    for h, c, part, n, s, ido, st in sorted(eo, key=lambda x: (sortkey[x[6]], fold(x[0]))):
         L.append(f"| {h}{' 🟦' if ido else ''} | {country(c)} | {part} | {n:,} | {s} |")
     blocks = {"ESPERANTISTOJ": "\n".join(L)}
     L = []
@@ -153,12 +191,12 @@ def main():
     nprov = sum(1 for x in io if x[2] == "provisional")
     L.append(f"**(a) Laŭ la registro de amplekso:** {len(io)} idistoj, kiuj aliĝis antaŭ 1919 ({uncertain} el ili kun nur supra limo post 1918, kiel «≤ 1920», provizore). **{undated} pliaj idistoj de la registro ankoraŭ ne havas konatan daton de aliĝo**, multaj el ili el io.wikipedia kaj modernaj: ili atendas ekster la tabelo, ĝis la legado de la idistaj gazetoj donos al ili daton antaŭ 1919. La idistoj de io.wikipedia ({n_iow} kandidatoj) ankoraŭ ne estas plene enmetitaj en la registron.\n")
     L.append("| persono | aliĝis al Ido | stato en la registro | faktoj | biografio |\n|---|---|---|---:|---|")
-    for name, j, v, n, s, was_eo in sorted(io, key=lambda x: x[0]):
-        L.append(f"| {name}{' 🟩' if was_eo else ''} | {j} | {'en la amplekso' if v == 'in' else 'provizore'} | {n:,} | {s} |")
+    for name, j, v, n, s, was_eo in sorted(io, key=lambda x: fold(x[0])):
+        L.append(f"| {io_shown(name)}{' 🟩' if was_eo else ''} | {j} | {'en la amplekso' if v == 'in' else 'provizore'} | {n:,} | {s} |")
     L.append("")
     # the Esperantists of the bingo card who went to Ido (Couturat, De Beaufront, Schneeberger…): the register has them as
     # Esperantists, their move to Ido on the card (🟦)
-    went = sorted((x for x in eo if x[5]), key=lambda x: x[0])
+    went = sorted((x for x in eo if x[5]), key=lambda x: (sortkey[x[6]], fold(x[0])))
     L.append(f"**Kaj la pioniroj de Esperanto, kiuj transiris al Ido** ({len(went)}, en la listo de la esperantistoj kun 🟦): " +
              ", ".join(f"{h}{' (biografio verkita)' if s.startswith('**') else ''}" for h, c, part, n, s, ido, st in went) + ".\n")
     # NOT SHOWN UNTIL THE NAMES ARE RECONCILED (the editor, 2026-10-27 17:3x
@@ -173,6 +211,15 @@ def main():
         m = re.search(rf"(<!-- {tag}:[^\n]*-->\n)(.*?)(<!-- /{tag} -->)", pg, re.S)
         if not m: sys.exit(f"{os.path.relpath(OUT, ROOT)}: no <!-- {tag}: … --> … <!-- /{tag} --> marks")
         pg = pg[:m.start(2)] + body + "\n" + pg[m.end(2):]
+    # ZAMENHOF'S COUNT IN THE PREFACE KEPT CURRENT (the editor 2026-11-11 17:3x: keeping Zamenhof’s count up to date is a standing task, and it had passed 40,000): the hand-written sentence «liaj faktoj, pli ol N, estas <share> de ĉiuj faktoj de la listo» gets N
+    # (his facts, down to the thousand) and the share (the nearest of duono … dekono of the Esperanto list's facts) at each run
+    zam = sum(x[3] for x in eo if x[6] == "zamenhof"); tot = sum(x[3] for x in eo)
+    if zam and tot:
+        parts = {2: "duono", 3: "triono", 4: "kvarono", 5: "kvinono", 6: "sesono", 7: "sepono", 8: "okono", 9: "naŭono", 10: "dekono"}
+        share = parts[min(parts, key=lambda k: abs(1 / k - zam / tot))]
+        pg, k = re.subn(r"(liaj faktoj, pli ol )[\d,]+(, estas )\w+(ono de ĉiuj faktoj de la listo)",
+                        lambda m: f"{m.group(1)}{zam // 1000 * 1000:,}{m.group(2)}{share[:-3]}{m.group(3)}", pg)
+        if not k: print("warning: the preface's sentence on Zamenhof's facts not found; his count not updated", file=sys.stderr)
     import page_date   # «_Aktualigita: …_», the day the lists last changed (2026-10-31)
     pg = page_date.stamp(old, pg)
     if a.dry_run:

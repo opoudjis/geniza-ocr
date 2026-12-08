@@ -397,7 +397,15 @@ class Index:
                 if t2 and self.places[t2].get("town") and same_country(pcountry(country), self.places[t2]["country"]): found.setdefault(t2, (what, share))
             if len(found) == 1:
                 t2, (what, share) = next(iter(found.items()))
-                t, w = t2, f"the form with the OCR's {what} undone (register {REGNAME}, {100 * share:.1f}% of the letter), in {pcountry(country)}"
+                # THE ACCOUNT, NOT THE JOIN (the editor 2026-12-08 19:2x,, on the build-debt review's dowse l. 249: the
+                # account named an OCR misreading where the print simply had a period spelling, *Kasan*, *Ploesti*, *Isola*,
+                # *München-Gladbach*): the names differ by only one letter, which the register allows, unless the read letters carry what no
+                # spelling gives, an Esperanto letter or a digit or a stroke in a national name, or a capital inside a word
+                # read for a small letter («AI» for «Al», *Porto-AIegre*): then the misreading is evident and named
+                rd, nw = re.match(r"«(.*)» for «(.*)»$", what).groups()
+                evident = re.search(r"[ĉĝĥĵŝŭĈĜĤĴŜŬ\d|!\[\]{}]", rd) or (any(c.isupper() for c in rd) and not any(c.isupper() for c in nw))
+                t, w = t2, (f"the form with the OCR's {what} undone" if evident else f"the form one letter apart ({what}), as the OCR register allows") \
+                    + f" (register {REGNAME}, {100 * share:.1f}% of the letter), in {pcountry(country)}"
             elif len(found) > 1 and not t:
                 w = f"{w}; the OCR register gives {len(found)} towns: " + "; ".join(sorted(found)[:5])
         # a title's bracket that only tells the metropole's town from an overseas namesake needs no region printed
@@ -509,10 +517,34 @@ def seeds():
             if town and (town, where) not in seen:
                 seen.add((town, where)); w = [x.strip() for x in where.split(",")]
                 out.append(("OfJ", town, w[0], ", ".join(w[1:]), "", f"{OX.KEYS[item]}, PDF {p}, l. {n}"))
+    return out + dir_seeds()
+
+# THE DIRECTORIES' OWN TOWNS (the runbook D4c's «Not built yet»: the gazetteer's seeds from the other directories, as each
+# parser is built; the editor 2026-11-19 17:0x): each tool's
+# review table of every entry parsed, its distinct (town, country) pairs, the country where the table has one. The tables
+# named here are the ones each source's facts-config reads now
+DIRSEEDS = [("TJ", "tutmonda-jarlibro-esperantista/members-2026-11-19jm.tsv"), ("HJ", "hispana-jarlibro-1906/members-2026-11-19jm.tsv"),
+            ("PA", "pola-adresaro-1909/members-2026-11-19jm.tsv"), ("An", "annuaire-1901/members-2026-11-19jm.tsv"),
+            ("BK", "boulogne-kongresanoj-1905/members-2026-11-19jm.tsv"), ("TJ12", "tutmonda-jarlibro-1912-1913/delegitoj-2026-11-19r6.tsv"),
+            ("Kat", "nuva-adresaro-dokumentizita-1906-1914/katolikaj-2026-11-19r5.tsv"), ("Dre", "nuva-adresaro-dokumentizita-1906-1914/dresdeno-1908-2026-11-19r6.tsv"),
+            ("Cen", "nuva-adresaro-dokumentizita-1906-1914/cenero-1906-2026-11-19r5.tsv"), ("Ido", "nuva-adresaro-dokumentizita-1906-1914/ido-adresaro-2026-11-19r4.tsv")]
+def dir_seeds():
+    out = []
+    for src, rel in DIRSEEDS:
+        p = os.path.join(G, "dowse", rel)
+        if not os.path.exists(p): print(f"  (seed table missing: {rel})"); continue
+        seen = set()
+        for r in csv.DictReader(open(p, encoding="utf-8"), delimiter="\t"):
+            town = re.sub(r"\s*\([^()]*\)\s*$", "", (r.get("town") or "").strip()).strip(" .,;")
+            c = (r.get("country") or "").strip()
+            if not town or len(town) < 3 or re.search(r"\d", town) or (town, c) in seen: continue
+            seen.add((town, c))
+            loc = f"{os.path.basename(rel)}, " + (f"{r['vol']} " if r.get("vol") else "") + f"PDF {r.get('pdf', '?')}, l. {r.get('line', '?')}"
+            out.append((src, town, c, "", "", loc))
     return out
 
-# the seeds read by OCR (the Oficiala Jarlibro); the Adresaro's are Wikisource's typed transcription
-OCRSRC = {"OfJ"}
+# the seeds read by OCR (the Oficiala Jarlibro, the directories' tools); the Adresaro's are Wikisource's typed transcription
+OCRSRC = {"OfJ"} | {s for s, _ in DIRSEEDS}
 
 def provenance(q, t, ar):
     """The row's provenance, by reliability (the editor, 2026-10-29: Wikidata, then Wikipedia, then the corpus,

@@ -71,6 +71,10 @@ BPEAPE = [
     (r"^larevuo\.", 11631, "La Revuo", "international literary monthly (Bourlet); files 1906–1913"),
     (r"^britaesperantisto_", 1184, "The British Esperantist", "BEA organ, London; supplements are n-roj 296, 9105, 12629; files 1905–1916"),
     (r"^AmerikaEsperantisto_", 381, "Amerika Esperantisto", "AENA, from Oct 1906 (Oct–Dec 1906 also as n-ro 382); files 1906–1916"),
+    # cupel26a (2026-12-01, Miles, against bpeape-entries.tsv): Esperanto-USA's scans, named <title>_<year>_<month>_<n>
+    (r"^AE_", 381, "Amerika Esperantisto", "AENA, from Oct 1906; Esperanto-USA's scans, files 1907–1909 and 1917–1918 (the Bitarkivo run, ^AmerikaEsperantisto_, is the same title)"),
+    (r"^AEJ_", 377, "The American Esperanto Journal", "Amerika Esperantista Revuo, the American Association of Esperanto's monthly, Boston; files Jan 1907–Mar 1908"),
+    (r"^EB_", 3563, "Esperanto Bulletin", "the American Esperanto Company's monthly, Chicago, Sept 1908–March 1909 «almenaŭ 3 n-roj» (the files' own masthead: American Esperantist Co., Chicago, vol. 1, Oct 1908); files Oct 1908–Aug 1909, past the entry's last month"),
     (r"^(juna\.esperantisto\.|JunaEsperantisto\.)", 7352, "Juna Esperantisto", "Genève 1903–05, Paris Oct 1905–Jul 1914; files 1904–1914"),
     (r"^ondodeesperanto\.", 10574, "La Ondo de Esperanto", "Saĥarov's Russian organ; files 1909–1917"),
     (r"^belgaesperantisto", 852, "Belga Esperantisto", "Antwerpen, first period Nov 1908–1914; files 1908–1914"),
@@ -220,6 +224,58 @@ BPEAPE = [
     (r"^couturat-leau-1908-", None, "Les nouvelles langues internationales (Couturat and Leau)", "a book, not a periodical: outside BPEAPE's scope"),
     (r"^dulichenko-1990-", None, "Meždunarodnye vspomogatel'nye jazyki (Dulichenko)", "a book, not a periodical: outside BPEAPE's scope"),
     (r"^stojan-bibliografio-1929$", None, "Bibliografio de Internacia Lingvo (Stojan)", "a book, not a periodical: outside BPEAPE's scope"),
+    # cupel24a (signed 2026-11-15 16:4x; Miles 2026-11-15 20:5x, against bpeape-entries.tsv: the entry's place and years
+    # against the files', the mastheads read from the first page of the search text where the title was in doubt)
+    (r"^ANNO_e6y_|^LaSunoHispana\.", 12569, "La Suno Hispana", "Valencia and Murcia, the organ of the Esperanto groups there and of the Hispana Societo por Propagando de Esperanto (Jiménez Loira, Inglada); the entry, after the Enciklopedio, has it irregular from 1910 and ending in 1911, but ANNO holds issues to 1914; files 1903–1914 (BitArkivo 1903–1906, ANNO 1906–1914)"),
+    (r"^AlgxeriaStelo_", 310, "La Alĝeria Stelo", "Alger, Feb or Mar 1905–Sept 1906, French and Esperanto (B. Bals), 32 numbers; files 1905–1906 (Gallica)"),
+    (r"^AlgxeriaInformilo_", 309, "La Alĝeria Informilo", "Alger, Jan 1908, French and Esperanto (J. Pouzens); the entry knows one number, Gallica holds two files of 1908"),
+    (r"^ParisEsperanto[._]", 10753, "Paris-Espéranto", "the Groupe Espérantiste de Paris's monthly (Sébert, Bourlet), first series 1906–Dec 1910; files 1908–1910 (Gallica and BitArkivo)"),
+    (r"^SartaStelo_", 11904, "Sarta Stelo", "the Groupe Espérantiste de la Sarthe, Le Mans, Mar 1908–Jul 1914 (Lebatteux); files 1908, 1912–1913 (Kapis's issue files of Gallica's images)"),
+    (r"^\d{4}_BarcelonaStelo\d", 1516, "Bulteno de Barcelona Stelo", "Barcelona, Jun 1912–Apr 1914, the supplement of Kataluna Esperantisto (entry 7758: «17 n-roj»); files 1912–1914"),
+    (r"^\d{4}_Gazeto_?Andaluzia_", 5002, "Gazeto Andaluzia", "Cádiz and San Fernando, the HSPE's monthly, Jan–Dec 1910, 12 numbers (Ruiz Garzón); files 1910 nos. 1–10; not n-ro 5003, Málaga"),
+    (r"^\d{4}_Tutmonda_Espero_", 13120, "Tutmonda Espero", "Barcelona, Societo «Espero Kataluna», Jan 1908–1914, subtitled «Kataluna Esperantisto» until Apr 1910; files 1909"),
+    (r"^\d{4}_Nova_sento_", 10326, "Nova Sento", "Bilbao, «Esperanta Gazeto de Bilbao», Jul 1909–1913, 31 numbers; files 1910 nos. 9 and 17"),
+    (r"^1996_Moderna_Humoro_", 9591, "Moderna Humoro", "Leipzig, Fritz Stephan's monthly, a single number; the entry dates it «15. apr. 1991», but its masthead reads «Leipzig … 1a Jaro Aprilo 1911 … No. 1»: 1991 is a misprint for 1911"),
+    (r"^1207_BelgaSonorilo_", 865, "La Belga Sonorilo", "Bruxelles and Brugge, Sept 1902–Aug 1908 (Lemaire, Jamin); the contents of 1902–1905"),
+    (r"^6247_KE71_", 7758, "Kataluna Esperantisto", "KEF organ, first epoch Sabadell, Jan–Apr 1910 to Jan–Apr 1917, 71 numbers: the file is no. 71"),
+    (r"^72\d\d_Esperanto_1902_", 3451, "Esperanto (Santander)", "«Revista mensual Ibero-Americana», Santander, Mar–Oct 1902 (Bravo del Barrio, as the masthead), 8 or 10 numbers; files nos. 3–4; n-ro 3419 (Madrid 1902, the same director, «Datenoj kontrolendaj») is likely the same paper"),
+    (r"^77\d\d_HispanaEsperantisto_", 5387, "Hispana Esperantisto", "Madrid, Jan 1917–1923; files 1917–1918 nos. 1–24 (BitArkivo); not n-ro 5386, Murcia 1905–1906"),
+    (r"^Biblia Tradukisto \(", 944, "La Biblia Tradukisto", "Lüsslingen, 1908, a single number (Rust, Schneeberger)"),
+    (r"^Dana Esperantisto \(", 2486, "Dana Esperantisto", "Köbenhavn, the Centra Dana Esperantista Ligo's organ, Jan 1908–Mar 1912; file Jan 1909"),
+    (r"^Esperanta Abelo \(", 2988, "Esperanta Abelo", "Udine and Bologna (Tellini), 1907–1912, 16 numbers; file 1909"),
+    (r"^Informilo Calais ", 6028, "L'Informilo (Calais)", "the Calais group's quarterly, Jul 1908–1913; file 1 Sept 1908"),
+    (r"^InternaciaBulteno_", 6483, "Internacia Bulteno", "Berlin, Dresden, «Germana bulteno pri la milito», Nov 1914–Jan 1919; files 1918 nos. 49 and 54"),
+    (r"^Juneco_1909_", 7402, "Juneco", "Paris, the Franca Federacio de Junaj Esperantistoj (Pichon), Sept 1909–Aug 1911, 20 numbers; file 1909 (Gallica)"),
+    (r"^Komerca Bulteno \(", 7955, "Komerca Bulteno", "the UEA's commercial section, Dijon, Genève, Hamburg, Apr–Dec 1911, three numbers; file 1911 nos. 1–3"),
+    (r"^LaEspero_Svenska-", 4295, "La Espero", "the Svenska Esperanto-Tidningen, Gävle then Stockholm, from Feb 1913; file 1931 no. 6"),
+    (r"^LaLangueInternationaleEsperanto_", 8665, "La Langue Internationale Esperanto", "Louhans, Aug 1911–1914, monthly (Pelletier); files 1911–1914 (Gallica)"),
+    (r"^LaProgreso_CS-", 11233, "La Progreso", "Plzeň from Feb 1917, Praha from 1923, to 1935, the Czechoslovak organ; file Dec 1930 nos. 7–8 (its masthead «oficiala organo de Ĉeĥoslovaka Asocio Esperantista»)"),
+    (r"^libera_penso_1912", 8810, "Libera Penso", "the Internacia Societo Esperantista de Liberpensuloj's monthly, Mar 1912–Dec 1913; file 1912 nos. 1–2 (the Flemish wiki's scan)"),
+    (r"^Lingvo Libro LM ", 9011, "Lingvo-Libro", "Budapest, the AELA's quarterly, a free supplement to Literatura Mondo, Jan 1934–1938; file 1934"),
+    (r"^Norvega-Esperantisto-1969-", 10187, "Norvega Esperantisto", "Kristiania/Oslo, the Norvega Esperantista Ligo's organ, first series 1910–1914, later series from 1923; files 1969 (a later series)"),
+    (r"^Por Francujo, per Esperanto$", 11003, "Por Francujo, per Esperanto", "somewhere in France, from 1915, a leaflet, about 10 numbers; not n-ro 2867, the committee's reports"),
+    (r"^Sago \(La\) \(Rusa\)", 11851, "La Sago", "Saratov, G. K. Davidov's Russian-language propaganda review, 1913–1914, 6 numbers; file 1914 nos. 2–3"),
+    (r"^TutmondaJarlibro_", 13128, "Tutmonda Jarlibro Esperantista", "Paris (Hachette), first series 1904–1910, the entry naming the later volumes (1913–1914 «Esperantista Dokumentaro»); files 1912 and 1913 (Gallica)"),
+    (r"^item-13(44|4[89]|5\d|6[0-5])$", 7031, "Itala Esperantisto", "the Itala Esperanto-Asocio's bilingual monthly (Federazione Esperantista Italiana), Palermo, Genova, Milano; the Bitoteko's issues anno 2–5"),
+    (r"^item-1345$", 13674, "La Verda Standardo", "Budapest (Marich), the Internacia esperantista asocio's organ; file Oct 1911, no. 10 (Bitoteko)"),
+    (r"^item-132[1-8]$", 3193, "L'Esperantista", "Torino, Napoli, Oct 1902–Aug 1904, Italian and Esperanto (Gallois, Bagnulo); files Jaro 2, nos. 1–8, Oct 1903–Aug 1904 (Bitoteko)"),
+    (r"^item-137[4-6]$", 10208, "Notizie Esperantiste", "Palermo, the Junula Amikaro Esperantista, Dec 1908–Nov 1909, 6 numbers; files nos. 1, 3, 4 (Bitoteko)"),
+    (r"^item-1(389|390)$", 5283, "Harmonio", "New York, the bulletin of the Tutmonda Interkoresponda Klubo, Jan 1915; the entry knows one number, the Bitoteko holds nos. 1 and 3 of 1915"),
+    (r"^LaTribune1912_", None, "La Tribune (Monaco)", "not found: no entry for a «Tribune» of Monaco or of 1912 (searched the titles «Tribune» and the bodies naming Monaco); files Jan–Jun 1912 (Gallica)"),
+    (r"^abeshus J.{1,3}den Teheran$", None, "Die Juden in Teheran (Abeshus)", "an article in the Mitteilungen zur jüdischen Volkskunde (1906), not a periodical of or about Esperanto: outside BPEAPE's scope"),
+    # cupel24b (signed 2026-11-21 11:49; Miles 2026-11-21 11:5x, against bpeape-entries.tsv: the entry's place and years
+    # against the files')
+    (r"^ANNO_e7q_", 7079, "Japana Esperantisto", "Tokyo, the Japana Esperantista Asocio's organ: first series Aug–Dec 1906, second from Mar 1907 to Oct 1911 (37 numbers), none in 1912–1913, third from Jan 1914 to 1919; files 1906–1916 (ANNO)"),
+    # cupel27a (signed 2026-11-22 16:1x; Miles 2026-11-22 16:3x, against bpeape-entries.tsv: each entry's title, place,
+    # year and Kajero number against the files' title pages, as read at C6.4.1's looks, sources/cupel-batch-27a/BATCH.md)
+    (r"^Bibliografio de Esperanto, Volumo unua 1887-1903 \(Esperantista Dokumentaro Kajero 17, 1912\)", 951, "Bibliografio de Esperanto", "Esperantista Dokumentaro, Kajero dek-sepa, Volumo unua, Paris, Septembro 1912, 106 p.; file the Gallica copy bpt6k996178d"),
+    (r"^Fundamentaj dokumentoj pri la Konstanta Komitato de la Kongresoj 1909$", 4877, "Fundamentaj dokumentoj pri la Konstanta Komitato de la Kongresoj", "Esperantista Centra Oficejo, Paris 1909, 11 p., Esperantista Dokumentaro 10; file Kajero deka, Februaro 1909 (Google, the Groupe espérantiste de Lyon copy)"),
+    (r"^Manuel du repertoire bibliographique universel, extraits pour la bibliographie de l'esperanto \(1908\)", 9249, "Manuel du répertoire bibliographique universel", "Institut International de Bibliographie, Bruxelles 1908, the Esperanto extracts; file its Publication no. 91 (Gallica bpt6k934867v)"),
+    (r"^Oficiala_protokolo_de_Universala_kongreso 1912$", 3201, "Esperantista Dokumentaro", "Esperantista Centra Oficejo, Paris, 1906–1928, the series; file the NYPL volume (Google YKVVAAAAYAAJ) of Kajeroj 18, 21, 26, 28, the Tenth Congress reports, 29 and 31 bound together"),
+    (r"^Sekcio A - Kongresoj 8\. Sepa Universala kongreso de esperanto", 12106, "Sepa Universala Kongreso de Esperanto", "Esperantista Centra Oficejo, Paris 1912, the official report of Antwerp 1911, Esperantista Dokumentaro kajero dek-oka; file Sekcio A 8"),
+    (r"^Sekcio C - Oficiala Gazeto 1\. Fundamentaj dokumentoj pri la oficiala gazeto", 4878, "Fundamentaj dokumentoj pri la Oficiala Gazeto Esperantista kaj la Esperantista Centra Oficejo", "Esperantista Centra Oficejo, Paris 1909, 12–14 p.; file Sekcio C 1"),
+    (r"^Sekcio D - Generalajoj [12]\.? Fundamentaj dokumentoj pri la [Oo]ficialaj [Ii]nstitucioj de esperanto 191[34]$", 4879, "Fundamentaj dokumentoj pri la oficialaj institucioj de Esperanto", "Esperantista Centra Oficejo, Paris 1913–1914, Kajeroj 22 (45 p.) and 24 (48 p.); files Sekcio D 1 (Aŭgusto 1913) and D 2 (1914)"),
+    (r"^Statistika parto \(a\) Esperantista Societaro", 3269, "Esperantista Societaro (Konsulejoj, societoj kaj gazetoj)", "Esperantista Dokumentaro, statistika parto, Paris 1906–1908, four editions; files the 1st (to 30 June 1906, Kajero dua) and the 3rd (to 30 June 1907, Kajero kvina)"),
 ]
 
 # Outside BPEAPE: the editor ruled on 2026-10-08 11:5x that Helvetia is Occidental, and that Ido, Novial and Occidental
@@ -238,6 +294,22 @@ OUTSIDE = [
     # cupel23 (signed 2026-11-07), the general press: each for one obituary, presence only
     (r"^ONB_kra_", "the general press (Dziennik Krakowski, a Polish daily, by its masthead, 24 Feb 1897)"),
     (r"^przeglad-tygodniowy-", "the general press (Przegląd Tygodniowy, a Warsaw weekly, by its masthead, R. 32, 1897, no. 9)"),
+    # cupel24a (signed 2026-11-15)
+    (r"^kosmopolan_|^volapukan belganik_", "Volapük (Kosmopolan, Sydney 1891–1897; Volapükan belgänik 1894–1896)"),
+    (r"^bolak\.part$", "La Langue Bleue (Bolak's list of adherents, 1901, cut from the copy bound with his grammar)"),
+    (r"^(The_Japan_Daily_Mail|The_Gospel_in_All_Lands|Japan_Times_Weekly_Edition)\.part$", "the general press (McKenzie's three snippets: The Japan Daily Mail 1893, The Gospel in All Lands 1890, The Japan Times 1913)"),
+    (r"^japanchristian30unknuoft$", "a missionary yearbook in English (The Japan Christian Year-Book, 30th volume, 1932; its Esperanto matter a few pages)"),
+    # cupel27a (signed 2026-11-22 16:1x)
+    # cupel26b (signed 2026-12-04 01:12), Morozov's Volapük files: the periodicals, by their mastheads in the C1 look
+    # (sources/cupel-batch-26b/c1-look/COLLATED.tsv) and the scope's names (C10-PROPOSAL.md); the books keep no title or
+    # BPEAPE entry, as cupel26a's books
+    (r"^(Vpagased_Obhlidal_|Vpagased_jvabaqnik_|Correspondenz_1889$|Gased_bevuqnetik_|Vpel_nedaqnik_|Vp_nolik_e_nepaletik_|Nunal_1889_|Vp_Rivista_Milano_|Vp_Nogan_Pakamakluba_zenodik|Nuqns_1896$|Haastert_Vpabled$|Zuqlags_1893$)",
+     "Volapük (cupel26b's periodicals, 1884–1896: Volapükagased, Wien; Volapükagased jvabänik; Internationale Correspondenz, Bielefeld; Gased Bevünetik, St. Louis; Vpel nedänik; Volapükan nolik e nepaletik; Nunal and Volapük, Milan; the Pakamaklub's Nogan, Milan; Nüns, Graz; Haastert's Volapükabled, 1884; the Academy's Zülags, 1893–1895)"),
+    # cupel26a's Jespersen card (the editor 2026-12-04 01:3x): the language table of 2026-12-03 on
+    # lists the gate's «esperanto, danish», read off the handwriting's OCR, before the declared «ido», and lost it its
+    # «none: Ido»; the card is Ido by cupel26a's C1 look (2026-11-30) and the vision reading vr68
+    (r"^karte-von-otto-jespersen-an-karl-janotta-1914-onb11339e48$", "Ido (Jespersen's handwritten card to Janotta, 3 Oct. 1914: cupel26a's C1 look of 2026-11-30 and the vision reading vr68)"),
+    (r"^Internacia_oficejo_por_tradukoj_en_esper numero [123]$", "Ido (the bulletins of Harold Tarry's Internacia Oficejo por Tradukoj en Esperanto kaj Ida Lingvo, «Esperanto reformita», Paris 1907, in French and Ido: n-o 1 the «Unesma Bulteno», Nov. 1907, with the «Comparaison de Gramatiko da IDO et ESPERANTO»; n-o 3 the «Triesma Bulteno»; C6.4.1's looks, sources/cupel-batch-27a/BATCH.md, and n-o 3's wrapper)"),
 ]
 LANG_OUTSIDE = {"ido": "Ido", "occidental": "Occidental", "novial": "Novial", "latino-sine-flexione": "Latino sine flexione"}
 # A TITLE FOR A RUN BPEAPE DOES NOT NAME (2026-10-24, the editor 22:2x on La Genizo's OSR page, its list of the signed
@@ -271,7 +343,128 @@ TITLE_BY_ITEM = [   # (2026-10-24 23:0x) the Volapük runs of cupel15–16 filed
     (r"^13(0388DF|0387FE|038337|037E5E|16679C)_iiif_1-14$", "Nuva adresaro dokumentizita"), (r"^progres$", "Progres"),
     # cupel23 (signed 2026-11-07), the general press, outside BPEAPE
     (r"^ONB_kra_", "Dziennik Krakowski"), (r"^przeglad-tygodniowy-", "Przegląd Tygodniowy"),
+    # cupel24a (signed 2026-11-15), outside BPEAPE
+    (r"^volapukan belganik_", "Volapükan belgänik"), (r"^bolak\.part$", "Bolak's list of adherents (La Langue Bleue)"),
+    (r"^The_Japan_Daily_Mail\.part$", "The Japan Daily Mail"), (r"^The_Gospel_in_All_Lands\.part$", "The Gospel in All Lands"),
+    (r"^Japan_Times_Weekly_Edition\.part$", "The Japan Times (weekly edition)"),
+    (r"^japanchristian30unknuoft$", "The Japan Christian Year-Book"),
+    # Quark's delivery report, the parser gap (Miles, 2026-11-20 17:0x; the editor): two Volapük items untitled,
+    # their titles from sources/_INVENTORY.md (`volapuk.journals/`, the 's-Gravenhage Volapükabled of 1884–1885, not
+    # Schleyer's ANNO run) and geniza/volapuk-iespa-vs-temerov-2026-11-11.md (temerov's 1889 issue)
+    (r"^volapükabled$|^volapukabled$", "Volapükabled, in en over de wereldtaal"),
+    (r"^timapenad_dan_novegan", "Timapenäd Volapükik plo Dän e Norgän"),
+    # cupel27a (signed 2026-11-22 16:1x), outside BPEAPE: the masthead of each wrapper («Internacia Oficejo por Tradukoj
+    # en Esperanto kaj Ida Lingvo», «… BULTENO (N …)»)
+    (r"^Internacia_oficejo_por_tradukoj_en_esper numero [123]$", "Bulteno de la Internacia Oficejo por Tradukoj en Esperanto kaj Ida Lingvo"),
+    # cupel26b (signed 2026-12-04 01:12), outside BPEAPE: the Volapük periodicals by their mastheads (C1 look) or, unread
+    # there, the scope's names (C10-PROPOSAL.md)
+    (r"^Vpagased_Obhlidal_", "Volapükagased (Wien)"), (r"^Vpagased_jvabaqnik_", "Volapükagased jvabänik"),
+    (r"^Correspondenz_1889$", "Internationale Correspondenz (Bielefeld)"), (r"^Gased_bevuqnetik_", "Gased Bevünetik (St. Louis)"),
+    (r"^Vpel_nedaqnik_", "Vpel nedänik"), (r"^Vp_nolik_e_nepaletik_", "Volapükan nolik e nepaletik"),
+    (r"^Nunal_1889_", "Nunal (Milano)"), (r"^Vp_Rivista_Milano_", "Volapük (Milano)"),
+    (r"^Vp_Nogan_Pakamakluba_zenodik", "Nogan Pakamakluba zenodik Volapüka plo Täl (Milano)"), (r"^Nuqns_1896$", "Nüns (Graz)"),
 ]
+# THE BOOKS' TITLES (the editor 2026-12-04 01:4x, of cupel26a's and cupel26b's
+# books, untitled until then). By the exact item name. Square brackets mark a title supplied, not read whole off the
+# title page: from the file's name, the source's record or Morozov's site where page 1 is illegible or cut.
+_TITLES_EXACT = {
+    # cupel26a: the ÖNB's catalogue titles (ocr/runs/CUPEL26-ONB-COUTURAT-REVIEW-2026-11-30.md, by the ÖNB id each
+    # name ends in), cut where that file cuts them; the Dresden album from sources/_INVENTORY.md
+    "a-plea-for-an-international-language-1905-onb1003c768": "A plea for an international language",
+    "al-la-membroj-de-la-lingva-komitato-1908-onb101f7337": "Al la membroj de la Lingva Komitato",
+    "bidrag-til-belysning-af-sprgsmaalet-om-et-internationalt-spr-1905-onb100198f3": "Bidrag til belysning af spørgsmaalet om et internationalt sprog",
+    "brief-von-louis-couturat-an-karl-janotta-1914-onb11339d92": "Brief von Louis Couturat an Karl Janotta",
+    "comment-les-esperantistes-ecrivent-l-histoire-1910-onb101dea1f": "Comment les espérantistes écrivent l'histoire",
+    "compte-rendu-des-travaux-du-comite-15-24-octobre-1907-1910-onb101f64c9": "Compte rendu des travaux du Comité (15-24 octobre 1907)",
+    "cu-unu-lingvo-internacia-au-tri-respondo-al-sro-prof-diels-1907-onb1002606f": "Ĉu unu lingvo internacia aŭ tri? Respondo al sro prof. Diels",
+    "dekunua-universala-kongreso-de-esperanto-esperantista-dokume-1917-onb1001b2cf": "Dekunua Universala Kongreso de Esperanto (Esperantista dokumentaro I, Oficiala parto, Sekcio A, Kongresoj, 12 …)",
+    "die-internationale-hilfssprache-1902-onb1000e31c": "Die internationale Hilfssprache",
+    "die-internationale-hilfssprache-1903-onb10002506": "Die internationale Hilfssprache",
+    "die-internationale-hilfssprache-1905-onb1003c78a": "Die internationale Hilfssprache",
+    "die-internationale-sprache-1902-onb1003c6a8": "Die internationale Sprache",
+    "eine-weltsprache-oder-drei-antwort-an-herrn-professor-diels-1907-onb10007e14": "Eine Weltsprache oder drei? Antwort an Herrn Professor Diels",
+    "esperantistaj-portretoj-dresden-1908": "Esperantistaj portretoj: memoraĵo de la Kvara Kongreso de Esperanto, Dresden, 22 de aŭgusto 1908",
+    "etude-sur-la-derivation-dans-la-langue-internationale-1910-onb10262e2c": "Étude sur la dérivation dans la langue internationale",
+    "extraits-de-l-histoire-de-la-langue-universelle-1904-onb10020ab8": "Extraits de l'histoire de la langue universelle",
+    "karte-von-otto-jespersen-an-karl-janotta-1914-onb11339e48": "Karte von Otto Jespersen an Karl Janotta",
+    "l-abbe-peltier-et-l-ido-aux-esperantistes-catholiques-1910-onb101deb09": "L'abbé Peltier et l'Ido aux espérantistes catholiques",
+    "l-esperanto-commercialise-ou-les-aveux-de-m-bourlet-1912-onb101f72a2": "L'Esperanto commercialisé ou les aveux de M. Bourlet",
+    "l-ido-devant-la-science-1912-onb101f6fcf": "L'Ido devant la science",
+    "la-verite-sur-l-ido-extrait-de-la-revue-ancienne-revue-des-r-1912-onb101f6f6a": "La vérité sur l'Ido (extrait de La Revue, ancienne Revue des Revues, 1er avril 1912)",
+    "le-bluff-esperantiste-1914-onb101f72dd": "Le bluff espérantiste",
+    "les-vrais-principes-de-la-langue-auxiliaire-etude-pratique-d-1908-onb10b83b3b": "Les vrais principes de la langue auxiliaire: étude pratique dédiée à tous, mais surtout …",
+    "lingvaj-respondoj-esperantista-dokumentaro-i-oficiala-parto-1913-onb10023321": "Lingvaj respondoj (Esperantista dokumentaro I, Oficiala parto, Sekcio B, Lingva Komitato, 8, nova serio)",
+    "logikala-principi-di-la-derivado-respondo-ad-antido-1910-onb101f6f8c": "Logikala principi di la derivado (respondo ad Antido)",
+    "o-jazyce-mezinarodnim-1906-onb131bf3f4": "O jazyce mezinárodním",
+    "per-la-lingua-internazionale-1906-onb10029d4c": "Per la lingua internazionale",
+    "rapport-sur-le-mouvement-tendant-a-la-creation-d-une-langue-1904-onb100037bf": "Rapport sur le mouvement tendant à la création d'une langue auxiliaire internationale …",
+    "rapport-sur-les-progres-de-l-idee-de-la-langue-international-1904-onb10012251": "Rapport sur les progrès de l'idée de la langue internationale",
+    "specimeni-1908-onb101f6f73": "Specimeni",
+    "sur-la-langue-internationale-1902-onb1000248b": "Sur la langue internationale",
+    # cupel26b: page 1 of each (the chosen OCR reading), else Morozov's site (dowse/CUPEL29-MOROZOV-TRIAGE-2026-11-30.md)
+    # or the C1 look (sources/cupel-batch-26b/c1-look/COLLATED.tsv); the two periodicals Haastert's and the Zülags
+    "077-X65o_1iezyGosB": "[A list of Volapükists, ed. Wilh. Hansen, Volapük teacher, Köbenhavn 1887]",
+    "159-5pVq_NtkWdDK7r": "Volapük progressing? (reprinted from the Banbury Guardian, 5 Dec. 1889)",
+    "1879_gids_1899_Ned": "1879 – Gids 1899 – voor de Internationale Jubileums-Tentoonstelling ter gelegenheid van het 20-jarig bestaan [van Volapük]",
+    "304-6qYq_v9UExr3wJ": "[Reports of the Committee appointed to examine the scientific value of Volapük], American Philosophical Society, 1887–1888",
+    "Album mit Volapuqkisten-Portraits": "[Album mit Volapükisten-Portraits]",
+    "AmericanPhilosophicalSociety": "[Nature, 9 August 1888, on the American Philosophical Society's reports on Volapük]",
+    "Balif_mekom": "Statuds volapükakluba valemik nedänik «Balif mekom validi»",
+    "Colling_Vortrag_BSB": "[Volapük], sein Wesen und seine Bedeutung für Jedermann, besonders in Handel und Gewerbe, Kunst und Wissenschaft (Vortrag, A. Colling, 1899)",
+    "Ein_Wort_zur_Aufklaqrung": "Ein Wort zur Aufklärung",
+    "Erste Weltspracheversammlung_1884": "Die erste Weltsprachversammlung zu Friedrichshafen am Bodensee (aus der Nürnberger Presse, Nr. 262, 18. September 1884)",
+    "Fed_Vpaklubas_Bayaqnik_1887-89": "Bericht des Landesverbandes Bayerischer Weltsprachevereine über seine Thätigkeit vom 30. März 1887 bis zum 1. Februar 1889",
+    "Finasek_vpakluba_Graz": "Finasek zilaga vpakluba zenodik plo Stirän in Graz",
+    "Francisco-Valdomiro-Lorenz": "Francisco Valdomiro Lorenz",
+    "Haastert_Vpabled": "Volapükabled, in en over de wereldtaal",
+    "Hoja_Certificada_Iparraguirre": "Hoja certificada de los méritos y servicios del catedrático D. Francisco Fernández Iparraguirre",
+    "II_Congresse_Bericht_1887": "[Bericht] über den II. internationalen Congress der Volapükisten, abgehalten in München am 7. bis 9. August 1887",
+    "Ils_Referat_Friedrichshafen_1884": "[Referat über die allgemeine Versammlung der Volapükisten zu Friedrichshafen, 1884], Jacob Ils",
+    "Intern_Weltsprache-Mission": "[Internationale Weltsprache-Mission]: Gratis-Beilage zu den Kolonisten-Karten (E. Herbst, 1889)",
+    "Iparraguirre_Lasam_in_Muqnchen": "Lasam volapükelas in München (Uenod volapükik Spana, dokel Fernández Iparraguirre)",
+    "Kaled vpelas plo yel 1888": "Kaled vpelas plo yel 1888 (fa Gross Karl, München 1888)",
+    "Kerckhoffs_Yelabuk_2": "[Yelabuk] pedipedelas, yelod telid (Kerckhoffs, 1888–1889)",
+    "Kerckhoffs_Yelabuk_pedipedelas": "[Yelabuk pedipedelas] (Plofed Kerckhoffs, 1887)",
+    "Kniele_Yebalsuqp_1id_vpa": "Yebalsüp balid volapüka. Das erste Jahrzehnt: Entstehung und Entwicklung von Volapük (Rupert Kniele, 1889)",
+    "Kobikam_in_Stuttgart_1887": "[Nunod dö kobikam valemik lulid vpakluba Vürtänik, Stuttgart 1887]: Berichte aus württembergischen Blättern",
+    "Leipziger_Vpaklub_B": "[Bericht] über die vom Leipziger Volapükaklub [veranstaltete Ausstellung der Volapük-Literatur] (1888)",
+    "Lesedam_bevuqnetik_vpa_1889": "[Lesedam bevünetik vpa] (Internationale Weltsprache-Mission, 1889)",
+    "Moqjligheren af ett universalspraok": "Om möjligheten af ett universalspråk (F. Gustafsson, 1902)",
+    "NAAPV_Report_of_the_Proceedings": "[Report of the Proceedings], North American Association for the Propagation of Volapük (1890)",
+    "Nunod_kluba_plo_Stiraqn_1893": "Nunod dö dunof vpkakluba zenodik plo Stirän in klubayel balid (1891–1892), Graz 1893",
+    "Nunod_vpakluba_Muqnchen_86-87": "Bericht des Weltsprachevereins München, Centralvereins für Bayern, über seine Thätigkeit vom 23. März 1886 bis 29. März 1887",
+    "Nurnberge_Presse_1884": "Auszug aus der Nürnberger Presse, Nr. 334 vom 29. November 1884: Die Verbreitung des Volapük über die ganze Erde",
+    "Pasilingua_Vp_Lingva_internacia": "Drei Weltsprach-Systeme: Pasilingua – Volapük – La lingvo internacia (P. Steiner, 1889)",
+    "Satzungen_Vpaklub_Muqnchen": "Satzungen für den Volapükaklub «München», klub zenodik Bayäna",
+    "Schleyer_Statuten": "Statuten für den Zentral-Weltsprachverein für Deutschland (Volapükaklub lezenodik Deutäna)",
+    "Spielmann_Almanach-89": "[Kaled volapüka fa Spielmann, yelod telid] (1889)",
+    "Spielmann_Vp-Almanach_1888": "Lekaled volapüka plo yel balmil jöltum jölsejöl (Spielmann Sigmund, 1888)",
+    "Statuds_Leipzig_1887": "Statuten des Weltsprachevereins Leipzig, gegründet 1887",
+    "Statuds_Urach": "[Statuds volapükakluba in Urach] (1889)",
+    "Statuds_ela_Concordia": "Statuten des internationalen Ansichtskartensammlerverbandes für Volapükisten «Concordia»",
+    "Statuds_kluba_in_Leitmeritz": "Statuds volapükakluba in Leitmeritz",
+    "Statuten des Vpaklub zenodik Loqstaqna_1888": "Statuten des Österreichischen Centralvereines für Volapük (Volapükaklub zenodik Löstäna), Wien",
+    "Statuten-Mannheim": "Statuten des Weltsprache-Vereins (Volapükaklub) Mannheim",
+    "Statuten_Graz": "Statuten des Weltsprache-Centralvereines für Steiermark in Graz",
+    "Statuten_Muqnchen": "Statuten des Weltsprache-Vereins (Volapükaklub) München (1886)",
+    "Statuten_des_wissenschaftlichen": "Statuten des wissenschaftlichen Weltsprachevereines «Volapük» in Wien",
+    "Statuto del pakamaklub in Napoli_1890": "Statuto del Pakamaklub Volapüka, Associazione per la propaganda del Volapük, Napoli (1890)",
+    "Stempfl_Ueber_Weltsprache_und_Vp": "Ueber Weltsprache und Volapük (Stempfl)",
+    "Tapuqk_1896": "Tapük ta kadem bevünetik sonemik e ta ployeg vipüka nulik / Protest gegen die sogenannte internationale Volapük-Akademie und gegen deren neues Weltspracheprojekt (1896)",
+    "Ugarte_Proceso_de_la_Lengua_Universal": "[Proceso] de la [lengua universal] (Nicolás de Ugarte, 1888)",
+    "Volapuqktour": "Eine Volapüktour, von Cz. (1898)",
+    "Vpakaled_1886": "[Volapükakaled 1886]",
+    "Vpaklub_Hannover_1890": "[Statuds] volapükakluba «Hannover» (1888, revised 1890)",
+    "Vpaklub_kademik_Muqnchen_1888": "[Bericht des Akademischen Weltsprache-Vereins München] (1888)",
+    "Vpaklub_kademik_Muqnchen_1889": "Bericht des Akademischen Weltsprache-Vereins München (1889)",
+    "Wolter_Statuten_1885": "Allgemeiner Weltsprache-Verein: Statuten der Sektion Nord-Deutschland (1885)",
+    "Yelabuk_kluba_beljaqnik_I": "Yelabuk volapükakluba beljänik, yelüp balid (1889)",
+    "Yelabuk_vpakluba_nedaqnik_1890": "Yelabuk volapükakluba valemik nedänik «Balif mekom validi» (1890)",
+    "Zuqlags_1893": "Zülags, Kadem bevünetik volapüka (1893–1895)",
+    "Бик_Отзывы_реферат".encode("utf-8").decode("latin-1"): "Отзывы печати о международном языке «Volapük»: реферат, читанный в Московской городской думе 18 октября 1887 года (Е. Бик)",
+    "Международная_миссия_волапюка_1891".encode("utf-8").decode("latin-1"): "[Международная миссия всемирного языка] (1891)",
+}
+TITLE_BY_ITEM += [("^" + re.escape(k) + "$", v) for k, v in _TITLES_EXACT.items()]
 
 # ORIGIN (as the proposal on citable hits asks, an internal record, 2026-10-08, not published: the source's own names,
 # not only ours): where a file came from, only as a record states it.
@@ -432,6 +625,9 @@ KEY_PINNED = {
     # translation (archive.org 35-komentoj-de-neves, 35-komenti-da-neves)
     "35_komentoj_de_Neves": "neves-steele-2022-35-komentoj-eo",
     "35_komenti_da_Neves": "neves-steele-2022-35-komenti-io",
+    # cupel27b (the editor 2026-11-22 22:3x): Auld's 1984 Antologio as cut at C1, its file named by the download
+    # (the rule's key would carry the hash and the library's name); matching the 1958 item's key
+    "Esperanta Antologio, Poemoj 1887-1981 -- William Auld -- 1984 -- Universala Esperanto-Asocio -- b67575efb7d655f194ba516f16d447c6 -- Anna’s Archive.part": "auld-esperanta-antologio-1984",
 }
 # Parts named only by their number (2026-10-16: they would otherwise get keys that do not name their work): the work's name
 # before the rule's slug. (pattern on the item, prefix)
@@ -504,6 +700,9 @@ ANNO_TITLES = {
     "e3b": "hungara-esperantisto", "e1x": "la-stelo-de-l-felico",
     # cupel23 (signed 2026-11-07), by _INVENTORY's masthead and the download record
     "e3j": "ukraina-stelo", "e6q": "la-praktiko",
+    # cupel24b (signed 2026-11-21 11:49), by the mastheads read at its looks («Japana Esperantisto», the cover of 1908
+    # n-o 1 by vision, 1916 n-o 5 at the G1 sort)
+    "e7q": "japana-esperantisto",
 }
 # By the folder the PDF is in (relative to geniza/sources/): the work all its files belong to.
 FOLDER_PREFIX = {
@@ -549,6 +748,14 @@ KEY_PINNED.update({
     "131D09F0_iiif": "tutmonda-amikaro-publikoficistoj-raporto-1912-onb-131d09f0",       # PDF p. 6: «Raporto de la Komitato»
     "100468F5_iiif": "cenero-esperantista-1906-onb-100468f5",                         # «1-a serio», St Petersburg 1906
     "10035102_iiif": "adresaro-de-l-kongresanoj-dresden-1908-onb-10035102",           # «1a listo», the Fourth Congress
+    # cupel26b (the editor 2026-12-04 01:2x): two Russian stems whose names are UTF-8 read as Latin-1 (the rule's key
+    # would be noise; written here as the Cyrillic they should be, re-encoded to the names on disk), and three named by
+    # download hashes; each from the C1 look and page 1 (sources/cupel-batch-26b/c1-look/COLLATED.tsv)
+    "Бик_Отзывы_реферат".encode("utf-8").decode("latin-1"): "otzyvy-pechati-o-mezhdunarodnom-iazyke-volapiuk-1887",  # «Отзывы печати о международном языке Волапюк», censor Moscow 16 Oct 1887
+    "Международная_миссия_волапюка_1891".encode("utf-8").decode("latin-1"): "mezhdunarodnaia-missiia-volapiuka-1891",
+    "304-6qYq_v9UExr3wJ": "aps-volapuk-committee-reports-1887-1888",       # title page: the APS committee's reports, Nov. 1887, Jan. 1888
+    "077-X65o_1iezyGosB": "hansen-volapukelas-kobenhavn-1887",             # p. 1: Wilh. Hansen, Köbenhavn; the preface dated 1887
+    "159-5pVq_NtkWdDK7r": "volapuk-progressing-banbury-guardian-1889",     # p. 1: «Volapük progressing?», reprinted from the Banbury Guardian, Dec. 1889
 })
 CYR = dict(zip("абвгдеёжзийклмнопрстуфхцчшщъыьэюяіїєґў",
                ["a","b","v","g","d","e","e","zh","z","i","i","k","l","m","n","o","p","r","s","t","u","f","kh","ts","ch","sh",
@@ -684,6 +891,12 @@ YEAR_READ = {   # stem → (year, what was read)
     "100468F5_iiif": ("1906", "«1-a serio», St Petersburg 1906 (ÖNB's record; BPEAPE entry 2417)"),
     "10035102_iiif": ("1908", "«1a listo», Dresden 1908, the Fourth Congress (ÖNB's record; BPEAPE entry 126)"),
     "progres": ("1906–1908", "ÖNB's record: «Jahr 1906-1908», Signatur 705198-B.1906-1908 (sources/_INVENTORY.md)"),
+    # cupel27a (signed 2026-11-22 16:1x; read by Miles 2026-11-22 16:3x): the Kajero's own year, not the span it lists;
+    # the Ido bulletins, whose names carry none, from their wrappers
+    "Bibliografio de Esperanto, Volumo unua 1887-1903 (Esperantista Dokumentaro Kajero 17, 1912) gallica bpt6k996178d": ("1912", "the wrapper's title page, PDF 1 (vision, ocr/runs/OCR-VISION-TRANSCRIPTIONS-2026-11-22-cupel27a-titles.md): «Kajero dek-sepa (Septembro 1912)» … «PARIS … 1912»; 1887-1903 is the span of the books it lists (BPEAPE 951)"),
+    "Internacia_oficejo_por_tradukoj_en_esper numero 1": ("1907", "«Novembre 1907», «UNESMA BULTENO (N 1)», the wrapper's «1907» (its text)"),
+    "Internacia_oficejo_por_tradukoj_en_esper numero 2": ("1907", "«Ire Année. 15 Décembre 1907. No 2.», «DUESMA BULTENO (N° 2)» (its text)"),
+    "Internacia_oficejo_por_tradukoj_en_esper numero 3": ("1907", "the wrapper, PDF 2: «TRIESMA BULTENO (N 3)» … «1907» (its text)"),
 }
 ISSUES_READ = {
     "46027": ("1957", "1", "Sept–Oct", "masthead «N-RO 1 — JARO 32 [37] — 1957»; first issue of the renewed series; Zamenhof commemoration of 14 Apr 1957"),
@@ -896,6 +1109,11 @@ def main():
         x = l.rstrip("\n").split("\t")
         if l.startswith("#") or x[0] == "item" or len(x) < 4: continue
         dt[x[0]] = x
+    coll = {}   # the collections (ITEM-COLLECTIONS.tsv: item, first year, last year, what)
+    _cp = os.path.join(os.path.dirname(PAGE_MAP), "ITEM-COLLECTIONS.tsv")
+    for l in (open(_cp, encoding="utf-8") if os.path.exists(_cp) else []):
+        x = l.rstrip("\n").split("\t")
+        if not l.startswith("#") and x[0] != "item" and len(x) >= 3: coll[x[0]] = x
     for r in rows:
         if r["item"] in dt and r["parsed_by"] != "R":   # an issue read by hand (ISSUES_READ) keeps its own year
             x = dt[r["item"]]
@@ -906,6 +1124,11 @@ def main():
             # 1903 and Juna Esperantisto 1903–1904 missing from the sources page's years). Not the other dating methods: a
             # book's year of writing is not its edition's year
             if r["parsed_by"] == "BD" and not r["year"] and x[2] == "ruled" and re.fullmatch(r"\d{4}", x[1] or ""):
+                r["year"] = x[1]
+            # A RULED YEAR OVER THE NAME'S (the editor 2026-11-18 21:1x; 21:2x he said this should be the next job): the Bitoteko files' names begin with their handle («1880_Nova_sento_1910_n.009», «1996_Moderna_Humoro_
+            # 1911_n.01»), which the name parse took for the year; where the editor ruled the item's year, that year stands
+            # (six rows on 2026-11-18, the others Lingvo Internacia 1914.7, published 1920, a Couturat item and the Kosmoglott plan)
+            elif x[2] == "ruled" and re.fullmatch(r"\d{4}", x[1] or "") and r["year"] and not r["year"].startswith(x[1]):
                 r["year"] = x[1]
         elif r["year"]:
             r["written"], r["written_from"] = r["year"], "the item's year"
@@ -924,6 +1147,12 @@ def main():
             elif ks >= {"PRIMARY", "SECONDARY"}:
                 r["written_from"] = (r["written_from"] + "; " if r["written_from"] else "") + \
                     f"signed in both kinds by scope ({sf})"
+        # A COLLECTION (2026-12-08, Miles; the smelt runbook, batch 9's S5 (a)): documents of many years, the «written» year
+        # only the first's; harvest-facts.py reads the note and gives an undated saying from it no «≤ written» guess
+        if r["item"] in coll:
+            c = coll[r["item"]]
+            r["written_from"] = (r["written_from"] + "; " if r["written_from"] else "") + \
+                f"collection ({c[1]}–{c[2]}): no upper bound for a date guess".replace("–)", ")")
         if r["item"] in pm:
             r["first_text_page"], r["pagination"] = pm[r["item"]]
         if r["parsed_by"] == "BD":

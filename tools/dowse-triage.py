@@ -41,6 +41,10 @@ RULES = [
     # 2026-10-20 («cannot be a priority»), tier 4 on 2026-10-23, the whole run
     ("4", r"anta[uŭ]en.?esperantist|^\[not in the item table\] anno_e7a_|^anno_e7a_", None,
      "the Peru journal: the editor, 2026-10-23, (2026-10-20: «cannot be a priority», L)"),
+    # La Alĝeria Stelo (Algiers), 1905–1906, cupel24a/b: its 1905 issues proposed tier 1 (a periodical to 1905), the run
+    # kept whole at tier 4 (2026-11-21 19:4x)
+    ("4", r"algxeria ?stelo|al[ĝg]eria ?stelo", None,
+     "the Algiers journal, the whole run: the editor, 2026-11-21,"),
     ("0", r"amerika ?esperantisto", None, "dowsed 2026-10 (dowse/amerika-esperantisto)"),
     ("0", r"ruslanda ?esperantisto", None, "dowsed 2026-10 (dowse/ruslanda-esperantisto)"),
     ("0", r"korzhenkov-historio\b|li-kaj-ni\b|\bmanders\b|waringhien-lingvo-kaj-vivo|jossinet-1998|komen\w* d[ae] neves|szerdahelyi-krestomatio",
@@ -54,7 +58,16 @@ RULES = [
     # (not the ÖNB copy, cupel21's anno_e2a: second copies kept, for triangulation, the editor 2026-11-04;
     # it falls to tier 1 with the first journals)
     ("0", r"^(?!anno_e2a\b).*the ?esperantist\b", (1903, 1905), "dowsed 2026-10-22 (dowse/the-esperantist: both volumes, 1903–1905; the theesperantist-pg issues are copies of it)"),
-    ("0", r"la ?suno ?hispana|espero.pacifista|juna.?esperantisto", None, "dowsed 2026-10-22 (dowse/la-suno-hispana, dowse/espero-pacifista, dowse/juna-esperantisto: whole runs)"),
+    # two typed second copies the editor ruled out of the dowse (the QUEUE, «THE BORN-DIGITAL TRIAGE, THE EDITOR'S
+    # QUESTIONS», 21:2x); they reach the triage under their signed lists' labels, which the rule above never saw (Miles,
+    # 2026-11-21 23:0x, after the editor's ruling)
+    ("0", r"project gutenberg typed text", (1903, 1905), "a second copy of dowse/the-esperantist (dowsed 2026-10-22): the Gutenberg issues ruled out of the dowse (the editor)"),
+    ("0", r"typed transcription of the enciklopedio de esperanto 1933", None, "a second copy of dowse/enciklopedio-de-esperanto-1933 (dowsed from the scan; letter D dowsed apart, dowse/ede-1933-eventoj-d): the other parts ruled out of the dowse (the editor)"),
+    # (not the ANNO run, anno_e6y, 1906–1914, cupel24a: dowse/la-suno-hispana read only the 35 «LaSunoHispana.*» files,
+    # 1903–1906 and the 1910 supplement; Miles, 2026-11-21 18:4x. Its dowsed items reach tier 0 by DOWSED-ITEMS-LATEST.tsv)
+    # (the three titles grouped, and «juna» not inside a word: the bare alternation made «maljuna esperantisto», in the title
+    # of Gramenickij's memoir on miresperanto.com, read «done»; Miles, 2026-11-21 23:0x)
+    ("0", r"^(?!anno_e6y\b).*(?:la ?suno ?hispana|espero.pacifista|(?<![a-zĉĝĥĵŝŭ])juna.?esperantisto)", None,"dowsed 2026-10-22 (dowse/la-suno-hispana, dowse/espero-pacifista, dowse/juna-esperantisto: whole runs)"),
     ("0", r"esperantoruslando", None, "dowsed 2026-10-22 (dowse/esperanto-ruslando)"),
     ("0", r"kongresa.libro", (1905, 1905), "dowsed 2026-10-22 (dowse/kongresa-libro-1905)"),
     # cupel17's periodicals (signed 2026-10-23; the editor), by their ÖNB codes until the item table has
@@ -206,18 +219,29 @@ def main():
     agg = defaultdict(lambda: {"w": 0, "n": 0, "ys": set(), "why": "", "title": "", "kind": ""})
     per_title = defaultdict(int)
     texts = []   # (words, key, title, year, kind)
+    # A BORN-DIGITAL ITEM TAKES ITS LIST'S TITLE (built 2026-11-19 18:5x, the editor; the QUEUE's born-digital
+    # triage, 2026-11-13: keyed by its own item, each text became a «single text» of tier 6 or «?», 1,118 groups for 22
+    # lists): where the item table gives no title key, the signed born-digital list's «label» column (the later list's
+    # line holding, as the readers take them) is its key, and its title where the table has none
+    BDLABEL = {}
+    for lf in sorted(glob.glob(os.path.join(G, "ocr", "lines", "BORN-DIGITAL-LINES-*-SIGNED-*.txt"))):
+        for r in csv.DictReader((l for l in open(lf, encoding="utf-8") if not l.startswith("#") and l.strip()), delimiter="\t"):
+            if r.get("item") and (r.get("label") or "").strip(): BDLABEL[r["item"].strip()] = r["label"].strip()
     for sub in ("ocr-preferred", "born-digital-text"):
         for f in glob.glob(os.path.join(G, "sources", sub, "*.txt")):
             n = len(open(f, encoding="utf-8", errors="replace").read().split())
             it = os.path.basename(f)[:-4]; r = rows.get(it)
             if not r:   # a text the table does not know: its file name as key, a year from the name if it has one
                 y = re.search(r"(1[89]\d\d|20[0-2]\d)", it)
+                if sub == "born-digital-text" and it in BDLABEL:   # (or its signed list's title, 2026-11-19)
+                    texts.append((n, BDLABEL[it], BDLABEL[it], int(y.group(1)) if y else None, "", it)); continue
                 texts.append((n, "[not in the item table] " + it, it, int(y.group(1)) if y else None, "", it)); continue
             key = (r.get("title_key") or "").strip() or it
+            title = (r.get("title") or "").strip()
+            if sub == "born-digital-text" and key == it and it in BDLABEL: key = BDLABEL[it]; title = title or BDLABEL[it]
             y = re.search(r"(1[6-9]\d\d|20\d\d)", r.get("year") or r.get("written") or "")
-            texts.append((n, key, (r.get("title") or "").strip(), int(y.group(1)) if y else None, (r.get("kind") or "").strip(), it))
-    # TIER 0 FROM THE DOWSED LIST (2026-10-24; the editor
-    #): an item in dowse/DOWSED-ITEMS-LATEST.tsv (tools/dowse-done.py, rewritten at every harvest) is done, by its
+            texts.append((n, key, title, int(y.group(1)) if y else None, (r.get("kind") or "").strip(), it))
+    # TIER 0 FROM THE DOWSED LIST (2026-10-24; the editor: Miles would send the redowse lists that night, so the feature was needed, and he gave the go-ahead): an item in dowse/DOWSED-ITEMS-LATEST.tsv (tools/dowse-done.py, rewritten at every harvest) is done, by its
     # source; the hand rules of tier 0 above stay for what the list does not hold
     # DONE ONLY IF READ (2026-11-04; the editor): the list holds every item a facts file cites, so
     # the Enciklopedio de Esperanto 1933 (350k tokens) read «done» from the Beauchemin additions' few lines. An item now
@@ -234,7 +258,11 @@ def main():
     if os.path.exists(dp):
         for r in csv.DictReader((l for l in open(dp, encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
             if not r["readers_tag"]: continue
-            done[r["item"]] = f"dowsed {r['readers_tag'] or '(an older dowse)'} (dowse/{r['source']}; DOWSED-ITEMS-LATEST.tsv)"
+            # a born-digital item is dowsed from its numbered readers' copy and listed by that copy's name
+            # («cosmoglotta-b001.numbered»): the text is the name without «.numbered» (Miles, 2026-11-21 23:0x; 322 dowsed
+            # items in 34 sources were read as not done, Cosmoglotta-b's 99 among them)
+            it = re.sub(r"\.numbered$", "", r["item"])
+            done[it] = f"dowsed {r['readers_tag'] or '(an older dowse)'} (dowse/{r['source']}; DOWSED-ITEMS-LATEST.tsv)"
     nitems = defaultdict(int)
     for n, key, title, year, kind, it in texts: nitems[key] += 1
     for n, key, title, year, kind, it in texts:

@@ -145,11 +145,15 @@ def purify(primary, primary_code, other):
             w = line.split("/")[0].strip().lower()
             if w:
                 curated.add(w)
-    flat = {}
-    for w in other:
-        flat.setdefault(deaccent(w), w)
+    # SEED-FREE (2026-11-28, Miles; the QUEUE's sift of 2026-11-20, (25), the editor;
+    # failure map R151): this kept, of the other language's forms folding to one unaccented form, whichever the set yielded
+    # first (`flat.setdefault`), so a form was struck or not by the hash seed (Esperanto against French: 1,221 under
+    # PYTHONHASHSEED=0, 1,212 under 1). Now the documented rule above, whole: struck where ANY accented form of the other
+    # language folds to it, the same on every run (Esperanto against French: 1,568 under seeds 0, 1 and 7, 2026-11-28; 1,719 by a
+    # rough count of 2026-11-20 on the lexicons as they were)
+    accented = {f for w in other if (f := deaccent(w)) != w}
     struck = {w for w in primary
-              if w not in curated and w in flat and flat[w] != w}
+              if w not in curated and w in accented}
     if struck:
         print(f"  purified: struck {len(struck):,} of {len(primary):,} forms from the primary "
               f"lexicon as the other language's (e.g. "

@@ -100,6 +100,25 @@ def gaps(got, last, unit, where="", expect=None):
     return faults
 
 RANGES = {}   # reader -> [(text path under geniza/, first unit, last unit)], from the last coverage() call
+# A SOURCE OF PAGED AND TYPED TEXTS TOGETHER (2026-11-12, Miles; the editor, to Miles's two ways for the rest of tier
+# 4, whose single-text folders hold OCR texts by PDF page beside born-digital texts numbered by ¶): each text's own unit,
+# «PDF» or «¶», from the last coverage() call; the source's unit «mixed» where both occur, and each reader's brief then
+# names the marking of its own texts only (per_reader). Every tool after the brief reads the unit from each line's locator.
+TEXT_UNIT = {}
+MARK_PDF = "La teksto, kun paĝoj markitaj «=== page N ===» (N = la PDF-paĝo):"
+MARK_PARA = "La teksto, kun alineoj markitaj «=== ¶ N ===» (N = la alineo):"
+MARK_MIXED = ("La tekstoj: la skanitaj kun paĝoj markitaj «=== page N ===» (N = la PDF-paĝo), la tajpitaj kun alineoj markitaj "
+              "«=== ¶ N ===» (N = la alineo):")
+
+def unit_of(t):
+    """«¶» for a text numbered by paragraphs, else «PDF»."""
+    return "¶" if re.search(r"^=== ¶ \d+ ===", t, re.M) else "PDF"
+
+def bare_item(stem):
+    """A paragraph-numbered copy's stem (sources/ocr-work/<item>.numbered.txt) read back to its item, as the name search
+    and the harvest name it (2026-11-12: every ¶ reader's roster of 38 sources was empty, «0 el 1376», its hits being
+    keyed to the item without «.numbered»)."""
+    return stem[:-len(".numbered")] if stem.endswith(".numbered") else stem
 SCOPE = {}    # the source's scope.tsv, for propose_ranges
 # THE PAGES OF A SELECTIVE REDOWSE (2026-10-25, R4 of ocr/method/REDOWSE-PAGES-PROPOSAL-2026-10-24.md): --readers-file
 # FILE gives the «readers» for this run only (the recupelled pages, written by tools/redowse-pages.py), so the source's
@@ -110,6 +129,18 @@ READERS_OVERRIDE = []
 # config's texts gets no brief, silently): --config FILE (a name in dowse/<source>/, or a path) read in place of
 # brief-config.json, for this run only; the file itself is not written
 CONFIG_FILE = []
+
+UNLEDGERED_OK = []   # --unledgered-ok «why»: the guard in per_reader() passed, the reason given (2026-11-18)
+
+def reachable_items():
+    """The items the name search can reach: the CURRENT ledger's rows (named in OCR-STATUS.md, as tools/ocr-dowse.py reads it)
+    and the signed born-digital lists' items."""
+    st = open(os.path.join(G, "OCR-STATUS.md"), encoding="utf-8").read()
+    led = re.search(r"`(OCR-ABSENCE-LEDGER-[^`]+\.tsv)`", st).group(1)
+    keys = {l.split("\t", 1)[0] for l in open(os.path.join(G, "ocr", "runs", led), encoding="utf-8") if not l.startswith("#")}
+    for f in glob.glob(os.path.join(G, "ocr", "lines", "BORN-DIGITAL-LINES-*SIGNED*.txt")):
+        keys |= {l.split("\t", 1)[0].strip() for l in open(f, encoding="utf-8", errors="replace") if not l.startswith("#")}
+    return keys
 
 def config_name():
     return os.path.basename(CONFIG_FILE[0]) if CONFIG_FILE else "brief-config.json"
@@ -345,7 +376,9 @@ def coverage(readers, texts, partial, scope=None):
     edition, which the check could not read) names its text in every range, «`<text stem>` PDF a–b», and each text is checked on its own: every
     page of every text read by exactly one reader; a range naming no text of the source, or a text no range names, refused."""
     joined = "\n".join(t for _p, t in texts)
-    unit = "¶" if re.search(r"^=== ¶ \d+ ===", joined, re.M) else "PDF"
+    TEXT_UNIT.clear(); TEXT_UNIT.update({p: unit_of(t) for p, t in texts})
+    us = set(TEXT_UNIT.values())
+    unit = "mixed" if len(us) > 1 else (us.pop() if us else "PDF")
     lastof = lambda t: max([int(x) for x in re.findall(r"^=== (?:page|¶) (\d+) ===", t, re.M)] or [0])
     faults = []
     RANGES.clear()
@@ -372,7 +405,7 @@ def coverage(readers, texts, partial, scope=None):
         for k, t in stems.items():
             if scope.get(k, None) == set(): continue   # out of scope whole
             if not per[k]: faults.append(f"«{k}»: no reader names it"); continue
-            faults += gaps(per[k], lastof(t), unit, where=f"«{k}» ", expect=scope.get(k))
+            faults += gaps(per[k], lastof(t), unit_of(t), where=f"«{k}» ", expect=scope.get(k))
     if faults and not partial:
         sys.exit("refusing, the readers do not cover the text: " + "; ".join(faults) + " (--partial «why» for a probe)")
     return unit, faults
@@ -393,8 +426,7 @@ def fill(s, date, stage, side, partial="", pdir=None):
     unit, faults = coverage(c["readers"], texts, partial, scope_of(s))
     la, lb = list_range()
     if c.get("list") and c["list"] != [la, lb]: print(f"  note: «The list in force» is lines {la}–{lb} now, not {c['list'][0]}–{c['list'][1]} as in the config")
-    marker = ("La teksto, kun alineoj markitaj «=== ¶ N ===» (N = la alineo):" if unit == "¶"
-              else "La teksto, kun paĝoj markitaj «=== page N ===» (N = la PDF-paĝo):")
+    marker = MARK_PARA if unit == "¶" else MARK_MIXED if unit == "mixed" else MARK_PDF
     rep = [
         ("legu nur la liniojn {de} ĝis {ĝis} de la dosiero", f"legu nur la liniojn {la} ĝis {lb} de la dosiero"),
         ("{aŭtoro, *titolo* (loko: eldonejo, jaro)}, {N} PDF-paĝoj. La teksto, kun paĝoj markitaj «=== page N ===» (N = la PDF-paĝo), aŭ por tajpita teksto alineoj (¶):",
@@ -539,6 +571,35 @@ def journal_ranges(c, jr, target, write, lines_on):
     return allr
 
 RATE_FROM = [""]   # --rate-from SOURCE, for propose_ranges
+# --words-from FILE (2026-11-29, Meĵdunarodnij Jazik's Esperanto side, batch 91; the editor 13:4x: he asked for the Esperanto side of Meĵdunarodnij Jazik to be cut down): a TSV «stem, pdf, words» whose words stand for a page's own count in propose_ranges, where a text's reading
+# carries words a legilo does not read for facts (a bi-script text's other script read as Latin-letter noise: MJ's
+# pages are about a tenth Esperanto, counted by tools/lexicons/esperanto.txt). A page the file does not name keeps its count
+WORDS_FROM = [""]
+
+def cost_estimate(readers, words):
+    """The batch's estimated cost, printed after --propose-ranges (the dowse runbook's «Not built yet», built 2026-12-08 by
+    Miles; the editor). As the dowse cost rule has it: the legiloj (readers grouped by --group K, default
+    3) at the median «tokens a legilo» of the writer dowses in ocr/method/LEGILO-COSTS.tsv, against the words given at 10
+    points a million; the higher of the two, at 1.3M tokens a point; and how many launches the 2M ceiling makes of it."""
+    import math, statistics
+    k = int(sys.argv[sys.argv.index("--group") + 1]) if "--group" in sys.argv else 3
+    legiloj = math.ceil(readers / k) if readers else 0
+    a_legilo = []
+    f = os.path.join(G, "ocr", "method", "LEGILO-COSTS.tsv")
+    for l in (open(f, encoding="utf-8") if os.path.exists(f) else []):
+        r = l.rstrip("\n").split("\t")
+        if len(r) > 6 and re.match(r"(first dowse|dowse, writer|first reading|facts, carney-readers)", r[3]) and r[6].isdigit():
+            a_legilo.append(int(r[6]))
+    if not a_legilo: print("\n  the cost: no writer dowse in LEGILO-COSTS.tsv to judge from"); return
+    med = statistics.median(a_legilo)
+    by_legilo, by_word = legiloj * med / 1.3e6, words / 1e6 * 10
+    tokens = max(by_legilo * 1.3e6, by_word * 1.3e6)
+    print(f"\n  the cost, estimated: {readers} readers, {legiloj} legiloj at {k} parts a legilo; {words:,} words given")
+    print(f"    by the legilo: {legiloj} × {med:,.0f} tokens (the median of {len(a_legilo)} writer dowses in LEGILO-COSTS.tsv)"
+          f" = {by_legilo:.1f} points; by the word: 10 points a million = {by_word:.1f} points")
+    print(f"    about {max(by_legilo, by_word):.1f} points ({tokens / 1e6:.1f}M tokens at 1.3M a point);"
+          f" {math.ceil(tokens / 2e6)} launch(es) under the 2M ceiling, at most {int(2e6 // med)} legiloj each")
+
 
 def propose_ranges(s, target, write=False):
     """--propose-ranges (2026-10-17; the editor; the runbook review, lever 4):
@@ -579,6 +640,18 @@ def propose_ranges(s, target, write=False):
         pieces = re.split(r"^=== (?:page|¶) (\d+) ===[ \t]*$", t, flags=re.M)
         units[x] = {int(pieces[i]): len(pieces[i + 1].split()) for i in range(1, len(pieces) - 1, 2)}
     stems = {x: os.path.basename(x)[:-4] for x in c["texts"]}
+    given = sum(sum(u.values()) for u in units.values())   # the words the legiloj will be given, before --words-from
+    if WORDS_FROM[0]:   # --words-from (WORDS_FROM, above): the file's counts in place of the pages' own
+        wf = {}
+        for l in open(WORDS_FROM[0], encoding="utf-8"):
+            f = l.rstrip("\n").split("\t")
+            if len(f) >= 3 and f[1].isdigit(): wf[(f[0], int(f[1]))] = int(f[2])
+        n_ = 0
+        for x in c["texts"]:
+            for p in units[x]:
+                if (stems[x], p) in wf: units[x][p] = wf[(stems[x], p)]; n_ += 1
+        if not n_: sys.exit(f"refused: --words-from {WORDS_FROM[0]} names no page of {s}'s texts")
+        print(f"  the words from {os.path.basename(WORDS_FROM[0])}: {n_} pages")
     seen_w = sum(w for x in c["texts"] for p, w in units[x].items() if per.get((stems[x], p)) or per.get((c["item"], p)) and x == c["texts"][0])
     seen_l = sum(per.values())
     rate = seen_l / seen_w if seen_w else None
@@ -672,6 +745,7 @@ def propose_ranges(s, target, write=False):
     if jr is not None:
         allr = journal_ranges(c, jr, target, write,
                               lambda x, p: per.get((stems[x], p)) or (units[x].get(p, 0) * rate if rate else units[x].get(p, 0) / 40))
+    if not write: cost_estimate(len(allr), given)
     if write:
         # --write-readers (2026-10-18; Amerika Esperantisto's 637 ranges, the editor): the proposal
         # written as the «readers» field, numbered through all the texts, for a periodical whose issues are whole texts
@@ -717,6 +791,9 @@ def main():
         del sys.argv[i:i + 2]
         if "--workflow-args" not in sys.argv and "--partial" not in sys.argv:
             sys.exit("refusing: --readers-file needs --partial «why» (the pages are part of the text)")
+    if "--unledgered-ok" in sys.argv:   # the guard against texts the search cannot reach, passed with a reason (2026-11-18)
+        i = sys.argv.index("--unledgered-ok")
+        UNLEDGERED_OK.append(sys.argv[i + 1]); del sys.argv[i:i + 2]
     if "--context" in sys.argv:   # a redowse reader's neighbouring pages, marked (CONTEXT, above)
         if not READERS_OVERRIDE: sys.exit("refusing: --context is for a redowse's --readers-file")
         sys.argv.remove("--context"); CONTEXT.append(True)
@@ -741,6 +818,7 @@ def main():
         # Li kaj ni PDF 14–27 and Korĵenkov PDF 36–44)
         tg = int(sys.argv[sys.argv.index("--target") + 1]) if "--target" in sys.argv else 80
         if "--rate-from" in sys.argv: RATE_FROM[0] = sys.argv[sys.argv.index("--rate-from") + 1]
+        if "--words-from" in sys.argv: WORDS_FROM[0] = sys.argv[sys.argv.index("--words-from") + 1]
         return propose_ranges(sys.argv[i + 1], tg, "--write-readers" in sys.argv)
     ap = argparse.ArgumentParser(); ap.add_argument("source"); ap.add_argument("date", nargs="?")
     ap.add_argument("--stage", default=""); ap.add_argument("--config-from"); ap.add_argument("--out")
@@ -800,6 +878,15 @@ def per_reader(s, date, side, c, text, only, pdir):
     whole roster. -> {file name: brief}; the roster files are written here (create-only)."""
     import csv as _csv
     D = os.path.join(G, "dowse", s)
+    # THE GUARD (Miles, 2026-11-18; 80 preferred texts were in no ledger row, so the name search could not reach them and
+    # Kovno Esperanto and the TEKS bulletin were read with empty rosters; the editor: he called it an oversight and asked whether it could be repaired, then go ahead and apply the proposed patch): a reader whose text is in no row of the CURRENT ledger and in no signed born-digital
+    # list is refused before anything is written, unless --unledgered-ok «why» (searched by `redowse-pages.py pooled --ledger`)
+    bad = sorted({bare_item(os.path.basename(p)[:-4]) for n, rr in RANGES.items() if not only or int(n) in only
+                  for p, _lo, _hi in rr} - reachable_items())
+    if bad and not UNLEDGERED_OK:
+        sys.exit(f"refusing: {len(bad)} text(s) the name search cannot reach (no CURRENT ledger row, no signed born-digital list): "
+                 f"{', '.join(bad[:8])}{' …' if len(bad) > 8 else ''}; search them with redowse-pages.py pooled --ledger, then "
+                 "--unledgered-ok «why»")
     hp = sorted(glob.glob(os.path.join(D, f"record-{side}*.hits.tsv")))
     if not hp: sys.exit(f"refusing: no record-{side}*.hits.tsv in {os.path.relpath(D, ROOT)} for the readers' rosters")
     _csv.field_size_limit(sys.maxsize)
@@ -824,7 +911,7 @@ def per_reader(s, date, side, c, text, only, pdir):
         if only and n not in only: continue
         found = set()
         for path, lo, hi in ranges:
-            item = os.path.basename(path)[:-4]
+            item = bare_item(os.path.basename(path)[:-4])
             for pg in range(lo, hi + 2): found |= onpage.get((item, pg), set())
         mine = [l for l in rlines if l.split(" | ")[0].strip() in found]
         rp = os.path.join(pdir, f"roster-reader-{date}-{n}.txt")   # by the brief's tag: two probes of one side date do not collide
@@ -845,6 +932,12 @@ def per_reader(s, date, side, c, text, only, pdir):
         b = b.replace("## La legiloj\n\n" + c["readers"], "## La legiloj\n\n" + f"{n}: {mine_r}.")
         own = os.path.basename(ranges[0][0])[:-4]   # the line's example locator names the reader's own item
         b = b.replace(f"{c['item']}, PDF N (prese M)", f"{own}, PDF N (prese M)").replace(f"{c['item']}, ¶ N", f"{own}, ¶ N")
+        # a source of paged and typed texts (TEXT_UNIT, above): the reader told the marking of its own texts only, and a
+        # reader of typed texts alone the locator by paragraph
+        if MARK_MIXED in b:
+            mu = {TEXT_UNIT.get(p, "PDF") for p, _lo, _hi in ranges}
+            if mu == {"¶"}: b = b.replace(MARK_MIXED, MARK_PARA).replace(f"{own}, PDF N (prese M)", f"{own}, ¶ N")
+            elif mu == {"PDF"}: b = b.replace(MARK_MIXED, MARK_PDF)
         briefs[f"facts-brief-{date}-{n}.md"] = b
     return briefs
 
@@ -893,12 +986,20 @@ def writer_briefs(briefs, s, date, group, pdir):
         bs = [briefs[f"facts-brief-{date}-{n}.md"] for n in chunk]
         b = bs[0]
         # the texts: the absolute paths under the «La fonto» paragraph, from every part, in order
+        # (sources/ocr-work/ too, 2026-11-12: a paragraph-numbered copy's path was not listed for a group's later parts; and
+        # a path with a space, «Louis Couturat_1868-1914.txt», which \S+ missed, so that a group led by such a part listed
+        # only its own text)
+        TP = r"^/.+/sources/(ocr-preferred|born-digital-text|ocr-work)/.+\.txt$"
         texts = []
         for x in bs:
-            texts += [l for l in x.split("\n") if re.match(r"^/\S+/sources/(ocr-preferred|born-digital-text)/\S+\.txt$", l) and l not in texts]
-        old_texts = [l for l in b.split("\n") if re.match(r"^/\S+/sources/(ocr-preferred|born-digital-text)/\S+\.txt$", l)]
+            texts += [l for l in x.split("\n") if re.match(TP, l) and l not in texts]
+        old_texts = [l for l in b.split("\n") if re.match(TP, l)]
         if old_texts:
             b = b.replace("\n".join(old_texts), "\n".join(texts), 1)
+        # a group of paged and typed parts (TEXT_UNIT, above): the marking of both, and the locator by either
+        ms = {m for x in bs for m in (MARK_PDF, MARK_PARA) if m in x}
+        if len(ms) > 1:
+            b = b.replace(MARK_PDF, MARK_MIXED, 1).replace(MARK_PARA, MARK_MIXED, 1)
         # the «out» people: the list lines between the scope register's paragraph and «La iloj», merged
         def outs(x):
             seg = x.split("**La personoj ekster la amplekso laŭ la registro**", 1)[1].split("**La iloj kontrolas", 1)[0]

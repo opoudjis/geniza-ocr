@@ -141,7 +141,9 @@ def main():
     rx_plan = re.search(r're\.search\(r"(\\bplanit[^"]*)", kind\)', asrc)
     rx_end = re.search(r'ended = re\.search\(r"([^"]+)", kind\)', asrc)
     rx_bound = re.search(r'bounded = re\.match\(r"([^"]+)", dv\)', asrc)
-    st_lits = sorted(set(re.findall(r'st = f?"((?:realigita|malsukcesis|prokrastita|ne konfirmita|la evento okazis)[^"{]*)', hsrc)))
+    st_lits = sorted(set(re.findall(r'st = f?"((?:realigita|malsukcesis|prokrastita|ne konfirmita|la evento okazis)[^"{]*)', hsrc))
+                     # the realisation search's two grades (build debt m21 with r17, 2026-12-08: harvest-facts.py plan_grade)
+                     | set(re.findall(r'return "(realigita)" if .* else "(eble realigita)"', hsrc)[0] if re.search(r'return "realigita" if .* else "eble realigita"', hsrc) else ()))
     act = sorted(set(re.findall(r'"(propono|anonco)"', hsrc)))
     out += ["## 3. Plans (☞) and their statuses", "",
             f"- **☞** (`date_vocab.PLANNED` = «{date_vocab.PLANNED}»): the assembler adds it where the kind matches `{rx_plan.group(1) if rx_plan else '?'}`, "

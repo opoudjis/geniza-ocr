@@ -76,8 +76,16 @@ def read_table():
     return list(csv.DictReader(open(TABLE, encoding="utf-8"), delimiter="\t"))
 
 
+# A biography folder takes a card person's picture only under the same stem, or by a row here, checked by hand. Until
+# 2026-12-07 any card stem the folder's name ended with was taken («-lemaire», «-atanasov»): Charles Lemaire got René
+# Lemaire's album plate from a card row since mended (the editor, 23:5x). The rows
+# below checked against the card's full_name, 2026-12-08: «atanasov» is Georgi, plate 49's «St.» a misprint (the card's
+# review of 2026-11-06, item 15: the album's own prose and the ÖNB name Georgi as the Plovdiv editor of Rondiranto)
+SAME_PERSON = {"fjodor-a-postnikov": "postnikov", "charles-lemaire": "lemaire", "georgi-atanasov": "atanasov",
+               "anselmo-morin": "morin", "ivan-markovic-lojko": "lojko"}
+
 def card_stem(stem, stems):
-    return stem if stem in stems else next((k for k in stems if stem.endswith("-" + k)), None)
+    return stem if stem in stems else (SAME_PERSON[stem] if SAME_PERSON.get(stem) in stems else None)
 
 
 def table():
@@ -111,21 +119,27 @@ def table():
     print(f"{os.path.relpath(TABLE, ROOT)}: {len(new)} rows added, {len(have)} kept: " + ", ".join(r["stem"] for r in new))
 
 
-def heading(stem, d):
-    """the pictures of smelt/<stem>/ as a row of images, one height, and a line of captions under them; "" if none"""
+def heading(stem, d, part="all"):
+    """the pictures of smelt/<stem>/ as a row of images, one height, and a line of captions under them; "" if none.
+    part «all» (the gists: every picture at the top), «top» (the full biography's head: the first photo and the caricature),
+    «end» (the full biography's other photos, after its text) (the editor, 2026-12-07 21:3x)"""
     rows = [r for r in read_table() if r["stem"] == stem]
     photos = sorted((r for r in rows if r["kind"] == "foto"), key=lambda r: int(r["order"]))[:MAXPHOTOS]
     cars = sorted((r for r in rows if r["kind"] == "karikaturo"), key=lambda r: int(r["order"]))[:1]
-    pics = photos + cars
+    first = 1
+    if part == "top": pics = photos[:1] + cars
+    elif part == "end": pics, first = photos[1:], len(photos[:1] + cars) + 1
+    else: pics = photos + cars
     if not pics: return ""
     imgs, caps = [], []
-    for i, r in enumerate(pics, 1):
+    for i, r in enumerate(pics, first):
         src = urllib.parse.quote(os.path.relpath(os.path.normpath(os.path.join(G, r["file"])), d))
         alt = r["caption"].replace('"', "'")
         imgs.append(f'<img src="{src}" alt="{alt}" height="{HEIGHT}">')
         what = "karikaturo" if r["kind"] == "karikaturo" else "foto"
         caps.append(f"{i}. {what}: {r['caption']}" + (f" ({r['credit']})" if r["credit"] else ""))
-    return "<p>" + " ".join(imgs) + "</p>\n\n*" + "; ".join(caps) + ".*\n"
+    lead = "**Pliaj portretoj**\n\n" if part == "end" else ""
+    return lead + "<p>" + " ".join(imgs) + "</p>\n\n*" + "; ".join(caps) + ".*\n"
 
 
 def gist(stem, tag):
@@ -133,7 +147,11 @@ def gist(stem, tag):
     src = open(os.path.join(d, f"S4-GIST-{tag}.md"), encoding="utf-8").read()
     h = heading(stem, d)
     m = re.search(r"^# La (?:mallonga|skiza) biografio de (.+)$", src, re.M)
-    if m: first, rest_ = f"# La skiza biografio de {m.group(1).strip()}", src[m.end():]
+    # smelt/TITOLOJ.tsv wins over the writer's own title (2026-12-07, the editor: in biographies, titles included, people are named by their full name)
+    tp0 = os.path.join(G, "smelt", "TITOLOJ.tsv")
+    ruled = next((r[1] for r in (l.split("\t") for l in open(tp0, encoding="utf-8").read().split("\n")[1:] if l.strip())
+                  if r[0] == stem), None) if os.path.exists(tp0) else None
+    if m: first, rest_ = f"# La skiza biografio de {ruled or m.group(1).strip()}", src[m.end():]
     else:
         # a gist of the periods route is filed under «# Return: …» with no title of its own: the title from smelt/TITOLOJ.tsv
         tp = os.path.join(G, "smelt", "TITOLOJ.tsv")

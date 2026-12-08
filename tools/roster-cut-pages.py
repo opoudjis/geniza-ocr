@@ -19,6 +19,9 @@ return line located on that item and page has a head holding the person's surnam
 text the hits name, by its «=== page N ===» markers), and whether the returns have any line on it at all («read»: a page
 with none may have been outside the readers' scope).
 
+A person of initials alone («m-f», «n-b-b», «madame-e-b») or a common word (written in lower case as often as capitalised
+in the hits' items) is left out and listed (2026-12-08, Miles; redowse-pages.py's initials_only() and common_word()).
+
 The cost: about 10 points of the week a million words (the dowse runbook's rule of thumb; never below the legiloj's floor,
 LEGILO-COSTS.tsv), given per source and in all.
 
@@ -34,6 +37,8 @@ RCR = importlib.util.module_from_spec(spec); spec.loader.exec_module(RCR)
 fold = RCR.fold
 spec = importlib.util.spec_from_file_location("asm", os.path.join(ROOT, "tools", "dowse-facts-assemble.py"))
 ASM = importlib.util.module_from_spec(spec); spec.loader.exec_module(ASM)
+spec = importlib.util.spec_from_file_location("rp", os.path.join(ROOT, "tools", "redowse-pages.py"))
+RP = importlib.util.module_from_spec(spec); spec.loader.exec_module(RP)
 OUT = set()   # the scope register's «out» names, folded as dowse-reader-roster.py's out-list folds them
 _reg = os.path.join(G, "profiles", "SCOPE-REGISTER.tsv")
 for _l in (open(_reg, encoding="utf-8") if os.path.exists(_reg) else []):
@@ -114,7 +119,7 @@ def main():
     ap.add_argument("--write", action="store_true")
     a = ap.parse_args()
     srcs = a.sources or sorted(d for d in os.listdir(D) if glob.glob(os.path.join(D, d, "record-*-strong.hits.tsv")))
-    rows, per, unread, frequent, outs = [], [], [], [], set()
+    rows, per, unread, frequent, outs, initials, common = [], [], [], [], set(), set(), set()
     for s in srcs:
         runs, RL = [], collections.defaultdict(set)   # every run with returns, and their returns together
         for hp in sorted(glob.glob(os.path.join(D, s, "record-*-strong.hits.tsv"))):
@@ -130,10 +135,15 @@ def main():
             runs.append((os.path.basename(hp), tags, cut, where))
         if not runs: continue
         pages, txts, runs_of, ncut = collections.defaultdict(set), {}, collections.defaultdict(set), set()
+        RP.case_counts({i for _hb, _t, _c, where in runs for locs in where.values() for i, _pg, _x in locs})
         for hb, tags, cut, where in runs:
             ncut |= cut
             for p, locs in where.items():
                 if is_out(p): outs.add((s, p)); continue
+                # initials alone, or a common word, are no person (the editor, 2026-11-10, the batch trimmed to save points;
+                # built here 2026-12-08, Miles, the editor chose to proceed with the first two options: redowse-pages.py's initials_only() and common_word())
+                if RP.initials_only(p): initials.add((s, p)); continue
+                if "-" not in p and " " not in p and RP.common_word(RP.fold(p)): common.add((s, p)); continue
                 if len({(i, pg) for i, pg, _ in locs}) > 15:   # a common word, or a name too frequent to take bare (2026-11-06's rule)
                     frequent.append((s, hb, p, len({(i, pg) for i, pg, _ in locs}))); continue
                 sn = surname(p)
@@ -152,7 +162,8 @@ def main():
         per.append((s, f"{len(runs)} runs", len(ncut), len(pages), n_w))
         print(f"{s}\t{len(runs)} runs\tcut {len(ncut)}\tpages {len(pages)}\twords {n_w}", flush=True)
     W = sum(r[4] for r in per)
-    print(f"in all: {sum(r[3] for r in per)} pages, {W} words, about {W / 1e6 * 10:.1f} points")
+    print(f"in all: {sum(r[3] for r in per)} pages, {W} words, about {W / 1e6 * 10:.1f} points;"
+          f" left out: {len(initials)} initials alone, {len(common)} common words")
     if not a.write: return
     base = os.path.join(D, f"ROSTER-CUT-PAGES-{a.date}")
     with open(base + ".tsv", "x", encoding="utf-8") as f:
@@ -177,6 +188,9 @@ def main():
         L.append(f"| {s} | {rs[0][1].split()[0]} | {sum(r[2] for r in rs)} | {np_} | {wl} | {nw:,} | {nw / 1e6 * 10:.2f} |")
     L += ["", "Sources with no row here had no person left off, or no returns built on the bug's rosters.", "",
           f"**Out of scope, left out** ({len(outs)} person-and-source pairs): people the scope register has «out», for whom the readers rightly write no fact.", "",
+          f"**Initials alone and common words, left out** ({len(initials)} and {len(common)} name-and-source pairs): a name of "
+          "initials only («m-f», «n-b-b»), or a word the texts write in lower case as often as capitalised, is no person to "
+          "reread a page for: " + ("; ".join(f"{p} ({s})" for s, p in sorted(initials | common)[:30]) or "none") + ".", "",
           f"**Not yet read, so not listed** ({len(unread)} dowse runs: their briefs are built but no reader has returned): "
           + ("; ".join(f"{s} ({h})" for s, h in unread) or "none") + ".", "",
           f"**Names too frequent to take bare, left out** ({len(frequent)}): a person the bug left off whose name the search "

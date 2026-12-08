@@ -16,9 +16,13 @@ SPEC.tsv, one line a rule, tab-separated, «#» a comment; paths relative to the
     rows    PATH   REGEX       a table that only grows: the working file's lines not in HEAD that match REGEX (Python re,
                                searched), added after HEAD's last line in the working file's order; several lines for one
                                PATH join (any match)
+    gone    PATH               a deletion: a file tracked in HEAD and missing on disk (a folder's nomŝanĝo, a file set
+                               aside), its removal staged (git update-index --remove); refused if the file is on disk or
+                               not in HEAD (Miles 2026-11-19, the editor; the nine old liberaj-horoj-1907-1909
+                               paths, which «whole» refused as missing on disk)
 
 Refuses, staging nothing: anything staged already (the index is shared: a sibling's files would go under this message);
-a path under sources/, a PDF, the akhnai2 draft; a path missing on disk, or ignored by .gitignore; a path named twice; a
+a path under sources/, a PDF, the akhnai2 draft (by its path, AKHNAI2_DRAFT); a path missing on disk, or ignored by .gitignore; a path named twice; a
 PHRASE that picks no hunk or several; with `commit`, CLAUDE_APPROVED other than «yes» (the editor's go, given by the
 caller), no --message, or a reader's piece with no joined return (below). After staging, the staged set must equal the
 spec's paths, or it unstages and stops. Never pushes.
@@ -35,6 +39,12 @@ import argparse, collections, glob, os, re, subprocess, sys
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOWSE = "published/heterophony-resources/geniza/dowse/"
+
+
+# THE AKHNAI2 DRAFT, BY ITS PATH (2026-12-04, Ezri; the editor): the draft essay is never
+# committed; the rule was any file named «akhnai2», which also caught its tracked fold file in profiles/by-source/, left
+# uncommitted from 2026-11-10 by the guard alone
+AKHNAI2_DRAFT = "published/heterophony-resources/geniza/akhnai2-the-improvising-founder-2026-09-11.md"
 
 
 def git(*a, inp=None):
@@ -73,7 +83,7 @@ def head_lines(p):
 
 
 def read_spec(path):
-    whole, hk, rw = [], collections.OrderedDict(), collections.OrderedDict()
+    whole, hk, rw, gone = [], collections.OrderedDict(), collections.OrderedDict(), []
     for n, l in enumerate(open(path, encoding="utf-8"), 1):
         l = l.rstrip("\n")
         if not l.strip() or l.lstrip().startswith("#"):
@@ -87,21 +97,30 @@ def read_spec(path):
             hk.setdefault(c[1], []).append(c[2])
         elif c[0] == "rows" and len(c) == 3:
             rw.setdefault(c[1], []).append(c[2])
+        elif c[0] == "gone" and len(c) == 2:
+            gone.append(c[1])
         else:
-            sys.exit(f"{path} line {n}: not a rule («whole PATH», «list FILE», «hunks PATH PHRASE», «rows PATH REGEX»): {l[:100]}")
-    return whole, hk, rw
+            sys.exit(f"{path} line {n}: not a rule («whole PATH», «list FILE», «hunks PATH PHRASE», «rows PATH REGEX», «gone PATH»): {l[:100]}")
+    return whole, hk, rw, gone
 
 
 def build(spec):
-    whole, hk, rw = read_spec(spec)
+    whole, hk, rw, gone = read_spec(spec)
     blobs, faults, report = {}, [], []
     every = whole + list(hk) + list(rw)
-    dup = [p for p, k in collections.Counter(every).items() if k > 1]
+    for p in gone:   # a deletion: in HEAD, not on disk
+        if os.path.exists(os.path.join(R, p)):
+            faults.append(f"gone but on disk: {p}")
+        if subprocess.run(["git", "-C", R, "cat-file", "-e", "HEAD:" + p], capture_output=True).returncode:
+            faults.append(f"gone but not in HEAD: {p}")
+    if gone:
+        report.append(f"gone (deletions): {len(gone)}")
+    dup = [p for p, k in collections.Counter(every + gone).items() if k > 1]
     if dup:
         faults.append(f"named twice: {dup[:5]}")
     for p in every:
         b = p.rsplit("/", 1)[-1]
-        if p.startswith("sources/") or "/sources/" in p or p.lower().endswith(".pdf") or "akhnai2" in b:
+        if p.startswith("sources/") or "/sources/" in p or p.lower().endswith(".pdf") or p == AKHNAI2_DRAFT:
             faults.append(f"never committed: {p}")
         if not os.path.exists(os.path.join(R, p)):
             faults.append(f"missing on disk: {p}")
@@ -137,7 +156,11 @@ def build(spec):
             H.pop()
         blobs[p] = "\n".join(H + mine + [""])
         report.append(f"rows {p}: {len(mine)} rows taken, {len(left)} new rows left for others")
-    return whole, blobs, faults, report
+    for p in gone:
+        b = p.rsplit("/", 1)[-1]
+        if p.startswith("sources/") or "/sources/" in p or p.lower().endswith(".pdf") or p == AKHNAI2_DRAFT:
+            faults.append(f"never committed: {p}")
+    return whole, blobs, faults, report, gone
 
 
 def main():
@@ -157,7 +180,7 @@ def main():
         sys.exit("give the SPEC.tsv")
     if git("diff", "--cached", "--name-only").strip():
         sys.exit("refusing: something is staged already (the index is shared; a sibling's files would go under this message)")
-    whole, blobs, faults, report = build(a.spec)
+    whole, blobs, faults, report, gone = build(a.spec)
     print(f"whole files: {len(whole)}")
     for l in report:
         print(l)
@@ -176,10 +199,12 @@ def main():
         sys.exit("refusing: commit needs CLAUDE_APPROVED=yes from the caller (the editor's go)")
     if not a.message:
         sys.exit("refusing: commit needs --message FILE")
-    want = set(whole) | set(blobs)
+    want = set(whole) | set(blobs) | set(gone)
     try:
         if whole:
             git("add", "--pathspec-from-file=-", "--pathspec-file-nul", inp="\0".join(whole) + "\0")
+        for p in gone:
+            git("update-index", "--remove", "--", p)
         for p, text in blobs.items():
             sha = git("hash-object", "-w", "--stdin", inp=text).strip()
             mode = (git("ls-files", "-s", "--", p).split() or ["100644"])[0]

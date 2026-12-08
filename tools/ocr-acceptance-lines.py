@@ -46,6 +46,27 @@ SCOPED_NAMELIST = {
     "ANNO_e1a_19090090": "the group directory «Adressen und Zusammenkünfte von Esperantisten-Gruppen» (1909), read by vision, vr22, G5 on name recall 2026-11-01: 400/400 names found over the four wrappers' directories, 110/110 on this volume's 11 pages",
 }
 
+# A CONDITION A ROW LIES WHOLLY OUTSIDE (2026-11-22, cupel27b; the editor on Ludovikito's anthology, the anthology counts as absence-only for the pieces in it, and each self-standing item is judged separately, and approved to this column 22:1x): an optional 5th
+# scope column, OUTSIDE, names by kind the item's page conditions that the row's pages lie wholly outside (comma-separated),
+# filled by hand from the editor's ruling. Until then every scope row carried the whole item's conditions and class, so a
+# piece far from a leaf missing elsewhere in the book read WITH EXCEPTIONS. The named condition leaves that row's line, a
+# note saying so takes its place, and a row left with no condition of a WITH EXCEPTIONS item reads ABSENCE-ADMISSIBLE. Only
+# NOT IN SCAN for now: it names printed pages that are not PDF pages, so the tool cannot place it and the operator does;
+# a condition the tool could place (MINOR p.N) is not accepted here until it is checked against the row's pages. The
+# clause is found EXACTLY as tools/ocr-absence-ledger.py writes it («NOT IN SCAN: » + its NOT_IN_SCAN note), not by
+# splitting the conditions on «;», since a ledger note may hold «; » itself (Ludovikito's does: the first try, 22:2x,
+# split inside it).
+OUTSIDE_KINDS = ("NOT IN SCAN",)
+
+
+def drop_clause(cond, clause):
+    """cond less the exact clause and its «; » join; None if the clause is not there whole."""
+    if cond == clause: return ""
+    if cond.startswith(clause + "; "): return cond[len(clause) + 2:]
+    if cond.endswith("; " + clause): return cond[:-len(clause) - 2]
+    if "; " + clause + "; " in cond: return cond.replace("; " + clause + "; ", "; ", 1)
+    return None
+
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--ledger", required=True); ap.add_argument("--out", required=True)
@@ -54,7 +75,8 @@ def main():
     ap.add_argument("--items", help="only these items (comma-separated stems, or @file): a cupel batch, written to its own "
                                     "new file (the editor's decision D3, 2026-10-03, for probity: the 2 Oct signed file is never edited)")
     # --scope <tsv> (cupel batch 1, editor 2026-10-03 01:5x–02:04): item · pages (e.g. 14-39) · kind (PRIMARY / SECONDARY).
-    # Optional 4th column (2026-10-09): a label, the essay or part the row is (see below).
+    # Optional 4th column (2026-10-09): a label, the essay or part the row is (see below). Optional 5th (2026-11-22):
+    # OUTSIDE, the item's conditions the row lies wholly outside (OUTSIDE_KINDS, above).
     # One line PER ROW, its absence confined to those pages; a SECONDARY row adds the editor's condition. Items in the
     # ledger but without a row get no line (named on the console). Implies --items = the scope's items.
     ap.add_argument("--scope", help="a scope TSV: item, pages, kind — one scoped line per row")
@@ -139,7 +161,24 @@ def main():
                                lambda m: f"SPECIAL HANDLING (bi-script): item {m[1]}; on pp. {lo}–{hi} the Esperanto side "
                                          f"passes alone (G4 {sg4:.1f}, bar {bar}) — absence admissible on the ESPERANTO "
                                          f"side of pp. {lo}–{hi}; the {m[2]} side as the item's own line", cond)
-            out.append(f"{pre} {c} | pp. {lo}–{hi} of {pages} | {k} · {g4f} | {srch} | conditions: {sc}; {rcond} | {led} · {a.g5} | {sig}")
+            kk, ksrch = k, srch
+            outk = [x.strip() for x in s[4].split(",") if x.strip()] if len(s) > 4 else []
+            if outk:
+                badk = [x for x in outk if x not in OUTSIDE_KINDS]
+                if badk: sys.exit(f"{c} pp. {lo}–{hi}: OUTSIDE may name only {OUTSIDE_KINDS}, not {badk}")
+                _lp = importlib.util.spec_from_file_location("ocr_absence_ledger", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ocr-absence-ledger.py"))
+                LED = importlib.util.module_from_spec(_lp); _lp.loader.exec_module(LED)
+                rest = rcond
+                for o in outk:
+                    if c not in LED.NOT_IN_SCAN: sys.exit(f"{c} pp. {lo}–{hi}: OUTSIDE names {o}, but the ledger tool has no NOT_IN_SCAN entry for the item")
+                    r2 = drop_clause(rest, "NOT IN SCAN: " + LED.NOT_IN_SCAN[c])
+                    if r2 is None: sys.exit(f"{c} pp. {lo}–{hi}: OUTSIDE names {o}, not found whole among the item's conditions: {rcond}")
+                    rest = r2
+                note = ", ".join(f"the item's {o}" for o in outk) + " lies wholly outside these pages (the scope's OUTSIDE column, the editor's ruling)"
+                rcond = "; ".join([x for x in (rest, note) if x])
+                if not rest and k == "WITH EXCEPTIONS":
+                    kk, ksrch = "ABSENCE-ADMISSIBLE", SEARCH["ABSENCE-ADMISSIBLE"]
+            out.append(f"{pre} {c} | pp. {lo}–{hi} of {pages} | {kk} · {g4f} | {ksrch} | conditions: {sc}; {rcond} | {led} · {a.g5} | {sig}")
             n[kind] = n.get(kind, 0) + 1
     if under:
         print("NO LINE, SCOPE UNDER THE BAR on its own pages (for the editor):\n  " + "\n  ".join(under))

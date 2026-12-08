@@ -19,7 +19,8 @@ gutter (2026-10-29 14:3x); they are read from it. Writes, with --write, refusing
   dowse/oficiala-jarlibro/delegitoj-TAG.tsv               (every person line parsed, with its verdict)
   dowse/oficiala-jarlibro/DELEGITOJ-REVIEW-TAG.md         (the counts, the held, the lines the parse did not know)
 Without --write it prints the counts. Ezri, 2026-10-29."""
-import argparse, collections, csv, importlib.util, os, re, sys
+import argparse, collections, csv, glob, importlib.util, os, re, sys
+RULED = {}   # the legiloj's «sama» rulings on held joins (held_rulings), read in main
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 D = os.path.join(G, "dowse", "oficiala-jarlibro")
@@ -109,6 +110,8 @@ def occupation(r):
     r = r.strip(" .;:")
     ws = r.split()
     if not ws or not r[:1].islower() or re.search(r"\d", r) or DX.STREET.search(r) or len(ws) > 7: return False
+    # (a postal direction is none, «poŝto restanta», poste restante: the repair round 2, 2026-11-19, the sample r3t)
+    if re.match(r"(?i)po[ŝs]to\s+restant|poste\s+restante", r): return False
     return any(w.endswith("o") and not w.endswith("ejo") and len(w) >= 4 for w in ws[:2])
 
 def parse(item, a, b):
@@ -193,9 +196,26 @@ def join(hits, item, p, name, town):
     cands, tiers = {}, {}
     for w in DX.surname_tokens(name):
         for person, tier in ph.get(DX.norm(w), {}).items():
+            # A LABEL OF SEVERAL WORDS WANTS ITS OTHER WORDS IN THE ENTRY, or their initials (the repair of 2026-11-19, the
+            # Catholic list's sample: «Michl Eduard» reached eduard-kuhnl by «Eduard», «Voge Rene» rene-lemaire by «Rene», each
+            # borne out by the town alone; «Bolingbroke Mudie» still reaches mudie-bolingbroke, «Mencel R.» a ricardo-mencel).
+            # A label of one word is not touched: the roster's variant spellings under it («Kaufmann» for KOFMAN) stand
+            # (a first rule, «the word must be a word of the label», cost Ruslanda 28 joins and missed these two)
+            lw = [re.sub(r"[\W_]", "", x) for x in re.split(r"[-_ ]", DX.norm(person)) if re.sub(r"[\W_]", "", x)]
+            if len(lw) > 1:
+                ew = {re.sub(r"[\W_]", "", DX.norm(x)) for x in name.split()}
+                ei = {x[0].lower() for x in re.findall(r"\b([A-ZÀ-Ž])\.", name)}
+                wb = re.sub(r"[\W_]", "", DX.norm(w))
+                if any(x != wb and x not in ew and x[:1] not in ei and x not in ("de", "van", "von", "y", "la", "le", "da", "di") for x in lw): continue
             if len(DX.norm(w)) >= 3: cands.setdefault(person, w); tiers.setdefault(person, tier)
     borne = {pp: DX.borne_out(pp, name, w, town) for pp, w in cands.items()}
     ok = [pp for pp, b in borne.items() if b]
+    ok = DX.exact_over_forms(ok, tiers, cands)   # one exact name over its near forms (2026-11-15)
+    # ONE PROFILE WHOSE LABEL IS THE WORD ITSELF over the strays that hold it (2026-11-19, the editor):
+    # MUDIE over mudie-bolingbroke, CODORNIU over codorniu-y-starico, where both are borne out
+    if len(ok) > 1:
+        eq = [pp for pp in ok if re.sub(r"[\W_]", "", DX.norm(pp)) == re.sub(r"[\W_]", "", DX.norm(cands[pp]))]
+        if len(eq) == 1: ok = eq
     label = ok[0] if len(ok) == 1 else ""
     pr = DX.profile(label) if label else None
     verdict = ("ne en la nomaro" if not cands else "held: du personoj" if len(ok) > 1 else "held: nur la familia nomo" if not ok
@@ -520,6 +540,85 @@ def entreprenoj(a, gz, years):
         for y, p, n, kind, country, group, town in noofficer: fh.write(f"- {y}, PDF {p}, l. {n} · {kind} · «{group[:120]}» ({town or '?'})\n")
     for p in outs.values(): print("wrote", os.path.relpath(p, ROOT))
 
+# THE HELD JOINS TO LEGILOJ (2026-12-08, Miles; the editor 20:0x, about 0.3 points; the dowse runbook l. 243: «a legilo pass
+# over the held identifications (the surname alone), as the near forms' pass for the Tutmonda»): 761 held in 2026-11-15tg. Each
+# goes to a reader with its page lines and each candidate's profile lines on its town; «sama» lands the join at the next run
+# (held_rulings, keyed by year, page and the printed name, so a re-cut's line numbers cannot misplace it), its identification
+# the reader's reason; «alia» and «necerta» stay held.
+HELD_KINDS = ("held: nur la familia nomo", "held: near formo", "held: du personoj", "held: profilo ambigua")
+HELD_BRIEF = """# La tenitaj identigoj de la Oficiala Jarlibro ({tag}), parto {k} el {n}: {m} enskriboj
+
+Uzu NUR la ilojn Read kaj Write. Ne rulu komandojn.
+
+Ĉiu enskribo sube estas delegito (aŭ vicdelegito) de U. E. A., presita en la *Oficiala Jarlibro* sub urbo. La ilo trovis por la
+nomo unu aŭ plurajn profilojn (kandidatoj), sed ne povis certe diri, ĉu la presita persono estas la persono de la profilo. Por
+ĉiu enskribo vi vidas la linion kaj ĝiajn najbarojn, kaj por ĉiu kandidato liajn liniojn el la profilo, kiuj nomas urbon.
+
+Juĝu: ĉu la presita persono estas la persono de unu el la kandidatoj? Atentu la antaŭnomon aŭ la inicialojn, la urbon kaj la
+landon, la jarojn. Sama urbo kaj kongrua antaŭnomo: sama. Alia antaŭnomo, aŭ alia lando sen kialo: alia. Nur la familia nomo
+kaj neniu alia indico: necerta.
+
+Skribu la dosieron `{ret}` per la ilo Write, unu linion por ĉiu enskribo:
+
+    12 · sama · stem-de-la-profilo · la sama urbo (Lyon) kaj la inicialo J. de Jules
+    13 · alia · — · la profilo estas pri Frederiko en Berlino, la presita estas H. en Bremen
+    14 · necerta · — · nur la familia nomo, neniu urbo en la profiloj
+
+La «stem» estas la vorto inter la krampoj post «profilo» ĉe la kandidato. Fine, unu linio: «SUME: N sama, N alia, N necerta».
+
+{entries}
+"""
+
+def held_input(a):
+    rows = [r for r in csv.reader(open(os.path.join(D, f"delegitoj-{a.tag}.tsv"), encoding="utf-8"), delimiter="\t")][1:]
+    rows = [r for r in rows if r[8] in HELD_KINDS]
+    outs = [os.path.join(D, f"held-input-{a.tag}-p{k:02d}.md") for k in range(1, a.pieces + 1)]
+    if any(os.path.exists(p) for p in outs): sys.exit("refusing to overwrite: " + ", ".join(p for p in outs if os.path.exists(p)))
+    cache, ents = {}, []
+    for j, r in enumerate(rows, 1):
+        y, p, n = int(r[0]), int(r[1]), int(r[2])
+        item = VOLS[y][0]
+        if item not in cache: cache[item] = DX.page_lines(item)
+        ctx = [t.strip() for m, t in cache[item].get(p, []) if n - 1 <= m <= n + 2 and t.strip()]
+        cands = []
+        for stem, how_ in re.findall(r"([\w-]+) \(([^)]*)\)", r[7])[:4]:   # «guillot (near; —); maille (near; la urbo Agen)»
+            c = f"{stem} ({how_})"
+            pr = DX.profile(stem)
+            pl = []
+            if pr:
+                ls = [re.sub(r"\s+⟵.*", "", l)[2:202] for l in pr[1].split("\n") if l.startswith("- $$$")]
+                town = (r[3] or "").split()[0] if r[3] else ""
+                pl = [l for l in ls if "loĝado" in l or (town and town in l)][:2] or ls[:2]
+            cands.append(f"- kandidato: **{pr[0] if pr else stem}** (profilo `{stem}`) — {c[len(stem):].strip()}\n" + "".join(f"  - {l}\n" for l in pl))
+        ents.append(f"### {j}. {y}, PDF {p}, l. {n} · {r[3] or '?'} · {r[4]}: «{r[5]}» · {r[8]}\n\n- la resto: «{r[6]}»\n- la paĝo:\n"
+                    + "".join(f"  > {c}\n" for c in ctx) + "".join(cands) + "\n")
+    per = -(-len(ents) // a.pieces)
+    for k, out in enumerate(outs, 1):
+        part = ents[(k - 1) * per:k * per]
+        ret = os.path.join(D, f"held-return-{a.tag}-p{k:02d}.md")
+        with open(out, "x", encoding="utf-8") as fh:
+            fh.write(HELD_BRIEF.format(tag=a.tag, k=k, n=a.pieces, m=len(part), ret=ret, entries="".join(part)))
+        print(f"{os.path.relpath(out, ROOT)}: {len(part)} entries, {os.path.getsize(out):,} bytes")
+    return 0
+
+def held_rulings():
+    """(year, pdf, printed name) → (stem, reason), every tag's «sama» rulings, a later tag's over an earlier's."""
+    got = {}
+    for ni in sorted(glob.glob(os.path.join(D, "held-input-*-p*.md"))):
+        heads = {int(m.group(1)): (int(m.group(2)), int(m.group(3)), m.group(4))
+                 for m in re.finditer(r"^### (\d+)\. (\d{4}), PDF (\d+), l\. \d+ · .*? · [^:]*: «(.*)» · held", open(ni, encoding="utf-8").read(), re.M)}
+        rp = ni.replace("held-input-", "held-return-")
+        if not os.path.exists(rp): continue
+        for m in re.finditer(r"^(\d+) · sama · ([\w-]+) · (.*)$", open(rp, encoding="utf-8").read(), re.M):
+            if int(m.group(1)) in heads: got[heads[int(m.group(1))]] = (m.group(2), re.sub(r"[·⟦⟧{}]", "", m.group(3)).strip())
+        # Miles's checks of a return (2026-12-08, the legiloj's own doubts): held-overrides-TAG.tsv, «entry \t verdict \t why»;
+        # a verdict other than «sama» takes the ruling away, so the join stays held
+        ov = ni.replace("held-input-", "held-overrides-").rsplit("-p", 1)[0] + ".tsv"
+        if os.path.exists(ov):
+            for r in csv.reader((l for l in open(ov, encoding="utf-8") if l.strip() and not l.startswith("#")), delimiter="\t"):
+                if r[0].strip().isdigit() and int(r[0]) in heads and r[1].strip() != "sama": got.pop(heads[int(r[0])], None)
+    return got
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--hits"); ap.add_argument("--tag"); ap.add_argument("--write", action="store_true")
@@ -527,7 +626,11 @@ def main():
     ap.add_argument("--years")
     ap.add_argument("--show", type=int, help="print the parse of this PDF page of each volume asked for, and stop")
     ap.add_argument("--gazetteer", help="the gazetteer build whose towns the lines take (profiles/gazetteer/GAZETTEER-FORMS-TAG.tsv)")
+    ap.add_argument("--held-input", action="store_true", help="from delegitoj-TAG.tsv, write held-input-TAG-pNN.md: each held join (the surname alone, a near form, two persons, an ambiguous profile) with its page lines and its candidates, for file-reader-writer legiloj (2026-12-08, the editor)")
+    ap.add_argument("--pieces", type=int, default=5)
     a = ap.parse_args()
+    if a.held_input:
+        return held_input(a)
     gz = GZ.forms(a.gazetteer) if a.gazetteer else {}
     if a.part == "entreprenoj":
         years = [int(y) for y in a.years.split(",")] if a.years else [y for y in ENTR if y not in ENTR_RECUT]
@@ -553,6 +656,8 @@ def main():
     outs = {k: os.path.join(D, f) for k, f in (("ret", f"facts-return-{a.tag}-delegitoj.md"), ("tsv", f"delegitoj-{a.tag}.tsv"), ("rev", f"DELEGITOJ-REVIEW-{a.tag}.md"))}
     if a.write and any(os.path.exists(p) for p in outs.values()): sys.exit("refusing to overwrite: " + ", ".join(p for p in outs.values() if os.path.exists(p)))
     hits = load_hits(a.hits, [VOLS[y][0] for y in years])
+    global RULED
+    RULED = held_rulings()
     rows, lines, unknowns, cnt = [], [], [], collections.Counter()
     for y in years:
         item, pa, pb, date, proof = VOLS[y]
@@ -574,6 +679,10 @@ def main():
                 cnt["held: kolumnoj kunfluintaj"] += 1; rows.append([y, p, n, town, code, name, " | ".join(rest), "", "held: kolumnoj kunfluintaj"]); continue
             if not town: cnt["held: sen urbo"] += 1; rows.append([y, p, n, "", code, name, " | ".join(rest), "", "held: sen urbo"]); continue
             label, verdict, how, cands = join(hits, item, p, name, town)
+            # a held join a legilo ruled «sama» (held_input, 2026-12-08): the line, its identification the reader's reason
+            if verdict in HELD_KINDS and (y, p, name) in RULED:
+                st, why = RULED[(y, p, name)]
+                if DX.profile(st): label, verdict, how = st, "line", f"la legilo ({why})"; cnt["held, landed by a legilo"] += 1
             cnt[verdict] += 1
             rows.append([y, p, n, town, code, name, " | ".join(rest), cands, verdict])
             if not label: continue
