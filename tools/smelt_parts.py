@@ -12,7 +12,22 @@ import collections, glob, os, re
 TITLES = ("La vivo", "Post la morto", "La persono")
 ROMAN = ("I", "II", "III", "IV")
 
+def ruled_death(d):
+    """smelt/MORTOJAROJ.tsv (stem, year or «nekonata», why), read first: a death the profile's lines mislead on, a family
+    member's death under the subject's head (2026-12-16, the editor 16:1x: van Melckebeke's mother, 1907, four
+    lines against his own three of 1935)."""
+    p = os.path.join(os.path.dirname(os.path.normpath(d)), "MORTOJAROJ.tsv")
+    stem = os.path.basename(os.path.normpath(d))
+    if os.path.exists(p):
+        for l in open(p, encoding="utf-8"):
+            c = l.rstrip("\n").split("\t")
+            if len(c) >= 2 and c[0] == stem and not l.startswith("#"):
+                return (None if c[1] == "nekonata" else int(c[1])), True
+    return None, False
+
 def death_year(d, tag):
+    y, ruled = ruled_death(d)
+    if ruled: return y
     c = collections.Counter()
     for f in sorted(glob.glob(os.path.join(d, f"PROFILE-FROZEN-{tag}*.md"))):
         for l in open(f, encoding="utf-8"):
@@ -20,6 +35,10 @@ def death_year(d, tag):
                 # a window «inter 1909 kaj 1910-08» counts by its end, the death known to lie before it (2026-11-09,
                 # Gustafsson: the window's 1909 tied with Zakrzewski's slip 1909-06-13 against the two 1910-06-13)
                 b = re.search(r"\*\*([^*]+)\*\*", l)
+                # a guessed window «[sen dato; divene ≥ 1864, ≤ 1891 …]» is no death year: its bounds are the birth
+                # and the page (2026-12-16, Oreŝkov 1864 for 1948, Evstifejev 1865 for unknown); a guess «ĉ. 1916 laŭ
+                # la numero» still counts (Anselmo Morin)
+                if b and "≥" in b.group(1): continue
                 ys = re.findall(r"\b(1[5-9]\d\d|20\d\d)\b", b.group(1)) if b else []
                 if ys: c[int(ys[-1] if b.group(1).strip().startswith("inter ") else ys[0])] += 1
     return c.most_common(1)[0][0] if c else None
@@ -140,4 +159,7 @@ def structure(text, dy):
     if not toc: return text
     at = resumo_end if isinstance(resumo_end, int) else 1
     body[at:at] = ["### Enhavo", ""] + toc + [""]
-    return "\n".join(lines[:a] + body + lines[b:])
+    # A NUMBERED «Nomoj» GONE TO THE END MATTER LEAVES NO HOLE (2026-12-24; Odo on Beauchemin's missing 17: 77 of 163): the
+    # sections numbered anew in a row, the contents made from the headings (tools/bio_layout.py; the PDF tool refuses a gap)
+    import bio_layout
+    return bio_layout.renumber("\n".join(lines[:a] + body + lines[b:]))[0]

@@ -480,6 +480,10 @@ def town_line(r, printed):
     """(the key's town, the sentence's town, the voice's note) for a joined form: the Esperanto name in the key, the
     national name beside it in the sentence where it differs («Akeno (Aachen)»), eo.wikipedia's article named."""
     eo, nat = r["esperanto"], r["national name"]
+    # never the dump's template remains as a national name (build 2026-12-17k: «Tiflis» → Tbiliso, «{{Lang-ka»)
+    if "{{" in nat or "|" in nat: nat = ""
+    # nor a template's language prefix (6 forms of build l: «frlingve Boulogne-sur-Mer», «pllingve Ełk»)
+    nat = re.sub(r"^[a-z]{2,3}lingve\s+", "", nat)
     shown = f"{eo} ({nat})" if nat and fold(nat) != fold(eo) else eo
     note = f"⟦la urbo: «{printed}» = {eo}, eo.wikipedia «{r['article']}»{', Wikidata ' + r['wikidata'] if r['wikidata'] else ''}⟧"
     return eo, shown, note
@@ -517,17 +521,25 @@ def seeds():
             if town and (town, where) not in seen:
                 seen.add((town, where)); w = [x.strip() for x in where.split(",")]
                 out.append(("OfJ", town, w[0], ", ".join(w[1:]), "", f"{OX.KEYS[item]}, PDF {p}, l. {n}"))
-    return out + dir_seeds()
+    return out + dir_seeds() + k05_seeds()
 
 # THE DIRECTORIES' OWN TOWNS (the runbook D4c's «Not built yet»: the gazetteer's seeds from the other directories, as each
 # parser is built; the editor 2026-11-19 17:0x): each tool's
 # review table of every entry parsed, its distinct (town, country) pairs, the country where the table has one. The tables
-# named here are the ones each source's facts-config reads now
-DIRSEEDS = [("TJ", "tutmonda-jarlibro-esperantista/members-2026-11-19jm.tsv"), ("HJ", "hispana-jarlibro-1906/members-2026-11-19jm.tsv"),
-            ("PA", "pola-adresaro-1909/members-2026-11-19jm.tsv"), ("An", "annuaire-1901/members-2026-11-19jm.tsv"),
-            ("BK", "boulogne-kongresanoj-1905/members-2026-11-19jm.tsv"), ("TJ12", "tutmonda-jarlibro-1912-1913/delegitoj-2026-11-19r6.tsv"),
-            ("Kat", "nuva-adresaro-dokumentizita-1906-1914/katolikaj-2026-11-19r5.tsv"), ("Dre", "nuva-adresaro-dokumentizita-1906-1914/dresdeno-1908-2026-11-19r6.tsv"),
-            ("Cen", "nuva-adresaro-dokumentizita-1906-1914/cenero-1906-2026-11-19r5.tsv"), ("Ido", "nuva-adresaro-dokumentizita-1906-1914/ido-adresaro-2026-11-19r4.tsv")]
+# named here are the ones each source's facts-config reads now. MOVED 2026-12-19 23:1x (Miles; Garak's question 22:57, Ezri's
+# switches 23:07): the Tutmonda members 11-19jm → 12-19tn, the Polish book 11-19jm → 12-19pa, the 1912–1913 delegates
+# 11-19r6 → 12-19td and their groups added (TJ12g; no country column, so the town alone), the Nuva Adresaro's four
+# 11-19r4/r5/r6 → 12-08dt (their facts-config's); the Spanish book, the Annuaire and Boulogne unchanged (11-19jm still read).
+# MOVED 2026-12-19 23:2x (Miles; Ezri's switch of te 23:2x): the 1912–1913 delegates and groups 12-19td → 12-19te.
+# MOVED 2026-12-20 00:0x (Miles; Ezri's switch of pb 00:0x, Garak's join fix): the Polish book 12-19pa → 12-19pb.
+# MOVED 2026-12-20 00:4x (Miles; Ezri's switches of «to» and fa 00:4x, the same fix): the Tutmonda members 12-19tn → 12-19to,
+# the Spanish book and the Annuaire 11-19jm → 12-20fa
+DIRSEEDS = [("TJ", "tutmonda-jarlibro-esperantista/members-2026-12-19to.tsv"), ("HJ", "hispana-jarlibro-1906/members-2026-12-20fa.tsv"),
+            ("PA", "pola-adresaro-1909/members-2026-12-19pb.tsv"), ("An", "annuaire-1901/members-2026-12-20fa.tsv"),
+            ("BK", "boulogne-kongresanoj-1905/members-2026-11-19jm.tsv"), ("TJ12", "tutmonda-jarlibro-1912-1913/delegitoj-2026-12-19te.tsv"),
+            ("TJ12g", "tutmonda-jarlibro-1912-1913/grupoj-2026-12-19te.tsv"),
+            ("Kat", "nuva-adresaro-dokumentizita-1906-1914/katolikaj-2026-12-08dt.tsv"), ("Dre", "nuva-adresaro-dokumentizita-1906-1914/dresdeno-1908-2026-12-08dt.tsv"),
+            ("Cen", "nuva-adresaro-dokumentizita-1906-1914/cenero-1906-2026-12-08dt.tsv"), ("Ido", "nuva-adresaro-dokumentizita-1906-1914/ido-adresaro-2026-12-08dt.tsv")]
 def dir_seeds():
     out = []
     for src, rel in DIRSEEDS:
@@ -544,7 +556,76 @@ def dir_seeds():
     return out
 
 # the seeds read by OCR (the Oficiala Jarlibro, the directories' tools); the Adresaro's are Wikisource's typed transcription
-OCRSRC = {"OfJ"} | {s for s, _ in DIRSEEDS}
+OCRSRC = {"OfJ", "K05"} | {s for s, _ in DIRSEEDS}
+
+# THE 1905 CONGRESS LIST, SOURCE K05 (DO11 of the build-debt review of 2026-12-17, the runbook D4c's «Not built yet: the
+# gazetteer's forms for the towns of (b)»; Miles, the editor 21:3x). The Nomaro de la kongresanoj prints its towns in
+# French under French headings: of its 200 (town, heading) pairs, 99 resolved as they stood (the measure of 21:3x). Here: the
+# headings in Esperanto (congress-1905-extract.py's COUNTRY_EO), the French forms put as eo.wikipedia's articles have them
+# for the resolving only (the printed form stays the row's key), and a hand table of the list's own forms
+def fr_region(t):
+    """A department or county the print adds in brackets («Charbonnier (Yonne)», «Deal (Kent)»): the region."""
+    m = re.search(r"\(([^()]*)\)\s*,?$", t)
+    return m.group(1).strip() if m and m.group(1).strip() not in ("Le", "La", "Les", "L'") else ""
+
+def fr_form(t):
+    """The form resolved: «Creusot (Le)» → «Le Creusot»; a bracketed region off; «St-», «Ste-» → «Saint-», «Sainte-»;
+    «-s-» → «-sur-» («Nogent-s-Marne»); London's postal district off («London W»)."""
+    t = t.strip(" ,.")
+    m = re.match(r"^(.*?)\s*\((Le|La|Les|L')\)$", t)
+    if m: t = m.group(2) + ("" if m.group(2) == "L'" else " ") + m.group(1)
+    t = re.sub(r"\s*\([^()]*\)$", "", t)
+    t = re.sub(r"^Ste-", "Sainte-", t); t = re.sub(r"^St-", "Saint-", t)
+    t = re.sub(r"-[sS]-", "-sur-", t)
+    t = re.sub(r"\s+(?:N|S|E|W|NW|SW|SE|NE|EC|WC)\.?$", "", t)
+    return t.strip(" ,.")
+
+RFORM = {"K05": fr_form}
+
+# THE HAND TABLE: (source, printed form) → the article, each title checked in the eo.wikipedia dump at the build (a missing
+# title stops it). Only forms that name one place beyond doubt: a French name of a foreign town, a misprint of one letter or
+# two, the congress's own town, an article whose bracket the print does not repeat where the list leaves one candidate
+# (Nantes, the one French Nanto; Saint-Étienne; Saint-Omer of the Pas-de-Calais, beside Boulogne; Saint-Quentin of the
+# Aisne; Sceaux of the Seine, the Paris suburb, not the village of the Yonne). Left as printed: «Pierre», «Vraka», «Pohisa»,
+# «Heighley», «Vinitza», «Utreht», «Neufchâtel», «Kouakry», and the ambiguous French villages (Roches, Verneuil, Beaufort)
+HAND = {
+    ("K05", "Boulogne"): "Boulogne-sur-Mer", ("K05", "Varsovie"): "Varsovio", ("K05", "Moscou"): "Moskvo",
+    ("K05", "St-Pétersbourg"): "Sankt-Peterburgo", ("K05", "Francfort-sur-le-Mein"): "Frankfurto ĉe Majno",
+    ("K05", "Murcie"): "Murcio", ("K05", "Stockhohn"): "Stokholmo", ("K05", "Glascow"): "Glasgovo", ("K05", "Keigley"): "Keighley",
+    ("K05", "Voronege"): "Voroneĵo", ("K05", "Alger"): "Alĝero", ("K05", "Monaco"): "Monako (urbo)", ("K05", "Dublin"): "Dublino",
+    ("K05", "Dublin,"): "Dublino", ("K05", "Elbœuf"): "Elbeuf", ("K05", "Charenton"): "Charenton-le-Pont", ("K05", "Fives-Lille"): "Lillo",
+    ("K05", "Ipowich"): "Ipswich", ("K05", "Shrensbury"): "Shrewsbury", ("K05", "Bornemouth"): "Bournemouth", ("K05", "Bedfort"): "Bedford",
+    ("K05", "Nottinghana"): "Nottingham", ("K05", "Plovdir"): "Plovdiv", ("K05", "Filipoli"): "Plovdiv", ("K05", "Pleven-Plevna"): "Pleven",
+    ("K05", "Ismidt"): "İzmit", ("K05", "Jalta"): "Jalto", ("K05", "Ung Hradisch"): "Uherské Hradiště", ("K05", "Gand"): "Gento (urbo)",
+    ("K05", "Bruges"): "Bruĝo", ("K05", "Anvers"): "Antverpeno", ("K05", "Nantes"): "Nanto (Francio)", ("K05", "Dover"): "Dovro (Anglio)",
+    ("K05", "Hove"): "Hove (Anglio)", ("K05", "Saint-Etienne"): "Sankta-Stefano (franca urbo)", ("K05", "Saint-Omer"): "Saint-Omer (Pas-de-Calais)",
+    ("K05", "Saint-Quentin"): "Saint-Quentin (Aisne)", ("K05", "Sceaux"): "Sceaux (Hauts-de-Seine)", ("K05", "Scéaux"): "Sceaux (Hauts-de-Seine)",
+    # after the build k's first dry run (21:3x): towns printed under another country's heading, or of an empire's other half
+    ("K05", "Budapest"): "Budapeŝto", ("K05", "Valence", "Hispanujo"): "Valencio", ("K05", "Utreht"): "Utreĥto (urbo)",
+    ("K05", "Crema"): "Crema", ("K05", "Bordighera"): "Bordighera", ("K05", "Monte-Carlo"): "Montekarlo", ("K05", "Vienne"): "Vienne (Isère)",
+    ("K05", "Saïgon"): "Ho-Ĉi-Min-urbo",
+    # HELD («»: left as printed): the OCR register's one-letter emendation gave a wrong or doubtful town (Bucilly, a commune of
+    # the Aisne eo.wikipedia lacks, to Bacilly; «Le Bouchet» to Le Bouchet-Mont-Charvin, one of several)
+    ("K05", "Bucilly"): "", ("K05", "Bouchet (Le)"): "",
+}
+
+def k05_seeds():
+    CK = mod("ck", "congress-1905-extract.py")
+    out, seen = [], set()
+    for e in CK.nomaro():
+        t, c = (e["town"] or "").strip(), CK.country_eo(e["country"])
+        if not t or (t, c) in seen: continue
+        seen.add((t, c))
+        out.append(("K05", t, c, fr_region(t), "", f"Nomaro de la kongresanoj 1905, PDF {e['page']}, l. {e['line']}"))
+    return out
+
+def resolve_seed(ix, src, form, c, region):
+    """(title, how) for a seed: the hand table first, else the form as its source's rule puts it."""
+    k = (src, form, c) if (src, form, c) in HAND else (src, form)
+    if k in HAND:
+        t = HAND[k]
+        return (t, f"by hand (the list's own form «{form}»)") if t else (None, "held by hand (the list's own form left as printed)")
+    return ix.resolve(RFORM.get(src, lambda f: f)(form), c, region, ocr=src in OCRSRC)
 
 def provenance(q, t, ar):
     """The row's provenance, by reliability (the editor, 2026-10-29: Wikidata, then Wikipedia, then the corpus,
@@ -561,6 +642,8 @@ def build(a):
     outs = {k: os.path.join(D, f) for k, f in (("tsv", f"GAZETTEER-{a.tag}.tsv"), ("forms", f"GAZETTEER-FORMS-{a.tag}.tsv"), ("rev", f"GAZETTEER-REVIEW-{a.tag}.md"))}
     if a.write and any(os.path.exists(p) for p in outs.values()): sys.exit("refusing to overwrite: " + ", ".join(p for p in outs.values() if os.path.exists(p)))
     ix = Index(); S = seeds(); cnt = collections.Counter()
+    miss = sorted({t for t in HAND.values() if t and t not in ix.places})
+    if miss: sys.exit("the hand table names articles not in the dump: " + "; ".join(miss))
     # the Adresaro's forms of one Wikidata id stand together: the id's place is the article most of its forms resolve to
     byq = collections.defaultdict(list)
     for s in S:
@@ -569,7 +652,7 @@ def build(a):
     for q, ss in byq.items():
         votes = collections.Counter()
         for src, form, c, region, _q, _l in ss:
-            t, _why = ix.resolve(form, c, region, ocr=src in OCRSRC)
+            t, _why = resolve_seed(ix, src, form, c, region)
             if t: votes[t] += 1
         if votes:
             qplace[q] = votes.most_common(1)[0][0]
@@ -582,8 +665,8 @@ def build(a):
         # an id's place only where the form's printed country agrees (the second build gave «S. Peterburg» (Rusujo) the
         # Florida town its unprinted forms had found)
         qok = q in qplace and same_country(pcountry(c), ix.places[qplace[q]]["country"]) is not False
-        t, why = (qplace[q], "the Wikidata id's other forms") if qok else ix.resolve(form, c, region, ocr=src in OCRSRC)
-        if qok and ix.resolve(form, c, region, ocr=src in OCRSRC)[0] == qplace[q]: why = "the form and its Wikidata id"
+        t, why = (qplace[q], "the Wikidata id's other forms") if qok else resolve_seed(ix, src, form, c, region)
+        if qok and resolve_seed(ix, src, form, c, region)[0] == qplace[q]: why = "the form and its Wikidata id"
         if (src, form, c, q) not in formrows:
             ar = ix.places.get(t, {}) if t else {}
             formrows[(src, form, c, q)] = [src, form, c, q, t or "", ar.get("esperanto", ""), ix.natname(t, form) if t else "", ar.get("country", ""), why, region, loc,

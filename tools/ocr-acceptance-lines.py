@@ -59,6 +59,35 @@ SCOPED_NAMELIST = {
 OUTSIDE_KINDS = ("NOT IN SCAN",)
 
 
+# A ROW'S OWN EXCEPTIONS (the cupel runbook's C12 «Not built yet: a row carrying only the item's exceptions that fall on
+# its own pages»; built 2026-12-17, Miles, the editor to the debt review's step 2, CU10): the ledger's MINOR and LOST
+# clauses name PDF pages («MINOR p.338,344 (≤ 3 lines …)», «LOST p.103 (residual gap)»), so the tool places them: a scope
+# row keeps only the pages inside its range, a clause with none left leaves the row, and a note says how many were left
+# out. The row's class is not changed by it (the OUTSIDE column's rule for NOT IN SCAN is the editor's ruling for that
+# kind only); a WITH EXCEPTIONS row left with no clause of its own is named on the console, for the editor.
+MINOR_RE = re.compile(r"MINOR p\.([\d,]+)((?: \([^)]*\))?)")
+LOST_RE = re.compile(r"LOST p\.(\d+) \(([^)]*)\)")
+
+
+def own_exceptions(cond, lo, hi):
+    """cond with its MINOR and LOST pages outside lo–hi left out; (new cond, how many pages left out)."""
+    gone = 0
+    def minor(m):
+        nonlocal gone
+        ps = [int(x) for x in m[1].split(",") if x]
+        keep = [p for p in ps if lo <= p <= hi]; gone += len(ps) - len(keep)
+        return ("MINOR p." + ",".join(map(str, keep)) + m[2]) if keep else "\x00"
+    def lost(m):
+        nonlocal gone
+        if lo <= int(m[1]) <= hi: return m[0]
+        gone += 1; return "\x00"
+    c = LOST_RE.sub(lost, MINOR_RE.sub(minor, cond))
+    c = "; ".join(x for x in c.split("; ") if x.strip() != "\x00").replace("\x00", "").strip()
+    if gone:
+        c = "; ".join(x for x in (c, f"{gone} MINOR or LOST pages of the item outside pp. {lo}–{hi} left out of this row") if x)
+    return c, gone
+
+
 def drop_clause(cond, clause):
     """cond less the exact clause and its «; » join; None if the clause is not there whole."""
     if cond == clause: return ""
@@ -106,7 +135,7 @@ def main():
         _sp = importlib.util.spec_from_file_location("ocr_scope_g4", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ocr-scope-g4.py"))
         SG = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(SG)
         gate = {r["corpus"]: r for r in json.load(open(a.gate))}
-    under = []
+    under = []; own_clear = []
     want = (set([x.strip() for x in open(a.items[1:], encoding="utf-8").read().splitlines() if x.strip()]) if a.items.startswith("@") else set(a.items.split(","))) if a.items else None
     if os.path.exists(a.out): sys.exit(f"--out {a.out} exists: write only to a NEW file")
     pre = "ACCEPTED:" if a.signed else "PROPOSED-ACCEPTED:"
@@ -161,6 +190,9 @@ def main():
                                lambda m: f"SPECIAL HANDLING (bi-script): item {m[1]}; on pp. {lo}–{hi} the Esperanto side "
                                          f"passes alone (G4 {sg4:.1f}, bar {bar}) — absence admissible on the ESPERANTO "
                                          f"side of pp. {lo}–{hi}; the {m[2]} side as the item's own line", cond)
+            rcond, _gone = own_exceptions(rcond, lo, hi)
+            if _gone and k == "WITH EXCEPTIONS" and not MINOR_RE.search(rcond) and not LOST_RE.search(rcond):
+                own_clear.append(f"{c} pp. {lo}–{hi}")
             kk, ksrch = k, srch
             outk = [x.strip() for x in s[4].split(",") if x.strip()] if len(s) > 4 else []
             if outk:
@@ -180,6 +212,8 @@ def main():
                     kk, ksrch = "ABSENCE-ADMISSIBLE", SEARCH["ABSENCE-ADMISSIBLE"]
             out.append(f"{pre} {c} | pp. {lo}–{hi} of {pages} | {kk} · {g4f} | {ksrch} | conditions: {sc}; {rcond} | {led} · {a.g5} | {sig}")
             n[kind] = n.get(kind, 0) + 1
+    if own_clear:
+        print("WITH EXCEPTIONS, BUT NO MINOR OR LOST PAGE OF ITS OWN (the class kept; for the editor):\n  " + "\n  ".join(own_clear))
     if under:
         print("NO LINE, SCOPE UNDER THE BAR on its own pages (for the editor):\n  " + "\n  ".join(under))
     if want is not None:

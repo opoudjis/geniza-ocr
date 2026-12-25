@@ -56,6 +56,65 @@ ROLES = [("honora prezidanto", r"Hon(?:ora)?[^\w\s]{0,3}\s*[pP]r(?:ez(?:idanto)?
          ("konsulo", r"Konsulo"),
          ("komitatano", r"Aliaj\s+[Kk]omitatanoj")]
 ROLE = re.compile("(?:" + "|".join(f"(?P<r{i}>{p})" for i, (_, p) in enumerate(ROLES)) + r")(?:\s*[.,:;])+\s*")
+# AN OFFICER'S ROLE WRITTEN INTO HIS NAME (the dowse runbook's «still to build»; measured 2026-12-20 00:4x, Miles: 37 of
+# 11-15tf's 8,905 rows; BUILT 2026-12-20 on the editor's 00:4x): an Esperanto role word as printed, singular or plural,
+# with «vic-», «honora», «aliaj» and a feminine «-in-» («vicprezidantoj», «Vickonsulino», «Aliaj komitatanoj», OCR «Alıiaj»)
+RW = (r"(?:honoraj?\s+|al[iı]{1,2}aj\s+)?(?:vic-?\s?)?(?:prezidant|sekretari|kasist|komitatan|delegit|konsul|bibliotekist|"
+      r"direktor|korespondant)(?:in)?oj?(?:-(?:kasist|sekretari)(?:in)?oj?)?")
+RWI = re.compile(RW, re.I)
+
+def role_word(w, paren=""):
+    """the role a printed role word names: «vicprezidantoj» → «vicprezidanto», «Aliaj komitatanoj» → «komitatano»,
+    «Delegito (U. E. A.)» → «delegito de U. E. A.»."""
+    w = re.sub(r"^(?:al[iı]{1,2}aj)\s+", "", w.lower())
+    w = re.sub(r"oj\b", "o", re.sub(r"^vic-?\s?", "vic", w))
+    return w + " de U. E. A." if w.endswith("delegito") and paren and "U" in paren else w
+
+# a heading's tail before its colon: a bracket («(U. E. A.)», «(Gr.)», «[Asocia?]») or an abbreviation («Gr.»)
+HTAIL = r"\s*(\([^)]*\)?|\[[^\]]*\]?|[A-ZÀ-Ž][a-z]{0,3}\.)?\s*:\s*"
+
+def role_bare(s):
+    """a role word and nothing else but its bracket and junk: no name («kasisto», «Delegito (U. A. E.)», «loe
+    Sekretarioj»). Without a role word it is never bare: an OCR «(» for «G» opens many names («(rabriel Chavet»)."""
+    if not RWI.search(s):
+        return False
+    t = RWI.sub(" ", re.sub(r"(?i:" + RW + r")\s*\([^)]*\)?", " ", s))
+    return not any(re.search(r"[A-ZÀ-Ž]", w) and len(re.sub(r"\W", "", w)) >= 2 for w in t.split())
+
+def role_in_name(role, seg):
+    """[(role, segment)] for one officer's segment, the role heading read into the name taken out (four guarded cases):
+    (1) a heading with a colon at the start sets the role («vicprezidantoj : Mazen», sekretario before: 1907 PDF 198;
+        «5. Direktoro : H. Hodler»); (2) one inside, after a stop, splits the segment in two officers («Henri Dupont.
+        Alıiaj komitatanoj : Joseph Picquereau», 1908 PDF 84); (3) a role alone is no officer («kasisto», «Direktoro»);
+    (4) a role word with no colon before a capitalised name is a title, left out, the role kept («Delegito Joseph
+        Maublanc», «Direktoro F. V. Gustafsson»). The fifth case, a role after a stop at the end of the name, is cut in
+        role_tail() on the name alone, so the address after it stays."""
+    s = seg.strip()
+    # only inside the name, the segment's first comma chunk: a heading in the address part (the 1910 volume's
+    # «Vicdelegito (U. E. A.) : …» after a delegate's street) is another matter, measured apart, not taken here
+    comma = s.find(",") if "," in s else len(s)
+    m = re.search(r"[.;]\s+(" + RW + r")" + HTAIL + r"(?=\S)", s, re.I)
+    if m and 0 < m.start() < comma and NAMEWORD.search(s[:m.start()]):   # «5. Direktoro : H. Hodler» is a heading, not a split
+        return role_in_name(role, s[:m.start() + 1]) + role_in_name(role, s[m.start() + 1:])
+    m = re.match(r"^\W{0,3}(?:\d+\.\s*)?(" + RW + r")" + HTAIL, s, re.I)
+    if m:
+        s, role = s[m.end():], role_word(m.group(1), m.group(2) or "")
+    if role_bare(s):
+        return []
+    m = re.match(r"^\W{0,3}(?i:" + RW + r")\s*(?:\([^)]*\)?)?\s+(?=[A-ZÀ-Ž])", s)
+    if m:
+        s = s[m.end():]
+    return [(role, s)]
+
+def role_tail(name):
+    """the name cut before a capitalised role word after a stop («Bres. Delegito (U. E», «Munuel de la Torre. Konsulo (por
+    Komerco) kaj», «Isabel Gonzales Garcia. Sekretario korespondanto kaj Direktoro»)."""
+    for m in re.finditer(r"\.\s+(?=(?i:" + RW + r")\b)", name):
+        if m.start() > 0 and name[m.end()].isupper() and NAMEWORD.search(name[:m.start()]):   # never down to «kaj.»
+            return name[:m.start() + 1]
+    return name
+
+NAMEWORD = re.compile(r"[A-ZÀ-Ž][a-zà-ž]+|[A-ZÀ-Ž]{2,}")   # a capitalised word, the least a kept name must hold
 # the titles before a name, left out of it
 TITLE = re.compile(r"^(?:(?:D['’'”»°o9?]*\s*r?o?\.?|Dr\.?|Dro|med\.|Prof\.?|Rev\.?|pastro|S-?ro|Sro|Sino|Sinjoro|F[i'’”\"]?[nrw]?[o9»”]?|"
                    r"Fino|Firo|Fiw|Siro|Kol\.?|Col\.?|Lt\.?|Lieut\.?|lieut\.-colonel|Sir|Hon\.?|D\.|R\. P\.|Kapitano)\s+)+")
@@ -282,13 +341,22 @@ def surname_tokens(name):
 
 _PROF = {}
 _OWN = {}   # each profile without the joined volume's own tool lines (borne_out), by (label, SELF_KEY)
+CTX = ""   # the text of the entry being joined, its address in it (entry_text(), or the extractor's own)
+WHY = {}   # (person, printed name, town): why the town, though found, does not join them
 SELF_KEY = None   # the locator key of the volume being joined, set by each extractor (borne_out)
+# THE SOURCE'S OWN LINES LEFT OUT (2026-12-15, cupel 32's rerun after its first harvest): a join is borne out by what the
+# profile knew before this source, never by this source's own earlier run, or a rerun meets its own lines as a second
+# person («J. HOWARD PEARSON» in Cicero held «du personoj» against the line the first run wrote). A caller sets SELF to a
+# pattern of its items' keys before the first profile() call
+SELF = None
+
 def profile(label):
     if label not in _PROF:
         p = os.path.join(PROFILES, label + ".md")
         if not os.path.exists(p): _PROF[label] = None
         else:
             t = open(p, encoding="utf-8").read()
+            if SELF: t = "\n".join(l for l in t.split("\n") if not SELF.search(l))
             # THE NAME AS ITS LINES WRITE IT, the commonest «$$$ NAME $$$ (qualifier)» of the profile; not the page's
             # heading, which for some is a description («EDUARD KÜHNL (PRAGUE; REDAKTORO OF ČASOPIS …)», the sample 2026-10-27)
             heads = collections.Counter(m.group(1).strip() + (f" $$$ ({m.group(2)})" if m.group(2) else "")
@@ -333,7 +401,26 @@ def _ck(s):
     s = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
     return re.sub(r"[^A-Za-z0-9]+", " ", s).strip()
 
-def gaz_borne(label, town, t):
+def free_forms(label, town):
+    """THE TOWN'S OTHER SPELLINGS ON THE PROFILE'S INDEPENDENT LINES (Ezri, 2026-12-20 18:29): the town as printed may stand only in lines the
+    tools wrote («Nagazaki»), the independent ones giving «Nagasaki», which the gazetteer was then never asked for; and a name no gazetteer
+    knows is another spelling of a town of those lines where only such letters differ as stand for each other («Barco de Baldeorras», Valdeorras)"""
+    key = (label, SELF_KEY, town)
+    if key in _FORMS: return _FORMS[key]
+    import forename_evidence as FE
+    ls = [l for l in _free(label) if l]; t = "\n".join(ls); out = []
+    b = gaz_borne(label, town, t, ("free", label))
+    if b: out.append(b.split("«")[-1].rstrip("»"))
+    w = FE.fold(max(re.findall(r"[^\W\d_]+", town), key=len, default=""))   # its longest word
+    if not b and len(w) >= 8 and not _gz()["res"].get(re.sub(r"\([^()]*\)", " ", town).strip(" ,.;:")) and not _gz()["ix"].resolve(w)[0]:
+        like = lambda s: s.lower().translate(str.maketrans("vzcyw", "bskib"))   # b and v, s and z, c and k, i and y: never any one letter (Wallington is no Wellington)
+        near = {x for x in re.findall(r"(?<![A-Za-z])[A-Z][a-z]{6,}", FE.fold(t)) if x.lower() != w.lower() and like(x) == like(w)}
+        if len(near) == 1: out.append(next(iter(near)))
+    _FORMS[key] = out
+    return out
+_FORMS = {}
+
+def gaz_borne(label, town, t, key=None):
     if os.environ.get("DE_GAZ") == "0" or not town or len(re.sub(r"\W", "", town)) < 4: return ""
     G_ = _gz(); gz, ix = G_["gz"], G_["ix"]
     plain = re.sub(r"\([^()]*\)", " ", town).strip(" ,.;:")
@@ -342,8 +429,10 @@ def gaz_borne(label, town, t):
         G_["res"][plain] = tt if tt and ix.places[tt].get("town") else None
     tt = G_["res"][plain]
     if not tt: return ""
-    key = (label, SELF_KEY)
-    if key not in G_["folded"]: G_["folded"] = {key: " " + _ck(t) + " "}   # one profile at a time, as profile() is read
+    key = key or (label, SELF_KEY)
+    if key not in G_["folded"]:   # one profile at a time, as profile() is read; its independent lines apart
+        for k_ in [k_ for k_ in G_["folded"] if (k_[0] == "free") == (key[0] == "free")]: del G_["folded"][k_]
+        G_["folded"][key] = " " + _ck(t) + " "
     ft = G_["folded"][key]
     for k, form in sorted(G_["inv"].get(tt, {}).items(), key=lambda kv: -len(kv[0])):
         # THE GUARDS (the measure of 2026-11-20 12:4x, its 301 bearings read by town and form): a form of letters only (the
@@ -351,7 +440,7 @@ def gaz_borne(label, town, t):
         # a village of Vully-les-Lacs and Algeria's city; «Mühlhausen»); and found with its capitals, accents off, not as a
         # common word («Bono», Beaune's Esperanto name, found in «bono»)
         if not re.fullmatch(r"[^\W\d_][^\W\d_ '’.-]*(?:[ '’.-]+[^\W\d_]+)*", form): continue
-        if set(ix.by.get(k, {})) != {tt}: continue
+        if set(ix.by.get(k, {})) != {tt} and not (key[0] == "free" and gz.norm(tt) == k): continue
         # and a strong tie on one side at least (the second measure: «Montmagny» → Vully-les-Lacs, a Swiss commune listing
         # its villages, borne out by «Constantine», Algeria's city in the profile; both forms only national-name ties):
         # the printed town or the form found is the article's title, a redirect its text shows, or a bold form of its lead
@@ -363,11 +452,94 @@ def gaz_borne(label, town, t):
             return f"la urbo {plain}, kiun la profilo skribas «{form}»"
     return ""
 
+_EV = {}
+def town_stands(label, name, town, form=""):
+    """May the town alone join this printed name to this profile? THE SHARED TEST of tools/forename_evidence.py (Ezri's ruling,
+    2026-12-20, the dress runbook: «The town alone never overrides an initial»; found on G. Lundgren of Hedemora, joined to J.
+    Lundgren): until then the town answered first and the printed initial was never looked at. A refusal leaves the entry held.
+    DE_TOWNTEST=0 turns it off (to compare a run before and after); DE_TOWNTEST_LOG=path writes each refusal."""
+    if os.environ.get("DE_TOWNTEST") == "0": return True
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import forename_evidence as FE
+    head, text = profile(label)[:2]
+    head = re.sub(r"\s*\(.*", "", head)   # the qualifier in its bracket is no surname
+    tn = re.sub(r"\([^()]*\)", " ", TOWN_ or town).strip(" ,.;:")
+    key = (label, "|".join(dict.fromkeys(x for x in (re.sub(r"\([^()]*\)", " ", town).strip(" ,.;:"), form, *free_forms(label, tn)) if x)), SELF_KEY)
+    if key not in _EV:
+        ls = (l for l in text.split("\n") if not (SELF_KEY and "en la profilo⟧" in l and f"{SELF_KEY}, " in l))   # never this volume's own tool lines
+        c, per = FE.scan(ls, head, (key[1],)); _EV[key] = (c, per[key[1]] if key[1] in per else collections.Counter())
+    do, why = FE.verdict(head, name, *_EV[key], town=key[1], source=SELF_KEY or "", entry=CTX)
+    if do != "keep" and ENTRYOF and why not in NOT_THESE and not why.startswith(("PARTICLE", "DOUBLE")):
+        o = same_office(label, name, town, form, _EV[key][1])
+        if o: OFFICED[(label, name)] = f", kaj la sama {o}"; return True
+    if do != "keep": WHY[(label, name)] = why
+    lg = os.environ.get("DE_TOWNTEST_LOG")
+    if do != "keep" and lg:
+        with open(lg, "a", encoding="utf-8") as fh: fh.write(f"{do}\t{why}\t{SELF_KEY}\t{label}\t{name}\t{town}\n")
+    return do == "keep"
+
+_FREE, _INI = {}, {}
+def _free(label):
+    """a profile's independent lines, their bodies: none a directory tool wrote, none joined by a town, none of «alia persono»"""
+    if label not in _FREE:
+        pr = profile(label)
+        _FREE[label] = [re.sub(r"⟦[^⟧]*⟧|⟵.*|^- \$\$\$.*?\$\$\$(?: \([^)]*\))?", " ", l) for l in (pr[1].split("\n") if pr else [])
+                        if l.startswith("- $$$") and "en la profilo⟧" not in l and "laŭ la urbo" not in l and "alia persono" not in l]
+    return _FREE[label]
+
+def other_than_bracket(label, name, town):
+    """Why a printed name is not the person's whose heading has a forename in its bracket, ZAMENHOF (KLARA), or ''. Ezri's rule,
+    2026-12-20 16:29 (the dress runbook): no entry with a different forename or initial; known forms, the OCR's slips, and initials or
+    a second forename his own independent lines print are not different. Initials alone do not join him where the plain surname's
+    profile prints them at least three times as often, on independent lines, unless such a line of his gives the same town.
+    (Found on L. L. Zamenhof, honorary president of 35 groups: his family's profiles print his initials in their text.)"""
+    import forename_evidence as FE
+    m = re.search(r"\(([^()]+)\)\s*$", profile(label)[0])
+    q = [FE.fold(w) for w in re.findall(r"[^\W\d_]+", m.group(1)) if len(w) > 2 and FE.fold(w).lower() in FE._BY] if m else []
+    if not q: return ""
+    sur = re.sub(r"\s*\(.*", "", profile(label)[0]); hs = FE.head_tokens(sur)
+    fn = FE.forenames(name, hs)
+    if not isinstance(fn, list) or not fn: return ""
+    his = lambda f: any(FE.match(f, w) in ("same", "form") or (len(f) > 4 and FE.slip(f, w)) for w in q)
+    ini = all(len(f) <= 2 for f in fn)
+    pat = r"(?<![A-Za-z.])(?<![A-Z]\.\s)" + r"\.?[\s-]*".join(map(re.escape, fn)) + r"\.?[\s-]+" + re.escape(FE.fold(sur)) + r"(?![A-Za-z])"
+    def n(l, where=""):
+        k = (l, pat, where)
+        if k not in _INI: _INI[k] = sum(len(re.findall(pat, b, re.I)) for b in map(FE.fold, _free(l)) if not where or re.search(r"(?<!\w)" + re.escape(FE.fold(where)) + r"(?!\w)", b, re.I))
+        return _INI[k]
+    if not any(map(his, fn)) and not n(label): return "ALIA ANTAŬNOMO"
+    if not ini: return "" if any(len(f) > 2 and his(f) for f in fn) or n(label) else "ALIA ANTAŬNOMO"
+    if town and his(fn[0]) and n(label, town): return ""
+    base = re.sub(r"[^a-z0-9]+", "-", FE.fold(sur).lower()).strip("-")
+    return "LA INICIALOJ DE LA SENKRAMPA" if base != label and profile(base) and n(base) >= 3 * max(1, n(label)) else ""
+
+TOWN_ = ""   # the town whole as printed, for free_forms(); town_stands() gets its longest word alone
 def borne_out(label, name, surname_tok, town):
+    global TOWN_
+    town = LANDA.sub("", town or "")
+    TOWN_ = town
+    return borne_out_(label, name, surname_tok, town)
+LANDA = re.compile(r"^\s*(?:Franca|Brita|Usona|Sveda|Itala|Pola|Hungara|Belga|Svisa|Hispana|Japana|Germana|Nederlanda|Aŭstra|Dana|Norvega|Portugala|Rumana|Bulgara|Ĉeĥoslovaka|Jugoslava|Finna|Estona|Latva|Litova|Greka)\s+(?=[A-ZÀ-ŽĈĜĤĴŜŬ])"
+                   r"(?!(?:Kolumbi|Gujan|Gvian|Hind|Kongo|Okcident|Orient|Afrik|Somali|Marok|Indo|Hondur|Nov|Insul))")
+
+def borne_out_(label, name, surname_tok, town):
     """How the profile bears the identification out: «la urbo X», «la inicialoj …», «la persona nomo …», or ''."""
     pr = profile(label)
     if not pr: return ""
-    # NO SELF-CONFIRMATION (2026-11-01, the re-check of the changed lines; the editor chose the re-check of the other volumes only): the
+    # THE SURNAME FIRST, whatever would bear it out (Ezri's rules, 2026-12-20): «van den Hout» is no DEN, «H. J. Howard» no Howard
+    # Hulme, though his initials stand in the profile; and a look's «alia» holds against the initials too
+    if os.environ.get("DE_TOWNTEST") != "0":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import forename_evidence as FE
+        h_ = re.sub(r"\s*\(.*", "", pr[0]); r_ = FE.ruling(h_, name)
+        if r_ == "alia" or (not r_ and FE.surname_fits(h_, name)): return ""
+        no = other_than_bracket(label, name, town) if not r_ and pr[0].endswith(")") else ""
+        if no:
+            lg = os.environ.get("DE_TOWNTEST_LOG")
+            if lg:
+                with open(lg, "a", encoding="utf-8") as fh: fh.write(f"hold\t{no}\t{SELF_KEY}\t{label}\t{name}\t{town}\n")
+            return ""
+    # NO SELF-CONFIRMATION (2026-11-01, the re-check of the changed lines; the editor chose «other volumes only»): the
     # profile is read without the lines a directory tool wrote («⟦identigo: …, laŭ … en la profilo⟧») from the volume
     # being joined (SELF_KEY, set by the extractor for each volume), so a wrong town written by one run no longer bears
     # the next run's joins out (PETIT «laŭ la urbo Lebrun», the Tutmonda 1904, «Lebrun» no town); another year's or
@@ -381,18 +553,141 @@ def borne_out(label, name, surname_tok, town):
     # (nor a bracket's region: Sandner «borne out» by «(Hungario)», the Entreprenoj's run g)
     tw = max((w for w in re.sub(r"\([^()]*\)", " ", town or "").split() if w.lower().strip("'’") not in TOWNART), key=len, default="")
     if len(tw) >= 4 and re.search(r"(?<!\w)" + re.escape(tw) + r"(?!\w)", t, re.I):
-        return f"la urbo {tw}"
+        return f"la urbo {tw}" if town_stands(label, name, tw) else ""
     before = name.split(surname_tok)[0] if surname_tok in name else ""
     if "," in name: before = name.split(",", 1)[1]
     ini = re.findall(r"\b([A-ZÀ-Ž])[a-z]{0,2}\.", before)
     if ini:
         pat = r"\b" + r"\.?\s*-?\s*".join(ini) + r"\.?\s*-?\s*" + re.escape(surname_tok)
         if re.search(pat, t, re.I): return "la inicialoj " + " ".join(i + "." for i in ini)
-    for w in re.findall(r"\b([A-ZÀ-Ž][a-zà-ž]{2,})\b", before):
+    import forename_evidence as FE
+    ws_ = re.findall(r"\b([A-ZÀ-Ž][a-zà-ž]{2,})\b", before); ttl = [w for w in ws_ if FE.fold(w).lower() in FE.HON and FE.fold(w).lower() not in FE._BY]
+    ws_ = [w for w in ws_ if w not in ttl]
+    if ttl and not ws_: ws_ = [w for w in re.findall(r"\b([A-ZÀ-Ž]{3,})\b", before) if FE.fold(w).lower() not in FE.HON | FE.PART]
+    for w in ws_:
         if w.lower() not in STOPW and re.search(r"\b" + re.escape(w) + r"\b.{0,30}" + re.escape(surname_tok), t, re.I | re.S):
             return f"la persona nomo {w}"
     # last, so that every bearing the tests above already give stays as it was: only joins nothing bore out are added
-    return gaz_borne(label, town, t)
+    b = gaz_borne(label, town, t)
+    return b if not b or town_stands(label, name, town, b.split("«")[-1].rstrip("»")) else ""
+
+# THE SURNAME IN THE TOWN WITHOUT A FORENAME (Ezri, 2026-12-20 17:58, the dress runbook; Victor Blake, president at Ventnor 1908, met by «D-ro
+# Blake», president there 1907). The entry joins where the same office in the same group, or the same profession in the same town, stands on an
+# independent line at most five years away and nothing disagrees: no other forename or initial of the surname in the town on an independent
+# line, no other sex by title or form. A profession alone asks besides that no line or directory show a second bearer there (sole_bearer(),
+# at the run's end, when every entry is known).
+ENTRYOF = {}   # the entry being joined: role, group, year, its professions, its whole text; set by the groups' run
+OFFICED = {}  # (person, printed name): «, kaj la sama ofico» or «, kaj la sama profesio»
+NOT_THESE = ("RULED ALIA", "RULED NECERTA", "PARTICLE", "DOUBLE SURNAME", "FORENAME", "SILENT, INITIALS DISAGREE")
+FEM = re.compile(r"(?<![A-Za-z])(?:[SF]-?ino|[SF]j?inoj|sinjorino|fraulino|miss|mrs|mlle|mme|frau|fraulein|frl|frk|sekretariino|\w+(?:ist|estr|prezidant|sekretari|kasist)ino)(?![A-Za-z])", re.I)
+MASC = re.compile(r"(?<![A-Za-z])(?:S-?ro|sinjoro|mr|herr|hr|abato|pastro|kapitano|kolonelo|leutenanto)(?![A-Za-z])", re.I)
+
+def _sex(s):
+    f, m = bool(FEM.search(fold(s))), bool(MASC.search(fold(s)))
+    return "f" if f and not m else "m" if m and not f else ""
+
+def _roles(s):
+    out = set()
+    for x in re.split(r"\s+kaj\s+|\s*[/-]\s*", fold(s)):
+        x = re.sub(r"\s+de\s+u\.?\s*e\.?\s*a\.?.*", "", x).strip(" .,"); x = re.sub(r"^(?:honora|generala)\s+(?=sekretari)", "", x)
+        if x: out.add(re.sub(r"ino$", "o", x))
+    return out
+
+GENERIC = re.compile(r"^(?:esp(?:erant\w*)?|grup\w*|group|societ\w*|society|club|klub\w*|e|g|s|b|a|f|p|c|h|hisp|parte|de|en|la|el|of|the|and|kaj|for|por|loka|nova|lokaj?|e?lektit\w*|reelektit\w*|nomit\w*|komitat\w*|estrar\w*|cirkauajo|k)$")
+def _group(s, town):
+    """the words that tell one group from another: not the generic ones, nor the town's own name («Ventnora Grupo», «Rolla Grupo»)"""
+    s = fold(s); tw = [w for w in re.findall(r"[a-z]+", fold(town)) if len(w) > 2]
+    out = {w for w in re.findall(r"[a-z]+", re.sub(r"\([^)]*\)?", " ", s)) if not GENERIC.match(w) and not any(w == t or len(t) > 3 and w in (t + "a", t[:-1] + "a") for t in tw)}
+    return out | ({"uea"} if re.search(r"u\.?\s?e\.?\s?a\b|universala esperanto", s) else set()) - {"universala", "asocio", "u"}
+
+def _years(d):
+    ys = [int(y) for y in re.findall(r"(?<!\d)(1[89]\d\d)(?!\d)", d)]
+    return (min(ys), max(ys)) if ys else None
+
+def same_office(label, name, town, form, per):
+    """«ofico», «profesio» or «»: the conditions above, but for the second bearer of a profession alone"""
+    import forename_evidence as FE
+    if not ENTRYOF or any(isinstance(k, tuple) and k[0] == "" and FE.names(k[1]) for k in per): return ""   # another forename or initial of the surname there
+    tws = [fold(re.sub(r"\([^()]*\)", " ", x)).strip(" ,.;:") for x in (town, form) if x]
+    trx = re.compile("|".join(r"(?<![a-z])(?:" + re.escape(t) + (f"|{re.escape(t)}a|{re.escape(t[:-1])}a" if len(t) > 3 else "") + r")(?![a-z])" for t in tws if len(t) > 2) or r"(?!)")
+    mine, sex, found = _roles(ENTRYOF["role"]), _sex(ENTRYOF["text"]), set()
+    for l in FE.own_lines(profile(label)[1].split("\n")):
+        if "en la profilo⟧" in l or SELF_KEY and f"{SELF_KEY}, " in l: continue   # never this volume's own lines, a legilo's joins included
+        fld = re.sub(r"⟦[^⟧]*⟧|⟵.*", "", FE.HEAD.sub("", l)).split(" · ")
+        if len(fld) < 5 or not trx.search(fold(" ; ".join(fld[1:4]))): continue
+        ys = _years(fld[0]); y = ENTRYOF["year"]
+        if not ys or max(ys[0] - y, y - ys[1], 0) > 5: continue
+        facts = re.findall(r"(?:^\{|;\s*\+)(\w+): ([^;}]*)", fld[1].strip())
+        its = _sex(" ".join(fld[2:4]) + " " + " ".join(v for _k, v in facts))
+        same_sex = not (its == "f" and sex != "f" or sex == "f" and its == "m")
+        for k, v in facts:
+            r, _, g = v.partition(",")
+            if k == "ofico" and trx.search(fold(v + " ; " + fld[2])) and _roles(r) & mine:
+                a, b = _group(ENTRYOF["group"], town), _group(g, town)
+                if (not a and not b) or a & b:
+                    if not same_sex: return ""
+                    found.add("ofico")
+            elif k == "profesio" and trx.search(fold(fld[1] + " ; " + " ; ".join(fld[2:4]))):
+                if {re.sub(r"ino$", "o", fold(x).strip(" .")) for x in ENTRYOF["occ"]} & {re.sub(r"ino$", "o", fold(r).strip(" ."))}:
+                    if not same_sex: return ""
+                    found.add("profesio")
+    return "ofico" if "ofico" in found else "profesio" if found else ""
+
+def sole_bearer(label, row, rows):
+    """no line of the profile, a tool's included, and no entry of the directory shows a second bearer of the surname in the town"""
+    import forename_evidence as FE
+    y, town, name, rest = row[0], row[4], row[6], row[7]
+    head = re.sub(r"\s*\(.*", "", profile(label)[0]); hs = FE.head_tokens(head); fn = FE.forenames(name, hs); sex = _sex(name + " " + row[5] + " " + rest)
+    tw = fold(re.sub(r"\([^()]*\)", " ", town)).strip(" ,.;:")
+    if not isinstance(fn, list): return False
+    agree = lambda f: not f or not fn or any(FE.match(a, b) in ("same", "form") or FE.match(b, a) in ("same", "form") for a in fn for b in f)
+    for l in profile(label)[1].split("\n"):
+        if not l.startswith("- $$$") or "alia persono" in l or not re.search(r"(?<![a-z])" + re.escape(tw) + r"(?![a-z])", fold(re.sub(r"⟦[^⟧]*⟧|⟵.*", "", l))): continue
+        _c, per = FE.scan([re.sub(r"⟦identigo[^⟧]*⟧", "", l)], head, (town,)); f = [k for k in per[town] if not isinstance(k, tuple) and FE.names(k)]
+        fld = l.split(" · "); s = _sex(" ".join(fld[1:4]))
+        if not agree(f) or s and sex != s and "f" in (s, sex): return False
+    for r in rows:
+        if r is row or fold(r[4]) != fold(town) or not any(FE.in_head(t, hs) for t in FE.toks(r[6])): continue
+        f = FE.forenames(r[6], hs); s = _sex(r[6] + " " + r[5] + " " + r[7])
+        if isinstance(f, list) and not agree(f) or s and sex != s and "f" in (s, sex): return False
+    return True
+
+def entry_text(item, p, name):
+    """The page's text from the printed name on, three lines of it: where the entry's address stands. The neighbours' lines do no harm:
+    an address counts only where the person's own profile has it in the same town."""
+    if item not in _PG:
+        try: _PG.clear(); _PG[item] = page_lines(item)   # one item at a time
+        except OSError: _PG[item] = {}
+    try: pg = [t for _n, t in _PG[item].get(int(p), [])]
+    except (ValueError, TypeError): pg = []
+    ws = [w for w in re.findall(r"[^\W\d_]{3,}", fold(name))]
+    if not ws: return ""
+    w = max(ws, key=len); out = []
+    for i, l in enumerate(pg):
+        j = fold(l).find(w)
+        if j >= 0: out.append(" ".join([l[j:]] + pg[i + 1:i + 3]))
+    return " ; ".join(out[:4])
+_PG = {}
+
+def shown_why(pp, name, b):
+    """the cell of the review: what bears the person out, or «—», and why a town that was found did not join them"""
+    return b or ("—" + (f" {WHY[(pp, name)]}" if (pp, name) in WHY else ""))
+
+def headings(ok, tiers, name):
+    """BETWEEN TWO HEADINGS (Ezri, 2026-12-20 17:12): a near form is no rival, nor stands in, where the print holds a heading exactly (De Haan
+    beside de-haas; GUERSENT beside guersant; Villareal, refused, is no Villarreal); and where the print holds the longer heading whole,
+    the longer one wins (Baggi de Araujo, Talens Rodriguez)."""
+    import forename_evidence as FE
+    flat = lambda s: re.findall(r"[^\W\d_]+", FE.fold(s).lower())   # «Damianı», «Sörensen», «Łaski» too
+    # «BREMON y MASGRAU» holds BREMON-MASGRAU whole, «Beaudoin de Courtenay» BAUDOIN DE COURTENAY (one letter apart, six letters or more)
+    flat2 = lambda s: [w for w in flat(s) if w not in ("y", "i", "e")]
+    like = lambda x, y: x == y or min(len(x), len(y)) >= 6 and FE.lev1(x, y)
+    pr = flat2(name); run = lambda a, b: any(all(map(like, a, b[i:i + len(a)])) for i in range(len(b) - len(a) + 1))
+    ws = {pp: flat2(pp) for pp in tiers}
+    whole = {pp for pp in tiers if ws[pp] and ws[pp] != ["ambiguous"] and tiers[pp] not in ("near", "confusion") and run(ws[pp], pr)}
+    if whole: ok = [pp for pp in ok if tiers[pp] not in ("near", "confusion")]
+    if len(ok) > 1: ok = [pp for pp in ok if not any(q != pp and q in whole and len(ws[q]) > len(ws[pp]) and run(ws[pp], ws[q]) for q in ok)]
+    return ok
 
 def exact_over_forms(ok, tier, word=None):
     """ONE EXACT NAME OVER ITS NEAR FORMS (Ezri 2026-11-15 10:1x; the editor): of the candidates
@@ -571,7 +866,34 @@ def main():
                 # keyed by year, page and printed name, not line: a recupel shifts the lines (the gutter cut, 2026-10-27 14:5x)
                 if int(m.group(1)) in heads:
                     y_, p_, n_, nm_ = heads[int(m.group(1))]
-                    near[(y_, p_, nm_)] = (m.group(2), re.sub(r"[·⟦⟧{}]", "", m.group(3)).strip())
+                    near[(y_, p_, nm_)] = (m.group(2), re.sub(r"[·⟦⟧{}]", "", m.group(3)).strip(), m.group(0).split(" · ")[2].split("→")[-1].strip())   # the person the legilo named
+    # EZRI'S HAND RULINGS ON THE GROUPS (EZRI-RULINGS-*.tsv): one printed name, its years and its town, to one heading; «necerta» stays held
+    import difflib, forename_evidence as FE
+    hand, used = [], set()
+    for hp_ in sorted(glob.glob(os.path.join(D, "EZRI-RULINGS-*.tsv"))):
+        for r_ in csv.DictReader((l for l in open(hp_, encoding="utf-8") if not l.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE):
+            for nm_ in r_["printed"].split(";"): hand.append((set(re.findall(r"\d{4}", r_["years"])), FE.name_key(nm_), fold(r_["town"]), r_["heading to join"].strip(), r_["ruling"].strip(), nm_.strip()))
+    stem = lambda h: {"fischer": "heinrich-fischer-galati"}.get(h_ := re.sub(r"[^a-z0-9]+", "-", fold(h)).strip("-"), h_)   # the only FISCHER ruled on is Heinrich of Galați (Ezri, 18:29)
+    flat_ = lambda s: " ".join(re.findall(r"[a-z]+", FE.fold(s).lower()))
+    def by_hand(y, name, town, rest=""):
+        k, t, best = FE.name_key(name), fold(town or ""), None
+        tail = flat_(re.split(r"\s:\s", name)[-1])   # «Ka$.-Sek. : D” Hanauer», «Ku- : dolf Richter»: what follows the colon
+        for i, (ys, nk, tw, hd, ru, nm) in enumerate(hand):
+            if str(y) not in ys: continue
+            if len(nk.split()) > 1 and k == nk and len(max(nk.split(), key=len)) > 3:   # forename and surname as ruled, in the year ruled, under whatever heading; of two such, the town's, then the later
+                same = [(bool(t and w[2]) and (fold(t) == w[2] or any(a == b for a in re.findall(r"[a-z]{3,}", t) for b in re.findall(r"[a-z]{3,}", w[2]))), j) for j, w in enumerate(hand) if str(y) in w[0] and w[1] == nk]
+                j = max(same)[1]; used.update(j_ for _n, j_ in same); return hand[j][3], hand[j][4]
+            there = tw and any(a[:5] == b[:5] for a in re.findall(r"[a-z]{5,}", fold(rest) + " " + t) for b in re.findall(r"[a-z]{5,}", tw))
+            full = flat_(nm)
+            if there and " : " in name and tail.split()[-1:] == full.split()[-1:] and difflib.SequenceMatcher(None, tail, full).ratio() >= 0.75: used.add(i); return hd, ru
+        for i, (ys, nk, tw, hd, ru, _n) in enumerate(hand):
+            if str(y) not in ys: continue
+            s = difflib.SequenceMatcher(None, k, nk).ratio()
+            near_t = not t or not tw or any(a[:5] == b[:5] for a in re.findall(r"[a-z]{4,}", t) for b in re.findall(r"[a-z]{4,}", tw)) or difflib.SequenceMatcher(None, t, tw).ratio() > 0.6
+            if s == 1 and near_t or s >= 0.84 and near_t and t and k.split() and nk.split():
+                if best is None or s > best[0]: best = (s, i, hd, ru)
+        if best: used.add(best[1])
+        return best[2:] if best else None
     rows, lines, cnt = [], [], collections.Counter()
     global SELF_KEY
     for y in map(int, a.years.split(",")):
@@ -599,15 +921,30 @@ def main():
             cnt["committee members"] += 1
             name, rest = split_name(c["seg"])
             recs.append((c["pdf"], c["line"], "la " + c["grp"], town_of(", ".join(rest)), c["role"], c["seg"], c["seg"].split()[0], c["date"], True, False))
+        # the role heading read into the name (role_in_name, 2026-12-20): a segment may change its role, split in two, or go
+        recs2 = []
+        for r_ in recs:
+            got = role_in_name(r_[4], r_[5])
+            if not got: cnt["role alone, no name"] += 1
+            if len(got) > 1: cnt["split at a role heading"] += 1
+            recs2 += [r_[:4] + (ro, sg) + r_[6:] for ro, sg in got]
+        recs = recs2
         for p, n, grp, town, role, seg, mark, date, comm, far in recs:
             cnt["officers"] += 1
             name, rest = split_name(seg)
+            name = role_tail(name)
             ph = hits.get((item, p), {})
             cands, tiers = {}, {}
             for w in surname_tokens(name):
                 for person, tier in ph.get(norm(w), {}).items():
                     if len(norm(w)) >= 3: cands.setdefault(person, w); tiers.setdefault(person, tier)
+            if fold(name).strip(" .,") == "lingvo esperanto": cands, tiers = {}, {}   # the language, no person (Ezri, 2026-12-20)
+            global CTX
+            CTX = " , ".join(rest); WHY.clear(); OFFICED.clear(); ENTRYOF.clear()   # (the last entry's reasons are not this one's)
+            ENTRYOF.update(role=role, group=re.sub(r"\ben\s+" + re.escape(town or "\0"), " ", grp), year=y, occ=[r.strip() for r in rest if OCC.match(r.strip())], text=" ".join([lead(seg), role]))
             borne = {pp: borne_out(pp, name, w, town) for pp, w in cands.items()}
+            for pp in borne:
+                if borne[pp] and (pp, name) in OFFICED: borne[pp] += OFFICED[(pp, name)]
             ok = [pp for pp, b in borne.items() if b]
             # THE GROUP AS THE OBJECT (2026-10-27, the first run's sample: from 1908 the names are generic or the OCR's
             # («Orense)», «Zi. HEA k Stiria Esperantista Societo»)): its codes in brackets left out, cut after its town
@@ -620,7 +957,7 @@ def main():
             if m: base = m.group(1)
             obj = (base if comm or " en " in f" {base} " or (town and town in base) else
                    f"{base} en {town}" if town and len(re.sub(r"\W", "", base)) >= 4 else f"grupo en {town}" if town else "")
-            ok = exact_over_forms(ok, tiers, cands)   # one exact name over its near forms (2026-11-15)
+            ok = headings(exact_over_forms(ok, tiers, cands), tiers, name)   # one exact name over its near forms (2026-11-15; 2026-12-20)
             label = ok[0] if len(ok) == 1 else ""
             verdict = ("ne en la nomaro" if not cands else "held: du personoj" if len(ok) > 1 else "held: nur la familia nomo" if not ok
                        else "held: la nomo ne legebla" if len(name.split()) > 5 else "held: grupo sen urbo" if not obj
@@ -630,12 +967,21 @@ def main():
                        # «fusche» as FISCHER in the first run, each borne out by the town alone; the right ones (Zlatel,
                        # Luly) go to the review with them
                        else f"held: {tiers[label]} formo" if tiers[label] != "exact" else "line")
-            ruled = near.get((y, p, name)) if verdict.endswith(" formo") else None
-            if ruled and ruled[0] == "sama": verdict = "line"; borne[label] = f"la legilo de la proksimaj formoj: «{ruled[1]}»"
+            ruled = near.get((y, p, name)) if verdict != "line" else None
+            held_ = lambda: "held: grupo sen urbo" if not obj else "held: malproksime de la grupo" if far else "line"
+            hr = by_hand(y, name, town, " ".join(rest))
+            if hr and hr[1] == "sama" and profile(stem(hr[0])): ruled, label, verdict = None, stem(hr[0]), held_(); tiers.setdefault(label, "exact"); cands.setdefault(label, ""); borne[label] = "la legilo de la grupoj (decido laŭ la presita nomo, urbo kaj jaro)"
+            elif hr and hr[1] == "alia":
+                if not label or label == stem(hr[0]): ruled, label, verdict = None, "", "held: alia laŭ la decido"
+            elif hr: ruled, verdict = None, f"held: {'ne decidita' if hr[1] == 'necerta' else 'la kapo ne trovita: ' + hr[0]}"
+            # a «sama» joins the person the legilo named, whatever near form is left (LEROUX, not leroiz; 2026-12-20)
+            if ruled and ruled[0] == "sama" and profile(stem(ruled[2])): label, verdict = stem(ruled[2]), held_(); tiers.setdefault(label, "near"); cands.setdefault(label, ""); borne[label] = f"la legilo de la proksimaj formoj: «{ruled[1]}»"
+            elif ruled and ruled[0] == "sama" and label and tiers.get(label) == "near": verdict = held_(); borne[label] = f"la legilo de la proksimaj formoj: «{ruled[1]}»"   # the person named has no profile of that spelling: the one near form left
+            elif ruled and not verdict.endswith(" formo"): pass
             elif ruled: verdict = f"held: {verdict[6:]}, {ruled[0]} laŭ la legilo"
             cnt[verdict.split(":")[0]] += 1
             if verdict != "line": label = ""
-            rows.append([y, p, n, grp, town, role, name, " | ".join(rest), "; ".join(f"{pp} ({tiers[pp]}; {borne[pp] or '—'})" for pp in cands), verdict])
+            rows.append([y, p, n, grp, town, role, name, " | ".join(rest), "; ".join(f"{pp} ({tiers[pp]}; {shown_why(pp, name, borne[pp])})" for pp in cands), verdict])
             if not label: continue
             head, _t, hp = profile(label)
             loc = f"{key}, PDF {p}, l. {n}"
@@ -648,8 +994,20 @@ def main():
             shown = clean_name(name) or name
             de = obj if obj.startswith("The ") else "la " + obj
             # a consul's body is not printed (the third check, 2026-10-27, line 20: «La UEA estas aldono»): the town only
-            if role in ("konsulo", "konsula agento"): obj, de = town, None
+            if role in ("konsulo", "konsula agento", "vickonsulo", "vickonsulino"): obj, de = town, None
             lines.append(f"- $$$ {hp} **{d}** · {{ofico: {role}, {obj}}} · {shown} estas {role} {'de ' + de if de else 'en ' + obj}. · {anc} · {loc} · [G] · {conf}")
+            # A LIST OF NAMES in one office («Hon. Prez. : D-ro Zamenhof, Subsol, Deyront, Couteau Jean, Senis, urbestro de Béthune»): what
+            # follows the next name is not the first one's (Ezri, 2026-12-20)
+            nx = next((i for i, r in enumerate(rest) if re.fullmatch(r"\W*[A-ZÀ-Ž][a-zà-ž]{2,}(?:[ -][A-ZÀ-Ž][a-zà-ž]+)?\W*", r) and not OCC.match(r.strip()) and not STREET.search(r)
+                       and fold(r).strip(" .") not in fold(town or "") and any(norm(w) in ph for w in surname_tokens(r))), None)
+            # … only in an office that several hold, never in a committee's entries (one person and his address each), and never once
+            # an address has begun («13, Briardale Gardens, Hampstead»; «Central House, Street Lane»): the first form cut 36 addresses
+            # (the switch to 20sw, 2026-12-20). Whatever the office, the next office's heading ends the entry («…, Kons. (U. E. A.), Jose Lopez»)
+            begun = nx is not None and any(re.match(r"\s*\d+\w?\b", r) or STREET.search(r) for r in rest[:nx])
+            if nx is not None and not comm and not begun and (role.startswith("honora") or (role.startswith(("komitatano", "vicprezidanto"))
+                       and sum(1 for r in rest[nx:] if any(norm(w) in ph for w in surname_tokens(r))) > 1)): rest = rest[:nx]
+            hx = next((i for i, r in enumerate(rest) if re.match(r"\W*(?:Kons|Sek|Prez|Vicprez|Kas|Bibl|Deleg)[a-z]*\.?\s*(?:-\w+\.?\s*)?[(:]", r)), None)
+            if hx is not None and not comm: rest = rest[:hx]
             occ = [r for r in rest if OCC.match(r.strip())]
             # the address: a committee member's line after his name throughout; a group officer's from its first chunk
             # that looks like one to the end («37, Surbrunnsgatan, Stockholm»), the occupations left out
@@ -677,7 +1035,17 @@ def main():
                 lines.append(f"- $$$ {hp} **{d}** · {{loĝado: {town}}} · {shown} loĝas ĉe {where}{'' if town in where else ' (' + town + ')'}. · {anc} · {loc} · [?] · {conf}")
             for o in occ:
                 lines.append(f"- $$$ {hp} **{d}** · {{profesio: {o}}} · {shown} estas {o}. · {anc} · {loc} · [?] · {conf}")
+    # the joins by the profession alone, now that every entry is known
+    for r in rows:
+        m = re.search(r"([\w.-]+) \(\w+; [^;)]*, kaj la sama profesio\)", r[8]) if r[9] == "line" else None
+        if m and not sole_bearer(m.group(1), r, rows):
+            r[9] = "held: nur la familia nomo"; r[8] = r[8].replace(m.group(0), re.sub(r"; [^;)]*\)$", "; — THERE WITHOUT A FORENAME)", m.group(0)))
+            at = f"{KEY.format(y=r[0])}, PDF {r[1]}, l. {r[2]} "; n_ = len(lines)
+            lines[:] = [l for l in lines if not (at in l and ", kaj la sama profesio" in l)]; cnt["profession alone, a second bearer"] += 1; cnt["line"] -= 1; cnt["held"] += 1
+            assert len(lines) < n_, r
     cnt["lines"] = len(lines)
+    for i, h_ in enumerate(hand):
+        if i not in used: print("A HAND RULING WITH NO ENTRY:", h_[5], sorted(h_[0]), h_[2], h_[3])
     print(", ".join(f"{k} {v}" for k, v in cnt.items()))
     if not a.write: return
     with open(outs["tsv"], "w", encoding="utf-8", newline="") as fh:

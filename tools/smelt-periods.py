@@ -67,6 +67,8 @@ def main():
     ap.add_argument("--only", help="write only these parts («3,g»): the others stand as read")
     ap.add_argument("--s4", action="store_true", help="S4 in periods: a writer's brief for each part, after all the parts' S3 returns")
     ap.add_argument("--name", help="with --s4: the person as the biography names them («Louis de Beaufront»)")
+    ap.add_argument("--witness-fold", action="store_true", help="with --s4: an agreeing group's further witnesses folded into one line (T1; read from sys.argv below; registered 2026-12-22)")
+    ap.add_argument("--no-anticipation", action="store_true", help="with --s4: without the S4-ANTICIPO files (read from sys.argv below; registered 2026-12-22)")
     ap.add_argument("--s4-summary", action="store_true", help="the brief for the abstract, from the sections' summaries, after the parts' S4 returns")
     ap.add_argument("--s4-join", action="store_true", help="the parts' S4 returns and the abstract joined as S4-RETURN-<tag>.md")
     ap.add_argument("--again", action="store_true", help="with --s4-summary: a second abstract's brief, -ps2, where the first is filed")
@@ -254,6 +256,8 @@ def months(d, tag, k):
     m = re.search(r"the period \d+–\d+ \((monatoj [^)]*)\)", open(os.path.join(d, f"S3-INPUT-{tag}-p{k}.md"), encoding="utf-8").readline())
     return m.group(1) if m else ""
 
+S4_LINES_CAP = 250_000   # bytes, the giants plan's cap on a part's S4-LINES (2026-12-17)
+
 def s4(d, stem, tag, name):
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read()
     ks = part_keys(d, tag)
@@ -261,6 +265,13 @@ def s4(d, stem, tag, name):
     if miss: sys.exit(f"refusing: the S3 returns of parts {', '.join(miss)} are not filed")
     frozen = os.path.join(d, f"PROFILE-FROZEN-{tag}.md")
     lines = {i + 1: l for i, l in enumerate(rd(f"PROFILE-FROZEN-{tag}.md").split("\n")) if l.startswith("- $$$")}
+    # THE NAMESAKES' LINES OUT (2026-12-22, tools/smelt_namesakes.py; the editor, to the namesake lists feeding the
+    # giants' S4): a freeze older than the split into namesakes; the lines the harvest would file under another bearer reach
+    # no writer, and each brief names those its S3 return cites
+    import smelt_namesakes as SN
+    other = SN.others(lines)
+    for n in other: del lines[n]
+    if other: print(f"  {len(other)} lines of the frozen profile are namesakes': kept from the writers")
     singles = {int(m.group(1)): l for l in rd(f"S3-SINGLES-{tag}.md").split("\n") for m in [re.match(r"^U(\d+): ", l)] if m}
     arkivo = [(k, l.strip()) for k in ks for l in rd(f"S3-RETURN-{tag}-p{k}.md").split("\n") if re.match(r"^(?:- )?\**E\d+\**: La arkivo\b", l)]
     # the lines of every item and episode by its number, from the whole S3 input and all the parts' returns: a part that
@@ -331,6 +342,17 @@ def s4(d, stem, tag, name):
         # THE SALE NOTICES FOLDED (2026-11-10, tools/smelt_fold.py; the editor: approved, as a general
         # optimisation): a work's notices of sale one line, every L kept to cite
         import smelt_fold
+        # T1, THE WITNESS FOLD (2026-12-17; the editor to precision-only dates;
+        # tools/smelt_witness.py): --witness-fold folds an agreeing tool group's further witnesses into one stub line under
+        # the kept line, written to S4-WITNESS-‹tag›-p‹k›.tsv, and --s4-join widens every citation of the kept line
+        wmap = {}
+        if "--witness-fold" in sys.argv:
+            import smelt_witness as SW
+            ls, wmap = SW.fold(ls, lines.get, SW.groups_of(os.path.join(d, f"S3-COMPRESSED-{tag}.md")))
+            with open(os.path.join(d, f"S4-WITNESS-{tag}-p{k}.tsv"), "w", encoding="utf-8") as fh:
+                fh.write("# smelt-periods.py --s4 --witness-fold: kept L, then its folded witnesses (smelt_witness.py)\n")
+                for kk, vv in sorted(wmap.items()): fh.write(f"{kk}\t{','.join(map(str, vv))}\n")
+            print(f"  part {k}: witness fold, {sum(len(v) for v in wmap.values())} lines folded under {len(wmap)} kept")
         ents = smelt_fold.fold(ls, lines.get)
         if smelt_fold.DOUBLES: ents = smelt_fold.doubles(ents, lines.get, label)
         def one(e):
@@ -338,7 +360,10 @@ def s4(d, stem, tag, name):
             if e[0] == "fold": return smelt_fold.folded_line(e[2], lines.get)
             n0 = e[1][0]; s = SI.short(n0, lines[n0], label.get(n0), u_of.get(n0) if u_of.get(n0) in us else None)
             return ", ".join(f"L{n}" for n in e[1]) + f" (faldite de ilo: la sama fakto el {len(e[1])} ekzempleroj de la verko){s[s.index(':'):]}"
-        body = [one(e) for e in ents]
+        body = []
+        for e in ents:
+            body.append(one(e))
+            if wmap and e[0] == "line" and e[1] in wmap: body.append(SW.stub(e[1], wmap[e[1]], label))
         nd = sum(len(e[1]) for e in ents if e[0] == "double")
         nf = sum(len(e[2]) for e in ents if e[0] == "fold"); gf = sum(1 for e in ents if e[0] == "fold")
         fnote = (f"; {nf} notices of sale folded into {gf} lines by tools/smelt_fold.py, each listing all its L, to cite" if nf else "")
@@ -348,6 +373,14 @@ def s4(d, stem, tag, name):
             f"of PROFILE-FROZEN-{tag}.md that S3-INPUT-{tag}-p{k}.md and {ret} cite, directly or by their single-line groups; "
             f"each headed by its L, its number in the whole frozen profile, and a single-line group's U; in the short form "
             f"(tools/smelt_inputs.py){fnote}.]`\n\n" + "\n".join(body) + "\n")
+        # THE S4-LINES CAP (2026-12-17; the giants plan, smelt/GIANTS-PLAN-2026-12-15.md (d): «--split-s4: a cap of about 250 KB on
+        # a part's S4-LINES … --s4-g-split by default above the cap»; the editor asked for Fable’s recommendations on
+        # the very large smelts to be implemented): a part over the cap is said, with its remedy; nothing is cut here, since the cut
+        # of part g needs --name and the editor's plan, and a period's needs --bounds
+        _sz = os.path.getsize(lp)
+        if _sz > S4_LINES_CAP:
+            print(f"  OVER THE S4-LINES CAP: part {k}, {_sz:,} bytes against {S4_LINES_CAP:,}: "
+                  + ("run --s4-g-split --name … (three writers, g1 g2 g3)" if k == "g" else "cut the period smaller (--bounds) or the month parts, and rerun --s4 --only"))
         rp, nk, na = SI.register("\n".join(body) + "\n" + rd(ret), os.path.join(d, f"NAMES-REGISTER-{tag}-p{k}.tsv"))
         b, _, _ = s2.s4_body(stem, name, frozen, SI.paths(SI.for_reader(lp)), SI.paths(SI.for_reader(os.path.join(d, ret))), None,
                              short=True, fontoj_block=SI.sources(ls, lines.get, label), registro=rp, on_lines=True)
@@ -377,6 +410,9 @@ def s4(d, stem, tag, name):
                     f"sen numero, kun la kursiva resumo, la alineoj kaj la notoj; poste `### Kie troviĝas la fontoj`; {FORM_TAIL}"
                     f"\n\n**La eroj «La arkivo» de la partoj:**\n\n" + "\n".join(f"- (parto {pk}) {l}" for pk, l in arkivo))
         if "\n**La raporto:**" not in b: sys.exit("refusing: the S4 template has no «**La raporto:**»")
+        gone = {n: other[n] for n in ({int(x) for x in REF.findall(text + "\n" + "\n".join(singles[u] for u in us))} | named) if n in other}
+        if gone:
+            para += SN.para(gone, name); print(f"  part {k}: {len(gone)} namesakes' lines named in the brief")
         if antic:
             # (not SA.bpeape: its titles do not key the periodicals, «Germana Esperantisto» took the Bystřice supplement of
             # 1902-1903 for the journal of 1905-1914; m9's point 3 waits on a table from periodical to BPEAPE entry)
@@ -396,6 +432,14 @@ def s4(d, stem, tag, name):
                          f"obeu ĝiajn regulojn: truo nur por tio, kion nek la spino nek viaj linioj donas; priskribo nur ĉe la unua mencio; "
                          f"ne rerakontu epizodon de alia parto, referu al ĝi.").replace("pasxo", "paŝo")
             print(f"  part {k}: the anticipation, {sum(len(x) for x in blocks):,} characters in {len(blocks)} blocks → S4-ANTICIPO-{tag}-p{k}.md")
+        if k == [x for x in ks if x != "g"][-1]:
+            # THE MEMORO ROWS to the last period's part (not «g», the themes), where the life ends and the afterlife is told (2026-12-15, build debt
+            # of 2026-12-09 paid, tools/smelt_memoro.py)
+            import smelt_memoro
+            mp = smelt_memoro.write(stem, d, tag)
+            if mp:
+                para += smelt_memoro.para(mp, name)
+                print(f"  part {k}: the memoro rows → {os.path.basename(mp)}, named in the brief")
         b = b.replace("\n**La raporto:**", para + "\n\n**La raporto:**", 1)
         head = (f"# La biografio de {name} (smelt S4, {tag}, part {k})\n\n`[tools/smelt-periods.py --s4, from "
                 f"ocr/method/BIOGRAPHY-BRIEF-TEMPLATE-EO-2026-10-14.md on {ret}, S4-LINES-{tag}-p{k}.md and NAMES-REGISTER-{tag}-p{k}.tsv.]`\n\n")
@@ -426,6 +470,27 @@ G_THEMES = {"1": ("la persono kaj kion oni diris pri li", "la persono (nomo, dev
                   "Bourlet), fondoj, interkonsentoj, propagando, aliĝoj kaj foriroj, oficoj, prelegoj, vojaĝoj, korespondado"),
             "3": ("liaj verkoj sen dato", "liaj verkoj sen uzebla dato (verkoj, eldonoj, tradukoj, recenzoj, anoncoj)")}
 
+def g_plan(d, tag):
+    """A PLAN OF CHAPTERS for a part g too large for three writers (2026-12-22, De Beaufront's, 2.7 MB to read, 88 episodes that already
+    run in chapters): S4-G-PLAN-<tag>.tsv, a row a writer: its number, a short title, what it covers, its episodes («E8001-E8014,E8088»),
+    the kinds of the lines no episode cites, and (optional) a pattern for the titles of the other parts' undated episodes, tried in the
+    order of the rows, number 1 where none fits. A line goes with the episodes that cite it, and by its kind only where none does.
+    Returns (themes, episode -> number, kind -> number), or None. «La arkivo» belongs to number 1, as with the three."""
+    f = os.path.join(d, f"S4-G-PLAN-{tag}.tsv")
+    if not os.path.exists(f): return None
+    th, ep, kd, rx = {}, {}, {}, {}
+    for l in open(f, encoding="utf-8"):
+        c = l.rstrip("\n").split("\t")
+        if len(c) < 5 or l.startswith("#"): continue
+        th[c[0]] = (c[1], c[2])
+        for r in c[3].split(","):
+            a, _, b = r.strip().partition("-")
+            for n in range(int(a[1:]), int((b or a)[1:]) + 1): ep[f"E{n}"] = c[0]
+        for k in c[4].split(","): kd[k.strip()] = c[0]
+        if len(c) > 5 and c[5].strip(): rx[c[0]] = c[5].strip()
+    if "".join(th) != "123456789"[:len(th)]: sys.exit(f"refusing: {os.path.basename(f)}: the numbers must run 1, 2, 3 …")
+    return th, ep, kd, rx
+
 def g_theme_of_title(t):
     if re.search(r"arkivo", t, re.I): return "1"
     if re.search(r"Bourlet|konflikt|malamik|rivalec|polemik|korespond|prelego|vojaĝ|\bEroj\b|agoj|renkont|fond", t, re.I): return "2"
@@ -433,11 +498,12 @@ def g_theme_of_title(t):
     return "1"
 
 def s4_g_split(d, stem, tag, name, dry=False):
+    plan = g_plan(d, tag); G_THEMES = plan[0] if plan else globals()["G_THEMES"]; KS = "".join(G_THEMES)
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read()
     for f in (f"S4-LINES-{tag}-pg.md", f"S3-RETURN-{tag}-pg.md", f"S4-BRIEF-{tag}-pg.md"):
         if not os.path.exists(os.path.join(d, f)): sys.exit(f"refusing: {f} is missing (run --s4 first)")
     if os.path.exists(os.path.join(d, f"S4-RETURN-{tag}-pg.md")): sys.exit(f"refusing: S4-RETURN-{tag}-pg.md is filed")
-    for k in "123":
+    for k in KS:
         if os.path.exists(os.path.join(d, f"S4-RETURN-{tag}-pg{k}.md")): sys.exit(f"refusing: S4-RETURN-{tag}-pg{k}.md is filed")
     frozen = os.path.join(d, f"PROFILE-FROZEN-{tag}.md")
     lines = {i + 1: l for i, l in enumerate(rd(f"PROFILE-FROZEN-{tag}.md").split("\n")) if l.startswith("- $$$")}
@@ -449,7 +515,7 @@ def s4_g_split(d, stem, tag, name, dry=False):
     for l in rd(f"S4-LINES-{tag}-pg.md").split("\n"):
         if re.match(r"^\s*(?:- )?\**L\d+", l):
             m = re.search(r"\{([a-zĉĝĥĵŝŭ]+)", l); kd = m.group(1) if m else ""
-            ents.append((l, {int(x) for x in REF.findall(l.split(":")[0])}, next((t for t, s in G_KINDS.items() if kd in s), "2")))
+            ents.append((l, {int(x) for x in REF.findall(l.split(":")[0])}, (plan[2].get(kd, "1") if plan else next((t for t, s in G_KINDS.items() if kd in s), "2"))))
         elif not ents: head_l.append(l)
     g_all = {n for _, ns, _ in ents for n in ns}
     # the ids of part g's S3 return and of the whole S3 input, to their lines
@@ -468,7 +534,10 @@ def s4_g_split(d, stem, tag, name, dry=False):
         if h.startswith("## 1."):
             for l in body.split("\n"):
                 m = re.match(r"^(?:- )?\**(E\d+)\**: ([^·]*)", l)
-                if m: ep_theme[m.group(1)] = g_theme_of_title(m.group(2))
+                if m: ep_theme[m.group(1)] = (plan[1].get(m.group(1)) or next((k for k, r in plan[3].items() if re.search(r, m.group(2), re.I)), "1")) if plan else g_theme_of_title(m.group(2))
+    if plan:   # a line goes with the episodes that cite it; by its kind only where none does
+        cited = {n for h, body in parts if h.startswith("## 1.") for l in body.split("\n") if re.match(r"^(?:- )?\**(E\d+)\**:", l) for n in cites(l)}
+        ents = [(l, ns, "" if ns & cited else t) for l, ns, t in ents]
     import importlib.util
     spec = importlib.util.spec_from_file_location("s2", os.path.join(ROOT, "tools", "smelt-s2-prep.py"))
     s2 = importlib.util.module_from_spec(spec)
@@ -480,7 +549,7 @@ def s4_g_split(d, stem, tag, name, dry=False):
     finally: sys.argv = argv
     import smelt_inputs as SI
     label = SI.labels(d, tag)
-    for k in "123":
+    for k in KS:
         own = {n for _, ns, t in ents if t == k for n in ns}
         for h, body in parts:
             if h.startswith("## 1."):
@@ -513,10 +582,10 @@ def s4_g_split(d, stem, tag, name, dry=False):
         rp, nk, na = SI.register("\n".join(body) + "\n" + ret_text, os.path.join(d, f"NAMES-REGISTER-{tag}-pg{k}.tsv"))
         b, _, _ = s2.s4_body(stem, name, frozen, SI.paths(SI.for_reader(lp)), SI.paths(SI.for_reader(os.path.join(d, ret))), None,
                              short=True, fontoj_block=SI.sources(ls, lines.get, label), registro=rp, on_lines=True)
-        others = "; ".join(f"g{j}: {G_THEMES[j][1]}" for j in "123" if j != k)
-        para = (f"\n\n**Via parto: la temaj sekcioj, unu el tri temoj — {G_THEMES[k][1]}** (la smelt-gvidlibro, S4 en periodoj; la "
+        others = "; ".join(f"g{j}: {G_THEMES[j][1]}" for j in KS if j != k)
+        para = (f"\n\n**Via parto: la temaj sekcioj, unu el {len(KS)} temoj — {G_THEMES[k][1]}** (la smelt-gvidlibro, S4 en periodoj; la "
                 f"eroj sen uzebla dato estas tro multaj por unu verkanto, do ili estas dividitaj laŭ temo; la redaktoro, 2026-12-05). "
-                f"Aliaj verkantoj verkas la sekciojn de la periodoj kaj la aliajn du temojn ({others}). Vi verkas la temajn sekciojn de "
+                f"Aliaj verkantoj verkas la sekciojn de la periodoj kaj la aliajn temojn ({others}). Vi verkas la temajn sekciojn de "
                 f"via temo, el la epizodoj kaj grupoj de via parto (laŭ la regulo pri «[ĝenerala]»). Linio de alia temo, kiun via "
                 f"epizodo citas, estas cirkonstanco de via sekcio, ne sekcio propra. Kie via epizodo diras «vidu E…» de alia periodo, "
                 f"la fakto apartenas al tiu periodo: ne reverku ĝin. La ĝenerala resumo estas verkata poste, el la resumoj de la "
@@ -532,6 +601,9 @@ def s4_g_split(d, stem, tag, name, dry=False):
         b = b.replace("\n**La raporto:**", para + "\n\n**La raporto:**", 1)
         hd = (f"# La biografio de {name} (smelt S4, {tag}, part g{k})\n\n`[tools/smelt-periods.py --s4-g-split, from "
               f"ocr/method/BIOGRAPHY-BRIEF-TEMPLATE-EO-2026-10-14.md on {ret}, S4-LINES-{tag}-pg{k}.md and NAMES-REGISTER-{tag}-pg{k}.tsv.]`\n\n")
+        # the namesakes' note of part g's brief goes with each of the three (2026-12-22)
+        sam = re.search(r"\n\n\*\*Linioj de samnomuloj, elprenitaj de ilo\*\*[^\n]*", rd(f"S4-BRIEF-{tag}-pg.md"))
+        if sam: b = b.replace("\n**La raporto:**", sam.group(0) + "\n\n**La raporto:**", 1)
         b = smelt_pieces.add(b, os.path.join(d, f"S4-RETURN-{tag}-pg{k}.md"))
         bp = os.path.join(d, f"S4-BRIEF-{tag}-pg{k}.md")
         open(bp, "x", encoding="utf-8").write(hd + b)
@@ -541,7 +613,8 @@ def s4_g_merge(d, tag):
     """The three theme writers' returns (S4-RETURN-<tag>-pg1, -pg2, -pg3) joined as part g's, create-only."""
     out = os.path.join(d, f"S4-RETURN-{tag}-pg.md")
     if os.path.exists(out): sys.exit(f"refusing: S4-RETURN-{tag}-pg.md exists")
-    fs = [f"S4-RETURN-{tag}-pg{k}.md" for k in "123"]
+    plan = g_plan(d, tag)
+    fs = [f"S4-RETURN-{tag}-pg{k}.md" for k in ("".join(plan[0]) if plan else "123")]
     miss = [f for f in fs if not os.path.exists(os.path.join(d, f))]
     if miss: sys.exit(f"refusing: not filed: {', '.join(miss)}")
     ps = [s4_parse(open(os.path.join(d, f), encoding="utf-8").read()) for f in fs]
@@ -555,7 +628,7 @@ def s4_g_merge(d, tag):
         body += [title, ""] + ([l for g in got for l in g + [""]] if got else ["—", ""])
     body += ["Fino."]
     with open(out, "x", encoding="utf-8") as fh: fh.write("\n".join(body) + "\n")
-    print(f"S4-RETURN-{tag}-pg.md: {sum(len(p['secs']) for p in ps)} sections from g1, g2, g3")
+    print(f"S4-RETURN-{tag}-pg.md: {sum(len(p['secs']) for p in ps)} sections from {len(fs)} returns")
 
 def s4_parse(text):
     """A part's S4 return in pieces: its sections [(title, lines)], and the blocks for the joined return."""
@@ -590,7 +663,12 @@ def section_summaries(d, tag):
     secs = []
     for k in ks:
         for t, ls in s4_parse(open(os.path.join(d, f"S4-RETURN-{tag}-p{k}.md"), encoding="utf-8").read())["secs"]:
-            secs.append((t, next((l.strip() for l in ls if re.match(r"^\*[^*].*\*$", l.strip())), None)))
+            # the section's first line where it is an italic summary, though it begins or ends on a title set upright
+            # («… en* La Revuo.», «Espero Katolika *plu nomis …*»; 2026-12-22: 42 summaries of the 51 giants were passed
+            # over); else, as before, the first line italic from end to end
+            first = next((l.strip() for l in ls if l.strip()), "")
+            it = first if (re.match(r"\*[^*]", first) or re.search(r"[^*]\*$", first)) and first.replace("**", "").count("*") >= 2 and not re.search(r"\[L\d", first) else None
+            secs.append((t, it or next((l.strip() for l in ls if re.match(r"^\*[^*].*\*$", l.strip())), None)))
     return name, ks, secs
 
 def threads(d, tag, what):
@@ -625,7 +703,7 @@ def s4_summary(d, tag, again=False):
         f"estas verkita en partoj, po unu sekcio por ĉiu periodo de la vivo kaj kelkaj temaj sekcioj; ĉiu sekcio komenciĝas per "
         f"resumo de du aŭ tri frazoj. Sube estas tiuj resumoj, laŭ la ordo de la biografio. **Verku el ili la resumon de la tuta "
         f"biografio:** ĝis ĉ. 300 vortoj, en unu ĝis tri alineoj: kiu la persono estis, la ĉefaj okazoj de la vivo laŭ ilia "
-        f"ordo, kaj ĝia rolo en la temoj de la projekto; sen citaĵoj de linioj; nenio, kio ne estas en la resumoj sube; ĉiu "
+        f"ordo, kaj ĝia rolo en la temoj de la projekto; sen citaĵoj de linioj; nenio, kio ne estas sube, en la resumoj aŭ en «La fadenoj tra la jaroj» (ankaŭ tiuj frazoj estas via materialo, kaj ĉiu el ili estu en la resumo); ĉiu "
         f"alineo tute kursiva, inter `*…*`, sen etikedo. Niaj markoj (=, ∴, ◊?) kaj la dubindikoj de la resumoj restas, kie vi "
         f"transprenas ilian aserton.\n\n**La raporto:** nur la alineoj, poste la linio «Fino.»\n\n## La resumoj de la sekcioj\n\n"
         + "\n".join(items) + "\n")
@@ -653,6 +731,7 @@ def s4_gist(d, tag):
     """The brief for the gist biography (2026-10-22; the editor): the sections' summaries in the three
     parts of tools/smelt_parts.py, for one legilo, its return filed as S4-GIST-<tag>.md beside the full biography."""
     name, ks, secs = section_summaries(d, tag)
+    import smelt_inputs as SI
     dy = smelt_parts.death_year(d, tag)
     sfx = next(s for s in ["gist"] + [f"gist{n}" for n in range(2, 99)] if not os.path.exists(os.path.join(d, f"S4-BRIEF-{tag}-{s}.md")))
     out = os.path.join(d, f"S4-BRIEF-{tag}-{sfx}.md")
@@ -675,7 +754,7 @@ def s4_gist(d, tag):
         f"ke la fontoj malkonsentas, diru tion per vortoj («eble», «laŭ Jossinet», «la fontoj ne diras»). Titoloj de libroj kaj "
         f"gazetoj kursive. «OSR», neniam «OCR»; la biblioteko de Vieno «Aŭstra Nacia Biblioteko», sen la germana nomo (la "
         f"redaktoro, 2026-11-10). Proksimume duono de la longo de la resumoj sube.\n\n**La raporto:** la unua linio «# La skiza biografio de "
-        f"‹lia plena nomo, kiel la resumoj ĝin donas›», malplena linio, tiam la biografio de la unua titolo `##`, poste la linio «Fino.»\n\n## La resumoj de la sekcioj\n" + "\n".join(groups + threads(d, tag, "la biografio")) + "\n")
+        f"‹lia plena nomo, kiel la resumoj ĝin donas›», malplena linio, tiam la biografio de la unua titolo `##`, poste la linio «Fino.»{SI.person_note(os.path.basename(d))}\n\n## La resumoj de la sekcioj\n" + "\n".join(groups + threads(d, tag, "la biografio")) + "\n")
     print(f"S4-BRIEF-{tag}-{sfx}.md: {len(secs)} sections' summaries, the death {dy or 'not in the profile'}"
           + (", with the throughlines" if threads(d, tag, "") else ""))
 
@@ -688,7 +767,15 @@ def s4_join(d, tag):
     if miss: sys.exit(f"refusing: not filed: {', '.join(miss)}")
     rd = lambda f: open(os.path.join(d, f), encoding="utf-8").read()
     name = re.match(r"# La biografio de (.*) \(smelt S4", rd(f"S4-BRIEF-{tag}-p{ks[0]}.md").split("\n")[0]).group(1)
-    parts = [(k, s4_parse(rd(f"S4-RETURN-{tag}-p{k}.md"))) for k in ks]
+    # T1: a part written from folded lines gets its citations widened by the folded witnesses (S4-WITNESS-‹tag›-p‹k›.tsv)
+    def rd_part(k):
+        t = rd(f"S4-RETURN-{tag}-p{k}.md"); wp = os.path.join(d, f"S4-WITNESS-{tag}-p{k}.tsv")
+        if os.path.exists(wp):
+            import smelt_witness as SW
+            t2 = SW.widen(t, SW.read_map(wp))
+            print(f"  part {k}: citations widened by its folded witnesses ({len(t2) - len(t):+,} characters)"); t = t2
+        return t
+    parts = [(k, s4_parse(rd_part(k))) for k in ks]
     label = lambda k: f"**Parto {k}" + (" ({}–{}".format(*span(d, tag, k)) + (f", {months(d, tag, k)}" if months(d, tag, k) else "") + ")"
                                         if k != "g" else " (la temaj sekcioj)") + ":**"
     summ = [l for l in rd(f"S4-RETURN-{tag}-ps.md").split("\nFino.")[0].split("\n") if l.strip() and not l.startswith(("#", "`["))]

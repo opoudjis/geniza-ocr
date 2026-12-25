@@ -18,7 +18,8 @@ a disagreement is listed). Sorted by PDF page, each point's offset (printed − 
   JUMP UP    the offset rises between two points: printed pages missing between them (a lost leaf) — or a misread;
   STEP DOWN  the offset falls: more PDF pages than printed ones (a plate, an insert, a repeat) — or a misread;
   STRAY      one point off its two agreeing neighbours: a misread, set aside (listed).
-Between issues of one run (the same name up to the date), in name order: the last number read in one and the first
+Between issues of one run (the same name up to the date), in date order where every name carries a year and a month
+word, else in name order (CU13, 2026-12-17; the report names both kinds of run): the last number read in one and the first
 in the next; a BREAK when the next starts more than 3 above the last (an unnumbered first text page and an
 unnumbered last page explain up to 2), and not at a volume's restart (first number ≤ 3); a MISSING-FILE where the
 ANNO file numbers skip. Every lead names its PDF pages and the numbers ACTUALLY READ; nothing here is projected.
@@ -74,6 +75,56 @@ def series_key(c):
     return m.group(1) if m else c
 
 
+# Month words, exact tokens only (Esperanto, English, German, French; abbreviated and whole): «novjara» is no November.
+_MONTHS = {}
+for _i, _ws in enumerate([
+        "jan januaro january januar janv janvier",
+        "feb februaro february februar fev fév fevr févr fevrier février",
+        "mar marto march mär mrz märz maerz mars",
+        "apr aprilo april avr avril",
+        "maj majo may mai",
+        "jun junio june juni juin",
+        "jul julio july juli juil juillet",
+        "aug aŭg aŭgusto augusto august aout août",
+        "sep sept septembro september septembre",
+        "okt oct oktobro october oktober octobre",
+        "nov novembro november novembre",
+        "dec dez déc decembro december dezember decembre décembre"], 1):
+    for _w in _ws.split():
+        _MONTHS[_w] = _i
+
+
+def date_key(c):
+    """(year, month, day, issue number) from a file name with a month word after the year («AE_1909_apr_14»,
+    «Esperanto-UEA_1905_n001_jun18», «BelgaEsperantisto_1908_n001-002_nov-dec»: the first month), or None when the
+    name has no year or no month word. CU13 (2026-12-17): the reconcile took «consecutive issues» in name order, so
+    a run named by month words came out apr, aŭg, dec, feb, jan … and gave false BREAKs (cupel 26a's AE 1907–1909)."""
+    m = re.search(r"(?<!\d)((?:18|19|20)\d\d)(?!\d)", c)
+    if not m:
+        return None
+    month = day = None; num = None
+    for t in re.split(r"[_\-\s.,]+", c[m.end():]):
+        mm = re.match(r"^([^\W\d_]+)(\d{1,2})?$", t)
+        if month is None and mm and mm.group(1).lower() in _MONTHS:
+            month = _MONTHS[mm.group(1).lower()]; day = int(mm.group(2)) if mm.group(2) else 0
+            continue
+        mn = re.match(r"^n?(?:r|ro|o)?(\d{1,4})$", t, re.I)
+        if num is None and mn:
+            num = int(mn.group(1))
+    if month is None:
+        return None
+    return (int(m.group(1)), month, day, num if num is not None else -1)
+
+
+def run_order(cs):
+    """A run's issues in date order when every name carries a year and a month word; else in name order (ANNO's
+    file numbers, «_n001» numbers), and the run is named in the report."""
+    keys = {c: date_key(c) for c in cs}
+    if len(cs) > 1 and all(keys.values()):
+        return sorted(cs, key=lambda c: (keys[c], c)), True
+    return sorted(cs), False
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--items", required=True)
@@ -124,8 +175,13 @@ def main():
     by = defaultdict(list)
     for c in items:
         by[series_key(c)].append(c)
+    dated = []; mixed = []
     for k, cs in by.items():
-        cs.sort()
+        cs, by_date = run_order(cs)
+        if by_date:
+            dated.append(k)
+        elif len(cs) > 1 and any(date_key(c) for c in cs):
+            mixed.append(k)
         for x, y in zip(cs, cs[1:]):
             mx = re.search(r"(\d{4})(\d{4})$", x); my = re.search(r"(\d{4})(\d{4})$", y)
             if mx and my:
@@ -145,6 +201,10 @@ def main():
             if miss > 0:
                 leads.append((y, "BREAK", "", "%s: last number read %d on PDF %d of %d; %s: first number read %d on PDF %d; %d unread non-wrapper page(s) between: %d printed page(s) unaccounted for" % (
                     x, nx, sx, ends[x][2], y, ny, sy, room, miss)))
+    print("Runs taken in date order (every name with a year and a month word): %s.\n" % (", ".join(sorted(dated)) or "none"))
+    if mixed:
+        print("**Runs in name order although some names carry a month word (check their issue joins in date order "
+              "by hand):** %s.\n" % ", ".join(sorted(mixed)))
     print("## Leads (%d)\n" % len(leads))
     order = {"JUMP UP": 0, "BREAK": 1, "MISSING-FILE": 2, "STEP DOWN": 3, "STRAY": 4}
     leads.sort(key=lambda r: (order[r[1]], r[2] != "strong", r[0]))

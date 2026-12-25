@@ -197,7 +197,7 @@ def section(prof, name, sure=(), splits=(), unsure=()):
            f"{name}, laŭ la dato de la unua mencio: listo de ilo el la linioj de la profilo, ne kompleta bibliografio. La sama verko "
            f"sub du titoloj restas du eroj" + (", krom kie legilo trovis ilin la sama verko («ankaŭ»)" if sure else "") + ".*", ""]
     for t, frm, kun, d, ls, key, also in es:
-        extra = "; ".join(x for x in ([("traduko" if frm == "—" else f"traduko el {frm}")] if frm else []) + [f"kun {k}" for k in kun]
+        extra = "; ".join(x for x in ([("traduko" if frm == "—" else f"traduko el {frm}")] if frm else []) + [f"kun {head_eo(k)}" for k in kun]
                           + ([f"ankaŭ {', '.join(f'«{a}»' for a in dict.fromkeys(also))}"] if also else []) + eble(key))
         out.append(f"- **{t}**" + (f" ({extra})" if extra else "") + f": {'unue ' + d if d else 'sen dato'} [{', '.join(f'L{n}' for n in ls)}]")
     return out + [""]
@@ -258,9 +258,18 @@ MERGE_LINE = """
 La unua numero estas la ero, kies titolo restas: la formo plej ofta en la Esperantaj fontoj aŭ, se tia ne estas, la plej plena. Necerta kunfando: `- ◊? 7 = 9 · kial`; la ilo lasas ĝin du eroj kaj montras ĝin al la redaktoro. Ĉiu numero aperas en unu kunfando plej multe.
 """
 
+HEAD_EO = (("the father", "la patro"), ("the son", "la filo"), ("the brother", "la frato"), ("the elder", "la pli aĝa"), ("the younger", "la pli juna"))
+
+
+def head_eo(k):
+    """a register head's English qualifier in Esperanto, for print: «LOJKO (the father)» (2026-12-24)"""
+    for a, b in HEAD_EO: k = re.sub(rf"(\([^()]*)\b{a}\b", rf"\g<1>{b}", k)
+    return k
+
+
 def item(i, e):
     t, frm, kun, d, ls = e[:5]
-    extra = "; ".join(x for x in ([("traduko" if frm == "—" else f"traduko el {frm}")] if frm else []) + [f"kun {k}" for k in kun])
+    extra = "; ".join(x for x in ([("traduko" if frm == "—" else f"traduko el {frm}")] if frm else []) + [f"kun {head_eo(k)}" for k in kun])
     return f"{i}. **{t}**" + (f" ({extra})" if extra else "") + f" · {'unue ' + d if d else 'sen dato'} · {len(ls)} {'linio' if len(ls) == 1 else 'linioj'}"
 
 def main():
@@ -277,6 +286,7 @@ def main():
     G = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "published", "heterophony-resources", "geniza")
     d = os.path.join(G, "smelt", stem)
     prof = open(os.path.join(d, f"PROFILE-FROZEN-{tag}.md"), encoding="utf-8").read().split("\n")
+    import smelt_namesakes; prof = smelt_namesakes.own(prof)   # no namesake's work in his list (2026-12-22, Ezri)
     es = entries(prof)
     bp, lp, rp = files(d, tag, ps)
     if cmd == "brief":
@@ -285,6 +295,7 @@ def main():
             if os.path.exists(p): sys.exit(f"{os.path.relpath(p, G)} exists: not overwritten")
         # the name as the biography gives it («# La biografio de Vasilij Devjatnin (smelt S4 …»), else the profile's head
         rt = os.path.join(d, f"S4-RETURN-{tag}.md")
+        if not os.path.exists(rt): rt = os.path.join(d, f"S4-BRIEF-{tag}-p1.md")   # the parts not joined yet (2026-12-22, Ezri)
         m = re.match(r"# La biografio de (.*?) \(smelt S4", open(rt, encoding="utf-8").read(300)) if os.path.exists(rt) else None
         nm = m.group(1) if m else re.sub(r"^#\s+|\s+—.*$", "", prof[0]).strip() or stem
         if ps:

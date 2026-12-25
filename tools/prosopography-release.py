@@ -20,7 +20,7 @@ Writes, for every person of smelt TAG (smelt/<stem>/PROFILE-FROZEN-<TAG>.md), th
                 recurrences (S3-COMPRESSED), the readers' groups (S3-RETURN part 2)
   episodes.csv  one row an episode (S3-RETURN part 1): episode «<stem>:<TAG>:E<n>», title, date, groups, facts,
                 circumstances, see_also
-and sources.csv: each siglum the facts cite, its entry, and «in_copyright». The anchor of a fact is left empty unless its
+and sources.csv: each siglum the facts cite, its entry as the sigla page prints it (SIGLA-EO.tsv), and «in_copyright». The anchor of a fact is left empty unless its
 line comes out «no» (the runbook, step 4; the editor's ruling, 2026-11-11: a work published up to 1930 is out of
 copyright, a later one «ask», a periodical issue by issue). A siglum profiles/COPYRIGHT.tsv (siglum, in_copyright, basis)
 lists takes its value there; otherwise the line's year decides (the label's head, else the item table's year of the line's
@@ -59,8 +59,24 @@ def labels(stem, tag):
 
 def siglum_of(label):
     m = re.match(r"([^\s:]+)", label or "")
-    s = m.group(1) if m else ""
+    s = m.group(1).rstrip(",") if m else ""   # «BelgSon, 1910–1911», five sweep lines without a locator: not a siglum «BelgSon,» (2026-12-25)
     return "" if s in ("?", "siglo") else s
+
+
+def public_entries():
+    """The entry a reader sees in sources.csv: SIGLA-EO.tsv's, the sigla page's (2026-12-25, Miles; the editor).
+    SIGLA.tsv's fourth field, printed till then (0.1, 0.2), is the working column: «kompletigota: la loko», «sources/…»."""
+    out = {}
+    for l in open(os.path.join(G, "profiles", "SIGLA-EO.tsv"), encoding="utf-8"):
+        f = l.rstrip("\n").split("\t")
+        if len(f) > 1 and not l.startswith("#") and f[0] != "siglum": out[f[0]] = f[1]
+    return out
+
+
+def public_entry(pub, s):
+    """A siglum's entry; a family's member (GZ-LKM, UEADok4.1, UnivKong4ald) takes its head's (GZ, UEADok, UnivKong)."""
+    if s in pub: return pub[s]
+    return pub.get(re.sub(r"-[A-Z][\w.-]*$|\d[\w.]*$", "", s), "")
 
 
 def status_of(f):
@@ -95,13 +111,36 @@ def tables(tag, version, out, skip, replace):
     items = {}
     for r in csv.DictReader((l for l in open(os.path.join(G, "OCR-ITEM-TABLE.tsv"), encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
         for k in {r.get("item", ""), (r.get("key") or "").strip()} - {""}: items[k] = r.get("year") or ""
-    Y = re.compile(r"(1[5-9]\d\d|20[0-2]\d)")
-    def year_of(label, locator, entry):
+    # A YEAR IS A WHOLE NUMBER, AND A DESCRIPTION'S LATEST (2026-12-09, Miles; the runbook's step 4 check failed on release 0.2):
+    # the year was matched anywhere, so Find a Grave's memorial «261527620» gave 1527; and the siglum's entry gave its first year,
+    # so the Ora Libro's «1887–1937» gave 1887 and Buček's Superkatalogo (a modern compilation) its «1887–1920». Now digits are
+    # bounded, and the entry, the last resort, gives its latest year (the cautious side: a wrong «ask» withholds an anchor, a
+    # wrong «no» publishes one), read up to its first «;» where that part has a year (a digitisation's note after it: «la
+    # ciferecigo de Vikifontaro (2010–2014)»), with download paths and full dates taken out («sources/…-2026-09-18/», «la
+    # redaktoro 2026-11-21»). A periodical goes issue by issue, so a volume the item table leaves undated gets its year in
+    # ITEM_YEAR, measured from the volume's own text (its commonest years), never guessed
+    ITEM_YEAR = {"progreso8": "1931", "progreso10": "1933", "progreso12": "1935", "progreso14": "1937", "progreso16": "1946",
+                 "progreso.jan.1935": "1935", "progreso283-1988": "1988",
+                 # the congress reports, undated in the item table's «year» but dated in its «written», by the catalogue or by
+                 # reading (2026-12-25, Miles; Ezri 16:55): 4,446 lines withheld till then
+                 "unua-universala-kongreso-de-esperanto": "1905", "dua-universala-kongreso-de-esperanto": "1906",
+                 "tria-universala-kongreso-de-esperanto": "1907", "kvara-universala-kongreso-de-esperanto": "1909",
+                 "kvara-universala-kongreso-de-esperanto-aldono": "1909", "kvina-universala-kongreso-de-esperanto": "1910",
+                 "sesa-universala-kongreso-de-esperanto": "1910",
+                 "oficiala-dokumentaro-de-la-5a-kongreso-de-universala-esperanto-asocio-part-1": "1914"}
+    for k, v in ITEM_YEAR.items(): items.setdefault(k, ""); items[k] = items[k] or v
+    Y = re.compile(r"(?<!\d)(1[5-9]\d\d|20[0-2]\d)(?!\d)")
+    import collections; from_entry = collections.Counter()   # sigla whose lines took their year from the entry alone: printed, for the check
+    def year_of(label, locator, entry, sg=""):
         head = (label or "").rsplit(":", 1)[0]
-        for t in (head, items.get((locator or "").split(",")[0].strip(), ""), entry):
+        for t in (head, items.get((locator or "").split(",")[0].strip(), "")):
             m = Y.search(t or "")
             if m: return int(m.group(1))
-        return None
+        e = re.sub(r"sources/\S+|\d{4}-\d{2}-\d{2}", "", entry or "")
+        first = e.split(";")[0]
+        ys = [int(y) for y in Y.findall(first)] or [int(y) for y in Y.findall(e)]
+        from_entry[sg] += 1
+        return max(ys) if ys else None
     for stem in stems:
         d = os.path.join(SM, stem)
         pid = lambda x: f"{stem}:{tag}:{x}"
@@ -116,7 +155,7 @@ def tables(tag, version, out, skip, replace):
             # table's year of the line's item, else the siglum's entry
             if sg in cr: state = cr[sg]
             else:
-                y = year_of(lb, f["locator"], entries.get(sg, ""))
+                y = year_of(lb, f["locator"], entries.get(sg, ""), sg)
                 state = "no" if y and y <= 1930 else "ask"
             free = state == "no"
             if sg: sig_used.setdefault(sg, set()).add(state)
@@ -170,7 +209,13 @@ def tables(tag, version, out, skip, replace):
     S = csv.writer(open(os.path.join(out, "sources.csv"), "w", encoding="utf-8", newline=""))
     S.writerow(["siglum", "entry", "in_copyright"])
     # a periodical running past 1930 is «no» for its issues to 1930 and «ask» after: «partly»
-    for s in sorted(sig_used): S.writerow([s, entries.get(s, ""), next(iter(sig_used[s])) if len(sig_used[s]) == 1 else "partly (no to 1930, ask after)"])
+    pub = public_entries()   # the printed entry only; the year test above still reads SIGLA.tsv's
+    for s in sorted(sig_used): S.writerow([s, public_entry(pub, s), next(iter(sig_used[s])) if len(sig_used[s]) == 1 else "partly (no to 1930, ask after)"])
+    for what, bad in (("without an entry in SIGLA-EO.tsv", [s for s in sorted(sig_used) if not public_entry(pub, s)]),
+                      ("whose entry holds a working note", [s for s in sorted(sig_used) if re.search(r"kompletigota:|kontrolota|sources/|\b\d\d:\dx", public_entry(pub, s))])):
+        print(f"sources.csv, sigla {what}: {len(bad)}" + (": " + ", ".join(bad) if bad else ""))
+    print("lines whose year came from their siglum's entry alone (a periodical among them wants its issues' years): "
+          + ", ".join(f"{s} {n_}" for s, n_ in from_entry.most_common()))
     print(f"{os.path.relpath(out, G)}: {len(stems)} people; {n['facts']:,} facts ({n['withheld']:,} anchors withheld); "
           f"{n['groups']:,} groups, {n['members']:,} memberships; {n['episodes']:,} episodes; {len(sig_used)} sigla "
           f"({sum(1 for v in sig_used.values() if v == {'no'})} wholly out of copyright)")

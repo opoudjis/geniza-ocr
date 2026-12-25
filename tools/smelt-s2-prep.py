@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--sizes", type=int, default=None, help="read-only: rank people by their lines from dowse files (what --kinded-only freezes); print the top N, the spread, the rank of each person named, and candidates for a small test (20–40 lines from 3+ sources); writes nothing")
     ap.add_argument("--source", default="", help="with --sizes: rank by the lines from this one dowse file (e.g. ruslanda-esperantisto-dowse.md) and mark who has a smelt folder already (the editor, 2026-10-17)")
     ap.add_argument("--samnomuloj", action="store_true", help="the second route (2026-11-09): SAMNOMULOJ-<tag>.md and S4-SAMNOMULOJ-BRIEF-<tag>.md for one small writer, for a biography written without «Samnomuloj» (or after the periods route's --s4-join); smelt-s4-view.py merges the return into «Nomoj»")
-    ap.add_argument("--out-of-scope-ok", action="store_true", help="smelt a person the scope register puts outside the smelt's scope (an Esperantist who joined in 1908 or later, an Idist after 1918)")
+    ap.add_argument("--out-of-scope-ok", action="store_true", help="smelt a person the scope register puts outside the smelt's scope (an Esperantist who joined after 1908, an Idist after 1918)")
     ap.add_argument("--without-throughlines", action="store_true", help="with --gist: go on though tools/smelt-throughlines.py finds throughlines and no -pt return is filed")
     ap.add_argument("--gist", action="store_true", help="the gist for a biography by one writer (2026-11-09): S4-GIST-BRIEF-<tag>.md for one small writer, who writes S4-GIST-<tag>.md; the periods route has its own (smelt-periods.py --s4-gist)")
     a = ap.parse_args()
@@ -113,7 +113,7 @@ def main():
 LIFE_KINDS = {"naskiĝo", "morto", "familio", "deveno", "edziĝo", "studoj", "profesio", "loĝado", "postmorto", "nomo"}
 def smelt_scope(stem, name=""):
     """-> (in | provisional | out, why): the smelt's scope (the editor, 2026-10-25, widened since): an Esperantist who joined
-    before 1908, an Idist who joined Ido in or before 1918 («antaŭ 1919»), a joining date uncertain provisionally in. Read from
+    in or before 1908, an Idist who joined Ido in or before 1918 («antaŭ 1919»), a joining date uncertain provisionally in. Read from
     the person's row of profiles/SCOPE-REGISTER.tsv (the dowse's wider net, Idists before 1931); the head from
     profiles/<stem>.md, or the name given after «=». No row: provisional (build debt m2, 2026-12-08)."""
     head = name.strip()
@@ -131,13 +131,13 @@ def smelt_scope(stem, name=""):
         return (y, "after" if re.search(r"≥|post|>", s) else "by" if re.search(r"≤|antaŭ|<", s) else "in")
     for r in rows:
         eo, io = year(r.get("joined_eo")), year(r.get("joined_io"))
-        if eo and eo[0] < 1908 and eo[1] != "after":
+        if eo and eo[0] <= 1908 and eo[1] != "after":
             return "in", f"Esperanto {r['joined_eo']}"
         if io and io[0] <= 1918 and io[1] != "after":
             return "in", f"Ido {r['joined_io']}"
     # the profile's own lines, where the register has no row or no year that decides (2026-12-08: of the 68 smelted, 53 had
     # no row, the register being the dowse's test sample): a dated joining of Ido in or before 1918, or any dated line of his
-    # before 1908 (an Esperantist active then joined before it); refuted claims and guesses left out
+    # in or before 1908 (an Esperantist active then had joined); refuted claims and guesses left out
     p = os.path.join(G, "profiles", f"{stem}.md")
     if os.path.exists(p):
         first, ido = None, None
@@ -153,9 +153,9 @@ def smelt_scope(stem, name=""):
             y = int(y.group(1))
             first = y if first is None else min(first, y)
             if re.search(r"\{aliĝo: Ido\b", l): ido = y if ido is None else min(ido, y)
-        if first is not None and first < 1908: return "in", f"a dated line of {first} in his profile"
+        if first is not None and first <= 1908: return "in", f"a dated line of {first} in his profile"
         if ido is not None and ido <= 1918: return "in", f"his joining of Ido, {ido}, in his profile"
-    if not rows: return "provisional", f"no row of {head} in the scope register, no line before 1908"
+    if not rows: return "provisional", f"no row of {head} in the scope register, no line of 1908 or before"
     r = rows[0]
     if (r.get("verdict") or "").strip() == "in": return "in", "the register's verdict «in»"
     if (r.get("verdict") or "").strip() in ("provisional", "open") or not (r.get("joined_eo") or r.get("joined_io")):
@@ -276,6 +276,7 @@ def s4_body(stem, name, frozen, profilo, ret, singles, short=False, fontoj_block
                   "subskriboj per inicialoj, sed neniu decido estas farita. Menciu ilin nur kiel eblecon, en «Nomoj» (ekz. «eble li estas "
                   "la «A. Z.» de *Lingvo Internacia*»), neniam kiel liajn faktojn, kaj ne citi iliajn liniojn kiel liajn:\n\n").replace("{p}", name) \
                  + "\n".join(f"- «{r['initials']}» en `{r['source']}`, {r['lines']} linioj" for r in mine) + "\n"
+    b = b.rstrip("\n") + SI.person_note(stem) + "\n"          # what the editor has ruled about the person (smelt/BRIEF-NOTES.tsv, 2026-12-24)
     return b, fontoj, total
 
 def _slug(h):
@@ -417,6 +418,7 @@ def gist_brief(a):
     (file-reader-writer), who writes S4-GIST-<tag>.md beside the biography. Refuses where the return is missing, where
     S4-RETURN-<tag>-p* parts exist (the periods route: smelt-periods.py --s4-gist), or the brief or the gist exists."""
     import smelt_parts
+    import smelt_inputs as SI
     spec_ = importlib.util.spec_from_file_location("st", os.path.join(ROOT, "tools", "smelt-throughlines.py"))
     ST = importlib.util.module_from_spec(spec_); spec_.loader.exec_module(ST)
     for p in a.people:
@@ -474,7 +476,7 @@ def gist_brief(a):
                  f"la resumo ĝin donas, ne «{name}»›», malplena "
                  f"linio, tiam la biografio de la unua titolo `##`, kaj fine la linio «Fino.». Via fina mesaĝo estas nur «Fino.»\n\n"
                  + "\n".join(ST.SP.threads(d, a.tag, "la skiza biografio")[1:] + [""] if ST.SP.threads(d, a.tag, "") else [])
-                 + f"\n## La biografio\n\n" + "\n".join(body) + "\n")
+                 + SI.person_note(stem) + f"\n\n## La biografio\n\n" + "\n".join(body) + "\n")
         with open(bp, "x", encoding="utf-8") as fh: fh.write(brief)
         print(f"{stem}: {len(keep) - 1} sections and the abstract, {words} words, the death {dy or 'not in the profile'} → S4-GIST-BRIEF-{a.tag}.md;"
               f" launch (file-reader-writer): Read the brief {bp} and carry out the task it gives, section «La briefo». Your final message"
@@ -592,7 +594,7 @@ def biography(a):
                 f"PROFILE-FROZEN-{a.tag}.md, each headed by its L, in the short form (tools/smelt_inputs.py).]`\n\n" + "\n".join(body) + "\n")
             rp, _, _ = SI.register("\n".join(body) + "\n" + open(ret, encoding="utf-8").read(), os.path.join(d, f"NAMES-REGISTER-{btag}.tsv"))
             b, fontoj, total = s4_body(stem, name, frozen, SI.paths(SI.for_reader(lp)), SI.paths(SI.for_reader(ret)), SI.paths(SI.for_reader(cp)),
-                                       short=True, fontoj_block=SI.sources(nums, lambda n: prof[n - 1], label), registro=rp)
+                                       short=True, fontoj_block=SI.sources(nums, lambda n: prof[n - 1], label), registro="`" + SI.paths(SI.for_reader(rp)) + "`")   # in parts where one Read would not return it whole (S5 of 2026-12-14s b1: Mac Kenzie's writer read 372 of 644 rows, Miletz's 377 of 760)
         else:
             b, fontoj, total = s4_body(stem, name, frozen, frozen, ret, sp if os.path.exists(sp) else None)
         if os.path.exists(cp):
@@ -619,6 +621,14 @@ def biography(a):
         if exists:   # refused after the list, so a refused run shows it (a dry test on a run already briefed)
             sys.exit(f"refusing: {os.path.relpath(exists[0], G)} exists; the sources it would list ({total} lines): {fontoj}")
         b = samnomuloj(stem, name, frozen, d, btag, b)
+        # THE MEMORO ROWS (2026-12-15, build debt of 2026-12-09 paid, tools/smelt_memoro.py; the editor 2026-12-09 15:5x: from
+        # the next smelts on the S4 writer weaves the works that carry his memory into the legacy section's prose)
+        import smelt_memoro
+        mp = smelt_memoro.write(stem, d, btag)
+        if mp:
+            if "\n**La raporto:**" not in b: sys.exit(f"refusing: {stem} the brief has no «**La raporto:**» to put the memoro paragraph before")
+            b = b.replace("\n**La raporto:**", smelt_memoro.para(mp, name) + "\n\n**La raporto:**", 1)
+            print(f"{stem}: the memoro rows → {os.path.basename(mp)}, named in the brief")
         head = (f"# La biografio de {name} (smelt S4, {a.tag})\n\n`[tools/smelt-s2-prep.py --biography, from "
                 f"ocr/method/BIOGRAPHY-BRIEF-TEMPLATE-EO-2026-10-14.md on PROFILE-FROZEN-{a.tag}.md and "
                 + (f"S3-COMPRESSED-{a.tag}.md with S3-INPUT-{a.tag}-reader.md (--straight: no episode reader).]`\n\n" if a.straight else f"S3-RETURN-{a.tag}.md.]`\n\n"))
@@ -741,6 +751,11 @@ def episodes(a, fg, corpus):
             out.append(f"- **G{k}** · {kind} / {key or '-'}: {', '.join(L(r) for r in rs)}")
         out += ["", "## The single lines (U: groups of one line, written by the tool; not to be restated)", ""]
         sing = []
+        # ONE U A LINE (2026-12-17, the smelt's build debt (d), b1 chettiar-B8: a line with two copies of one text in its
+        # locator came as two facts-list rows, so L20 was U73 and U74, and a candidate «L20 ≈ L20»): a single whose line
+        # is already a single is left out
+        seen_u = set()
+        singles = [x for x in singles if not (L(x[0][3][0]) in seen_u or seen_u.add(L(x[0][3][0])))]
         for k, ((who, kind, key, rs), ks) in enumerate(singles, 1):
             out.append(f"- **U{k}** · {'; +'.join(ks)}: {L(rs[0])}")
             sing.append(f"U{k}: {fact_of(rs[0])} — {L(rs[0])}")   # no witness count (2026-10-16: the reader gives the standing, the tool shows the places)
@@ -789,6 +804,7 @@ def episodes(a, fg, corpus):
             s2 = [[L(r) for r in s if L(r) != "L?"] for s in sides]
             unfound += sum(len(s) for s in sides) - sum(len(x) for x in s2)
             s2 = [x for x in s2 if x]
+            s2 = [x for i, x in enumerate(s2) if set(x) not in [set(y) for y in s2[:i]]]   # a side twice (chettiar-B8: «L20 ≈ L20»)
             if len(s2) < 2: continue
             k += 1; out.append(f"- **K{k}** · {kind} / {key}: " + "  ≈  ".join(", ".join(x) for x in s2))
         out += ["", "## The nominations (possible date errors)", ""]
@@ -807,6 +823,9 @@ def episodes(a, fg, corpus):
             continue
         brief = (tpl.replace("{persono}", name).replace("{tag}", a.tag).replace("{profilo}", frozen).replace("{enigo}", inp)
                     .replace("{unuopaj}", sp).replace("{registro}", os.path.join(G, "profiles", "NAMES-REGISTER.tsv")))
+        import smelt_inputs as SI
+        brief = brief.replace("\nFinu la mesaĝon per la linio", SI.person_note(stem) + "\n\nFinu la mesaĝon per la linio", 1) if SI.person_note(stem) else brief
+        if SI.person_note(stem) not in brief: sys.exit(f"refusing: {stem} the S3 brief has no closing line for the ruling of smelt/BRIEF-NOTES.tsv")
         open(os.path.join(d, f"S3-BRIEF-{a.tag}.md"), "w", encoding="utf-8").write(brief)
         print(f"{stem}: {len(gs)} groups, {len(singles)} single lines (S3-SINGLES-{a.tag}.md), {len(cands)} candidates, {len(noms)} nominations → S3-BRIEF-{a.tag}.md" + (f"; {miss} lines not found in the profile" if miss else ""))
 

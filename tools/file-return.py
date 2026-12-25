@@ -37,8 +37,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent                      # carney/
 GENIZA = ROOT / "published" / "heterophony-resources" / "geniza"
-# CLAUDE_CONFIG_DIR, where set, names the account whose transcripts are read (2026-10-20: the second account's session
-# keeps them under ~/.claude-second)
+# CLAUDE_CONFIG_DIR, where set, names the settings folder whose transcripts are read (2026-10-20)
 PROJECT = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / str(ROOT).replace("/", "-")
 SHORT_RATIO, SHORT_FLOOR = 0.3, 1500
 NOT_FOLLOWUPS = ("[Image:", "[SYSTEM NOTIFICATION",                 # user records Claude Code inserts by itself; the
@@ -56,7 +55,7 @@ CUT_MARK = "\n\n`[the reader's output limit was reached here; it was resumed and
 # its report as a message, reads geniza/dowse/_FINO.txt, and ends with one line «Finita: N linioj.», so the report
 # does not fill the editor's screen. A final message that is that sign-off files the reader's previous message.
 SIGNOFF = re.compile(r"^\s*[«\"]?(?:Fino|Finita)\b")   # «Fino» from 2026-10-15 (the editor)
-# THE HANDBACK (2026-11-16 19:3x; the editor): from Claude Code 2.1.325 (Picard's account), a reader hands its report
+# THE HANDBACK (2026-11-16 19:3x; the editor): from Claude Code 2.1.325, a reader hands its report
 # back by a «SubagentHandback» tool call, {"message": …}, answered {"success":true,…}, and its transcript ends there, with
 # no final text message (wf_c0d3ef09-212, Posta Mundi's dedupe: refused «not finished (last stop_reason: tool_use)»; all
 # 30 of Picard's workflow transcripts of 2026-11-14 to -16 end so). When the last assistant message is that call and it
@@ -304,7 +303,8 @@ def line_faults(body, pages=None, item="", fixes=(), ret=""):
         # ALSO A READER'S NOTE THAT A NAME HAS NO LINE (2026-12-01, chain b85-89: Schor's «- $$$ BOULTON $$$ — (neniu linio;
         # vidu parton (1))», which Miles's hand fix ruled FORIGU): no fact form, left out by the assembler as unreadable
         if re.match(r"^- \$\$\$ .+? \$\$\$\s*[—–-]+\s*(?:forigita|nuligita|forstrekita)\.?\s*$", l): continue
-        if re.match(r"^- \$\$\$ .+? \$\$\$\s*[—–-]+\s*\(?\s*neniu (?:linio|fakto)\b[^·]*$", l): continue
+        # and «— (ne linio; vidu sube)» (Miles, 2026-12-09, Hispana Esperantisto's return 3, l. 75): the same note, worded so
+        if re.match(r"^- \$\$\$ .+? \$\$\$\s*[—–-]+\s*\(?\s*(?:neniu|ne) (?:linio|fakto)\b[^·]*$", l): continue
         l = hf.expand_lean(l, pages, item)        # the lean brief's locator, from the reader's pages file (2026-10-18)
         mine =[rl for rl in fixes if isinstance(rl, list) and len(rl) > 1 and (len(rl) < 3 or rl[2] == ret)]
         if mine:

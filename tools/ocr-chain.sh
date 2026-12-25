@@ -32,6 +32,7 @@
 # The ACCEPTED lines are NOT regenerated here: that is the editor's signature (tools/ocr-acceptance-lines.py).
 set -e
 cd "$(dirname "$0")/.."   # to the repo root wherever it is called from (editor 2026-10-11 19:3x, sandbox model decision D)
+export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"   # the temp folder by its real path (2026-12-11; see tools/cupel-convert.sh)
 export PATH="$PWD/tools/shims:$PATH"   # the core dial (tools/cupel_workers.py): tesseract and pdftoppm wait for a slot while geniza/ocr/CORE-DIAL exists
 G=published/heterophony-resources/geniza; R=$G/sources/ocr-rendersearch; P=$G/sources/OCR-PDF-LIST-2026-09-30.txt
 SUF=""; DRY=""; VOPT=""; WHY=""; MODE=shared; RESUME=""   # --mode (the editor 2026-10-14 00:3x): workers from tools/cupel_workers.py; shared 40% (a dowse beside it), solo 80%
@@ -91,7 +92,7 @@ with P(1) as p: p.submit(int, "1").result()' >/dev/null 2>&1 || {
 fi
 # THE LOCK (2026-10-26 00:4x, after the chain of 2026-10-25 23:38 ran under Ezri's redowse search; Ezri's specifics):
 # `geniza/ocr/locks/chain.lock`, taken by tools/corpus_locks.py, which refuses while another chain or ANY dowse holds
-# a lock there (`dowse-<pid>.lock`, taken by ocr-dowse.py and dowse-brief-fill.py, Picard's account included) and says
+# a lock there (`dowse-<pid>.lock`, taken by ocr-dowse.py and dowse-brief-fill.py) and says
 # who and since when; a stale lock (its pid gone) is said and removed. Refuse, never wait.
 LOCKF=$G/ocr/locks/chain.lock
 if [ "$DRY" != "--dry" ]; then
@@ -175,3 +176,24 @@ for d in tl[:-2]:
 print("kept", tl[-2:])' "$W" "$G/sources"
 mark trim
 step done; mark done
+# THE PROGRESS FILE AT THE END (the cupel runbook's C7 Check 3 «Not built yet», found 2026-12-17 on cupel 33a's chain: the
+# file stopped at its last heartbeat in the running step, with no minutes per step; built 2026-12-17, Miles, the editor
+# to the debt review's step 2, CU2): the heartbeat stopped first, then the file written whole from the log's step lines
+# («<step> HH:MM:SS», each step's start; «done» the end): each step's start and minutes, «OVER 30 MIN» on a long one. A
+# resumed chain's «resume» line counts as a step, so the time a stopped chain stood is not given to the step before it.
+if [ "$DRY" != "--dry" ]; then
+  kill $HB 2>/dev/null || true
+  python3 -c '
+import re, sys
+log, suf = sys.argv[1], sys.argv[2]
+st = [(m.group(1), m.group(2)) for m in (re.fullmatch(r"([a-z][a-z0-9-]*) (\d\d:\d\d:\d\d)", l.rstrip("\n")) for l in open(log, encoding="utf-8")) if m]
+sec = lambda t: int(t[:2]) * 3600 + int(t[3:5]) * 60 + int(t[6:])
+rows, total = [], 0
+for (n, t), (_, t2) in zip(st, st[1:]):
+    d = (sec(t2) - sec(t)) % 86400; total += d
+    rows.append(f"  {n:<16} from {t}  {d / 60:5.1f} min" + ("  OVER 30 MIN" if d >= 1800 else ""))
+end = st[-1][1] if st else "?"
+print(f"chain {suf} · ended {end} · {total / 60:.1f} min in all (from the log step lines)")
+print("\n".join(rows))
+' "$LOG" "$SUF" > "$PROG" || true
+fi

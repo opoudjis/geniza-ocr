@@ -26,7 +26,7 @@ no phrase singles out is listed for a hand ruling. RESTU and PAĜO items go to U
 undated-page-<tag>.md, for a look at the page. --skip drops items, --set N=VALUE replaces a reader's date (Ezri's check
 of the DATO items, before --write). Without --write it prints only. Prints the number of lines the reassembly should
 change, to check against git diff --numstat. Ezri, 2026-10-15."""
-import argparse, collections, csv, glob, importlib.util, json, os, re, sys
+import argparse, collections, csv, datetime, glob, importlib.util, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import factline as FLN   # the source's words left out of a trigger (2026-10-28)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -120,7 +120,8 @@ def rekey(a):
         if r[0] in now.get(r[1], ()): stays += 1; continue
         hits = [loc for loc in now.get(r[1], ()) if page(loc) == page(r[0])]
         if len(hits) == 1 and (hits[0], r[1]) not in have:
-            new.append([hits[0], r[1], r[2], r[3], f"{r[4]} (re-keyed 2026-10-26 from «{r[0]}»)", r[5] if len(r) > 5 else ""]); have.add((hits[0], r[1]))
+            # the day of this re-keying, not the tool's first day (2026-12-20: every row read «re-keyed 2026-10-26»)
+            new.append([hits[0], r[1], r[2], r[3], f"{r[4]} (re-keyed {datetime.date.today().isoformat()} from «{r[0]}»)", r[5] if len(r) > 5 else ""]); have.add((hits[0], r[1]))
         elif len(hits) > 1: many += 1
         elif not hits: none += 1
     print(f"{a.source}: {len(rows)} rows; {stays} match a line; {len(new)} re-keyed; {many} with several candidates, {none} with none (left)")
@@ -215,7 +216,11 @@ def pool(a):
     undated-brief-<out>-<k>.md, create-only. A reader's fixed cost (about 100k tokens) is paid once a part, not once a
     source: R6 of 2026-10-26s4, 20 per-source readers of 1 to 60 lines, became 6. `apply-pooled <out>` applies them."""
     rows = []
+    # --sources (2026-12-20, build debt DR1 (d), the chain's pooled route): only those sources' inputs, so a chain pools its
+    # own and not another chain's of the same tag
+    only = set(a.sources.split(",")) if getattr(a, "sources", None) else None
     for ip in sorted(glob.glob(os.path.join(G, "dowse", "*", f"undated-input-{a.tag}.tsv")) + glob.glob(os.path.join(G, "dowse", "*", f"undated-input-{a.tag}-[0-9]*.tsv"))):
+        if only is not None and os.path.basename(os.path.dirname(ip)) not in only: continue
         rows += [r for r in list(csv.reader(open(ip, encoding="utf-8"), delimiter="\t"))[1:] if r]
     if not rows: sys.exit(f"no dowse/*/undated-input-{a.tag}*.tsv")
     P = os.path.join(G, "dowse", "_pooled"); os.makedirs(P, exist_ok=True)
@@ -235,7 +240,8 @@ def pool(a):
         open(bp, "w", encoding="utf-8").write(f"# The undated lines of {len(srcs)} sources{', the page look' if a.page else ''}, pooled, {a.out}-{n}\n\n"
             f"*From `{os.path.relpath(tp, G)}` by `tools/dowse-undated.py pool {a.tag} --out {a.out}{' --page' if a.page else ''}`: {', '.join(srcs)}. One reader, Read tool only.*\n\n---\n"
             + body.replace("{INPUT}", ip).replace("{N}", str(len(rows_)))
-            .replace("{TEXTS}", "la dosiero de ĉiu ero, kiun la lokindikoj nomas: " + "; ".join(line_texts(rows_))))
+            .replace("{TEXTS}", "la dosiero de ĉiu ero, kiun la lokindikoj nomas: " + "; ".join(line_texts(rows_)))
+            + item_date_notes(rows_))   # DR1 (e): the items' own dates, where noted
         readers.append({"label": f"geniza/dowse/_pooled/undated-return-{a.out}-{n}.md",
                         "prompt": f"Legu la briefon ĉe {bp} kaj sekvu ĝin ĝis la fino."})
         print(f"wrote {os.path.relpath(ip, ROOT)} and its brief ({len(rows_)} lines; {', '.join(srcs)})")
@@ -330,11 +336,37 @@ def line_texts(rows_):
         fl = fields(r[3])
         if not fl: continue
         for p in fl[2].split("; "):
-            key = p.split(",")[0].strip(); item = k2n.get(key, key)
+            # a born-digital text read numbered is cited by its copy's name, «‹item›.numbered, ¶ N, l. M» (2026-12-10, batch
+            # 104's page look: Wikipedia's, Geoghegan's texts' and the single texts' briefs named no file at all)
+            key = p.split(",")[0].strip(); base = key[:-len(".numbered")] if key.endswith(".numbered") else key
+            item = k2n.get(base, base)
             path = next((x for x in (numbered.get(item), os.path.join(G, "sources", "ocr-preferred", item + ".txt"),
                                      os.path.join(G, "sources", "born-digital-text", item + ".txt")) if x and os.path.exists(x)), None)
             if path: out[key] = path
     return [f"«{k}»: `{v}`" for k, v in sorted(out.items())]
+
+ITEM_NOTES = os.path.join(G, "dowse", "ITEM-DATE-NOTES.tsv")
+def item_date_notes(rows_):
+    """AN ITEM'S DATES IN THE BRIEF (2026-12-20, Ezri, build debt DR1 (e); the dress runbook's «Not built yet» of
+    2026-10-28: a book that appeared months after its congress gives a day and month that take neither year by rule; the
+    editor): dowse/ITEM-DATE-NOTES.tsv, one row an item («key», the item key a locator cites;
+    «noto», in Esperanto, e.g. «la kongreso: aŭgusto 1906; la libro aperis: marto 1907»; «fonto», where the note was read),
+    written by hand from the item's own pages. -> the brief's section for the items its lines cite, or «»."""
+    if not os.path.exists(ITEM_NOTES): return ""
+    notes = {}
+    for r in csv.DictReader((l for l in open(ITEM_NOTES, encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
+        if (r.get("key") or "").strip() and (r.get("noto") or "").strip(): notes[r["key"].strip()] = r["noto"].strip()
+    keys = set()
+    for r in rows_:
+        fl = fields(r[3])
+        if not fl: continue
+        for p in fl[2].split("; "):
+            k = p.split(",")[0].strip(); keys.add(k[:-len(".numbered")] if k.endswith(".numbered") else k)
+    hit = [(k, notes[k]) for k in sorted(keys) if k in notes]
+    if not hit: return ""
+    return ("\n\n## La datoj de la eroj\n\nĈe ĉi tiuj eroj la dato de la eldono ne estas la dato de la eventoj, kiujn ĝi "
+            "raportas. Kie linio donas tagon kaj monaton sen jaro, prenu la jaron laŭ la noto de ĝia ero, ne laŭ la eldono; "
+            "kie la noto ne decidas, PAĜO aŭ RESTU, kun la kialo.\n\n" + "".join(f"- «{k}»: {v}\n" for k, v in hit))
 
 def prep(a):
     D = os.path.join(G, "dowse", a.source)
@@ -431,7 +463,8 @@ def prep(a):
         open(bp, "w", encoding="utf-8").write(f"# The undated lines of {a.source}{', the page look' if a.page else ''}, {t}\n\n*From `{os.path.relpath(tp, G)}` by "
             f"`tools/dowse-undated.py prep{' --page' if a.page else ''}`. One reader, Read tool only.*\n\n---\n" + body.replace("{INPUT}", ip)
             .replace("{N}", str(len(rows_))).replace("{TEXTS}", ("la dosiero de ĉiu ero, kiun la lokindikoj nomas: " + "; ".join(line_texts(rows_)))
-                                                      if a.page else "; ".join(f"`{x}`" for x in texts)))
+                                                      if a.page else "; ".join(f"`{x}`" for x in texts))
+            + item_date_notes(rows_))   # DR1 (e): the items' own dates, where noted
         print(f"wrote {os.path.relpath(ip, ROOT)} and {os.path.relpath(bp, ROOT)} ({len(rows_)} lines)")
         print(f"the reader's prompt (file-reader): UNDATED-{a.source}-{t}. Read the brief at {bp} (the part after the line «---») "
               f"and do exactly what it says. Read tool only. Your report is your final message, ending with the line «Fino: N linioj.»")
@@ -446,7 +479,10 @@ def apply(a):
     ret = open(a.ret or os.path.join(D, f"undated-return-{a.tag}.md"), encoding="utf-8").read()
     # «N1.» as well as «1.» (2026-10-25, La Ondo's part 18: a reader numbered its items «N1.», and none was read)
     # and a bare «N.» (OGE's part 4, the same day): numbered by its order in the return
-    found = re.findall(r"^\s*N?(\d*)\.\s+(\S+?):(\d+)\s*\|\s*(DATO|RESTU|PAĜO)\s*\|\s*([^|\n]*?)\s*\|\s*([^|\n]*?)\s*\|\s*(.*)$", ret, re.M)
+    # «1\\. …», the point escaped, is a line too (2026-12-24: a whole return of 14 lines was passed over without a word)
+    found = re.findall(r"^\s*N?(\d*)\\?\.\s+(\S+?):(\d+)\s*\|\s*(DATO|RESTU|PAĜO)\s*\|\s*([^|\n]*?)\s*\|\s*([^|\n]*?)\s*\|\s*(.*)$", ret, re.M)
+    said = re.findall(r"Fino: (\d+) linioj", ret)
+    if said and abs(int(said[-1]) - len(found)) > 2: print(f"  WARNING: the return says {said[-1]} lines, {len(found)} are read")
     items = [((x[0] or str(i)),) + tuple(x[1:]) for i, x in enumerate(found, 1) if x[1] == own]
     skip = {int(x) for x in (a.skip or "").split(",") if x.strip()}
     keep = {int(x) for x in (a.keep or "").split(",") if x.strip()}
@@ -484,6 +520,12 @@ def apply(a):
             value, why = "[sen dato]", f"the date in words «{wd.group(1) if wd else '?'}» left undated: {why}"
             keptrows.append([loc, anchor, r[2], verdict, why, a.tag])   # not asked again once undated
         value = sets.get(n, value).strip()
+        # The plan's mark (2026-12-13, Ezri): the dowse wrote «☞» on a line whose act the source plans; the undated
+        # reader converts the date words and does not judge whether the plan was carried out, so a date it gives
+        # keeps the mark (33 of 33 dated plans had lost it in the passes 2026-12-13c2930 and c30z)
+        dm = re.match(r"^- \$\$\$ .+? \$\$\$(?: *\([^)]{1,60}\))? \*\*([^*]+)\*\*", r[3])
+        if dm and date_vocab.PLANNED in dm.group(1) and date_vocab.PLANNED not in value and not value.startswith("["):
+            value += date_vocab.PLANNED; print(f"  ☞ kept: item {n} ({value})")
         try: d = date_vocab.parse(value)
         except ValueError: hand.append((n, f"«{value}» is outside the date vocabulary")); continue
         if d.kind == "none" and not words_restu: hand.append((n, "DATO with «[sen dato]»")); continue
@@ -494,6 +536,10 @@ def apply(a):
             words = re.sub(r"^\([^)]*\)\s*", "", fact).split()
             for k in (8, 12, 16):
                 p = " ".join(words[:k])
+                if len(hits(loc, p)) == 1: key = p; break
+            # then its last words (2026-12-13, Ezri: Literatura Foiro's course list, lines alike but for a name near the end)
+            for k in (8, 12) if not key else ():
+                p = " ".join(words[-k:])
                 if len(hits(loc, p)) == 1: key = p; break
         if not key: hand.append((n, f"no phrase singles the line out at «{loc}»")); continue
         if (loc, key) in have: print(f"  already in DECISIONS: item {n}"); continue
@@ -555,6 +601,7 @@ def main():
     o.add_argument("--list", required=True); o.add_argument("--out")
     pl = sub.add_parser("pool", help="the inputs of one tag in every source pooled into parts of at most --max lines (2026-10-27)")
     pl.add_argument("tag"); pl.add_argument("--out", required=True); pl.add_argument("--max", type=int, default=60); pl.add_argument("--page", action="store_true"); pl.add_argument("--vision", action="store_true", help="the parts carry the vision preface (inputs written by prep --vision)")
+    pl.add_argument("--sources", help="only these sources' inputs, comma-separated (the harvest chain's pooled route, 2026-12-20)")
     pa = sub.add_parser("apply-pooled", help="each pooled part's return applied source by source")
     pa.add_argument("out"); pa.add_argument("--write", action="store_true")
     a = ap.parse_args()

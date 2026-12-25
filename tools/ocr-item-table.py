@@ -253,6 +253,15 @@ BPEAPE = [
     (r"^libera_penso_1912", 8810, "Libera Penso", "the Internacia Societo Esperantista de Liberpensuloj's monthly, Mar 1912–Dec 1913; file 1912 nos. 1–2 (the Flemish wiki's scan)"),
     (r"^Lingvo Libro LM ", 9011, "Lingvo-Libro", "Budapest, the AELA's quarterly, a free supplement to Literatura Mondo, Jan 1934–1938; file 1934"),
     (r"^Norvega-Esperantisto-1969-", 10187, "Norvega Esperantisto", "Kristiania/Oslo, the Norvega Esperantista Ligo's organ, first series 1910–1914, later series from 1923; files 1969 (a later series)"),
+    # cupel36 (signed 2026-12-25 14:00; Miles, against bpeape-entries.tsv: the entry's place and years against the files')
+    (r"^ANNO_e2w_", 8547, "Kuracisto", "Warszawa, the T.E.K.A.'s monthly, Oct 1912–June 1914, ed. Ludwik Chybczyński; files 1912–1914 (ANNO)"),
+    (r"^ANNO_e3x_", 10326, "Nova Sento", "Bilbao, the monthly of the Basque Esperantists, from July 1909, 31 numbers; files 1909–1912 (ANNO); not the other journals of the name (n-roj 10327–10333)"),
+    (r"^ANNO_e3y_", 11637, "Revuo de Esperanta Psikistaro", "Antwerpen and Waltwilder par Bilsen, ed. A. Stas, 1913, 2 numbers; both on file (ANNO)"),
+    (r"^ANNO_e2y_", 12434, "La Stelo de l’ Oriento", "Calcutta, the Esperanto Society of India, June 1907–May 1908, five numbers; files 1907 and 1908 (ANNO)"),
+    (r"^NormandaStelo_", 10179, "Normanda Stelo", "Rouen, the Federation Esperantiste Normande's bilingual monthly, Nov 1908–1914; files 1912–1914 (BitArkivo); not n-ro 10180, the circular of 1973–1977"),
+    # cupel34a (signed 2026-12-24 04:15; Miles, against bpeape-entries.tsv)
+    (r"^norvega-esperantisto-", 10187, "Norvega Esperantisto", "Kristiania/Oslo: the first series, 1910–1914, whole, and pages cut from issues of 1924–2025, the National Library of Norway's scans (nb.no)"),
+    (r"^FrancaEsperantisto_19(08|10)_bpt6k\w+\.part$", 4818, "Franca Esperantisto", "Paris, first series Dec 1908–Dec 1912: the green covers of 1908 and 1910, cut from Gallica's volumes"),
     (r"^Por Francujo, per Esperanto$", 11003, "Por Francujo, per Esperanto", "somewhere in France, from 1915, a leaflet, about 10 numbers; not n-ro 2867, the committee's reports"),
     (r"^Sago \(La\) \(Rusa\)", 11851, "La Sago", "Saratov, G. K. Davidov's Russian-language propaganda review, 1913–1914, 6 numbers; file 1914 nos. 2–3"),
     (r"^TutmondaJarlibro_", 13128, "Tutmonda Jarlibro Esperantista", "Paris (Hachette), first series 1904–1910, the entry naming the later volumes (1913–1914 «Esperantista Dokumentaro»); files 1912 and 1913 (Gallica)"),
@@ -276,6 +285,25 @@ BPEAPE = [
     (r"^Sekcio C - Oficiala Gazeto 1\. Fundamentaj dokumentoj pri la oficiala gazeto", 4878, "Fundamentaj dokumentoj pri la Oficiala Gazeto Esperantista kaj la Esperantista Centra Oficejo", "Esperantista Centra Oficejo, Paris 1909, 12–14 p.; file Sekcio C 1"),
     (r"^Sekcio D - Generalajoj [12]\.? Fundamentaj dokumentoj pri la [Oo]ficialaj [Ii]nstitucioj de esperanto 191[34]$", 4879, "Fundamentaj dokumentoj pri la oficialaj institucioj de Esperanto", "Esperantista Centra Oficejo, Paris 1913–1914, Kajeroj 22 (45 p.) and 24 (48 p.); files Sekcio D 1 (Aŭgusto 1913) and D 2 (1914)"),
     (r"^Statistika parto \(a\) Esperantista Societaro", 3269, "Esperantista Societaro (Konsulejoj, societoj kaj gazetoj)", "Esperantista Dokumentaro, statistika parto, Paris 1906–1908, four editions; files the 1st (to 30 June 1906, Kajero dua) and the 3rd (to 30 June 1907, Kajero kvina)"),
+    # cupel30 (signed 2026-12-12 10:06; Miles 2026-12-12 11:4x, against bpeape-entries.tsv: entry 9057, «Literatura Foiro.
+    # Kultura revuo en esperanto. Organo de la esperanta PEN-Centro», Milano, July 1970–2007 by the entry; the covers read
+    # at the C9 sort and G5 carry the same masthead and the PEN-centro line to 2024)
+    # cupel29 (signed 2026-12-10, re-signed 2026-12-12; Miles 2026-12-12 12:2x, the editor asked for work on the
+    # periodicals of cupel 29 to continue, against bpeape-entries.tsv and each file's first page)
+    (r"^LiteraturaMondo_(192[2-6]|193[1-8]|194[7-9])_n\d", 9065, "Literatura Mondo", "Budapest; the first series Oct 1922–Apr 1926, the second Jan 1931–1938, the third 1947–1949; files 1923, 1931, 1932"),
+    (r"^LaGazeto_(198[5-9]|199\d|200\d)_n\d", 4999, "La Gazeto", "Metz, MFKA, 1985–2009, Eugène de Zilah editor; file 1987 n-ro 11, its contents page names de Zilah"),
+    (r"^ANNO_e4f_19(2[3-9]|3\d)0005$|^1303708A_1-30$", 7168, "Jarlibro de la Lingva Komitato kaj de ĝia Akademio", "Paris; the first series 1923–1926 (Cart), the second 1928–1939, 1927 as «Jarlibro 1927 de la Lingva Komitato»; files 1923 (ÖNB 1303708-A) and 1926–1938 (ANNO e4f)"),
+    (r"^litova-stelo-2008-\d$", 9083, "Litova Stelo", "the Lithuanian Esperanto Association's organ, Kaunas; the entry's last series 1991–2007, the files of 2008 its continuation (masthead «Litova Stelo / Lietuvos Žvaigždė» on PDF 1)"),
+    (r"^LF_(19[789]\d|20[0-2]\d)_n\d", 9057, "Literatura Foiro", "Milano, from July 1970, the PEN-centro's organ (the entry to 2007; the files' covers keep the masthead and the organ line to 2024); files 1971–2025"),
+    # cupel 32 (signed 2026-12-14 22:52; Miles 23:0x, against bpeape-entries.tsv and each file's first pages, the files
+    # from the Catholic University of Lublin)
+    (r"^UEA-Jarlibro-1920$", 7121, "Jarlibro (UEA)", "Genève, the 1920 volume alone (sent to the members in September 1920); file 1920"),
+    # cupel 33a (signed 2026-12-17 10:03; Miles 10:2x, against bpeape-entries.tsv 7131 and the covers read at C9 and
+    # C11, «Esperanto / JARLIBRO / 1958 / UNUA PARTO / Universala Esperanto-Asocio»; Lublin's copies)
+    # cupel 33b (signed 2026-12-21; Miles 2026-12-22, each volume's title page read): part II of 1947–1964 and both parts of
+    # 1965–1974, the same series (BPEAPE's second begins in 1976); 1946 part II is the IEL's (TITLE_BY_ITEM, OUTSIDE)
+    (r"^UEA-Jarlibro-(194[7-9]|19[56]\d|197[0-4])(-II?)?$", 7131, "Jarlibro (UEA)", "the first series from 1947 (BPEAPE: «Unua serio: 1947* -?», red. C.C. Goldsmith, «Dua serio: 1976-2009»); in two parts a year («Unua parto», «Dua parto»), 1953 in one; files 1947–1974"),
+    (r"^UEA-Jarlibro-1938$", 7168, "Jarlibro de la Lingva Komitato kaj de ĝia Akademio", "Lublin's copy of 1938, filed by Lublin as «UEA-Jarlibro-1938»: its title page and contents are the Lingva Komitato's; a second copy of ANNO_e4f_19380005 (ocr/runs/OCR-COPY-ALIGN-2026-12-14-lk-jarlibro-1938.md)"),
 ]
 
 # Outside BPEAPE: the editor ruled on 2026-10-08 11:5x that Helvetia is Occidental, and that Ido, Novial and Occidental
@@ -283,7 +311,20 @@ BPEAPE = [
 # language (its first) if Ido, Occidental or Novial. Not the language table alone: it reads Mondo (Stockholm, Ido) as
 # Esperanto. The column then says «none: <why>», so a search for «none:» finds them all.
 OUTSIDE = [
-    (r"^ANNO_e1e_", "Occidental (Helvetia: masthead «HELVETIA», 1932; decided by the editor, 2026-10-08)"),
+    # the general press and other journals cited in hand lines (Miles, 2026-12-24)
+    (r"^reports-of-patent-cases-", "law reports (Reports of Patent, Design, and Trade Mark Cases, the Patent Office, London; running heads)"),
+    (r"^review-of-reviews-1906-", "the general press (The Review of Reviews, London, W. T. Stead's monthly; running heads and the page itself)"),
+    (r"^wakuuttaja-1910-", "a trade journal (Wakuuttaja, Helsinki, of the insurance business; running head)"),
+    (r"^finsk-tidskrift-1888-", "a general review (Finsk Tidskrift, Helsinki, 1888; the signature line on p. 385)"),
+    # cupel34a (signed 2026-12-24 04:15): pages cut from journals that are not the movement's, each for one person or one article
+    (r"^annales-societe-academique-nantes-", "a learned society's annals (Annales de la Société Académique de Nantes et du Département de la Loire-Inférieure, 1905–1906; title page)"),
+    (r"^revista-de-ciencias-lima-", "a scientific journal (Revista de Ciencias, Lima, 1903–1904: Villarreal's course of Esperanto among it)"),
+    (r"^revista-instituto-estudios-alicantinos-", "a regional studies journal (Revista del Instituto de Estudios Alicantinos, no. 32, 1981; title page)"),
+    (r"^teosoficheskoe-obozrenie-", "a theosophical journal (Теософическое обозрение, St Petersburg, 1907–1908; title page)"),
+    (r"^genealogysk-jierboek-", "a genealogical yearbook (Genealogysk Jierboek, 1957, of the Fryske Akademy's Genealogysk Wurkforbân)"),
+    (r"^tolnamegyei-kozlony-", "the general press (Tolnamegyei Közlöny, a Hungarian county weekly, 19 Feb 1903, by its running head)"),
+    (r"^wallon-esperanto-stenographie-1928$", "a shorthand journal (Deutsche Stenographen-Zeitung 43, 1928, by de.wikisource's file names)"),
+    (r"^ANNO_e1e_", "Occidental (Helvetia: masthead «HELVETIA», 1932; the editor 2026-10-08)"),
     (r"^mondo\d{4}$", "Ido (Mondo, Stockholm: page 1 of mondo1912, «revuo por la linguo internaciona Ido»)"),
     (r"^ido\.\d{4}", "Ido (the title)"),
     (r"^Ido_Saluto_", "Ido (the title)"),
@@ -310,6 +351,13 @@ OUTSIDE = [
     # «none: Ido»; the card is Ido by cupel26a's C1 look (2026-11-30) and the vision reading vr68
     (r"^karte-von-otto-jespersen-an-karl-janotta-1914-onb11339e48$", "Ido (Jespersen's handwritten card to Janotta, 3 Oct. 1914: cupel26a's C1 look of 2026-11-30 and the vision reading vr68)"),
     (r"^Internacia_oficejo_por_tradukoj_en_esper numero [123]$", "Ido (the bulletins of Harold Tarry's Internacia Oficejo por Tradukoj en Esperanto kaj Ida Lingvo, «Esperanto reformita», Paris 1907, in French and Ido: n-o 1 the «Unesma Bulteno», Nov. 1907, with the «Comparaison de Gramatiko da IDO et ESPERANTO»; n-o 3 the «Triesma Bulteno»; C6.4.1's looks, sources/cupel-batch-27a/BATCH.md, and n-o 3's wrapper)"),
+    # cupel 31 (signed 2026-12-13 00:06), the general press as cut for Hachette (Ezri 00:12: Ezri described these
+    # items as cuttings from newspapers and not as runs of a single periodical; as cupel23's obituaries): each cutting from a different paper, French, Belgian, Swiss,
+    # German and others, the paper named on the agency's slip, not in the catalogue
+    (r"^onb-hachette-[0-9A-F]{8}-\d{4}$", "the general press (press clippings, 1898–1915, cut by the agencies for Hachette: the ÖNB's Hachette collection, sources/onb-hachette-1898-1915/CLIPPINGS.tsv)"),
+    # cupel 32 (signed 2026-12-14 22:52): the yearbooks BPEAPE does not name (Miles 23:0x, against bpeape-entries.tsv)
+    (r"^UEA-Jarlibro-19(2[1-9]|3[0-6])$", "the UEA yearbook 1921–1936, not named in BPEAPE («Jarlibro», from 1924 «Jarlibro de la Esperanto-Movado»): BPEAPE's entry 7121 is the 1920 volume alone, and no entry names the later volumes, cited only as sources («Jarlibro de UEA, 1926»)"),
+    (r"^iel-jarlibro-|^UEA-Jarlibro-1946-II$", "the IEL yearbook, not named in BPEAPE («Jarlibro de la Internacia Esperanto-Ligo»): BPEAPE's entry 7123 is the 1938 volume alone (Heronsgate), and no entry names 1937, 1939, 1945 or 1946"),
 ]
 LANG_OUTSIDE = {"ido": "Ido", "occidental": "Occidental", "novial": "Novial", "latino-sine-flexione": "Latino sine flexione"}
 # A TITLE FOR A RUN BPEAPE DOES NOT NAME (2026-10-24, the editor 22:2x on La Genizo's OSR page, its list of the signed
@@ -363,6 +411,9 @@ TITLE_BY_ITEM = [   # (2026-10-24 23:0x) the Volapük runs of cupel15–16 filed
     (r"^Vpel_nedaqnik_", "Vpel nedänik"), (r"^Vp_nolik_e_nepaletik_", "Volapükan nolik e nepaletik"),
     (r"^Nunal_1889_", "Nunal (Milano)"), (r"^Vp_Rivista_Milano_", "Volapük (Milano)"),
     (r"^Vp_Nogan_Pakamakluba_zenodik", "Nogan Pakamakluba zenodik Volapüka plo Täl (Milano)"), (r"^Nuqns_1896$", "Nüns (Graz)"),
+    # cupel 32 (signed 2026-12-14 22:52), outside BPEAPE: the titles off each file's title page or cover
+    (r"^UEA-Jarlibro-192[1-3]$", "Jarlibro (UEA)"), (r"^UEA-Jarlibro-1935$", "Jarlibro de la Esperanto-Movado (Suplemento al la eldono 1934)"),
+    (r"^UEA-Jarlibro-(192[4-9]|193[0-46])$", "Jarlibro de la Esperanto-Movado"), (r"^iel-jarlibro-|^UEA-Jarlibro-1946-II$", "Jarlibro de la Internacia Esperanto-Ligo"),
 ]
 # THE BOOKS' TITLES (the editor 2026-12-04 01:4x, of cupel26a's and cupel26b's
 # books, untitled until then). By the exact item name. Square brackets mark a title supplied, not read whole off the
@@ -465,6 +516,58 @@ _TITLES_EXACT = {
     "Международная_миссия_волапюка_1891".encode("utf-8").decode("latin-1"): "[Международная миссия всемирного языка] (1891)",
 }
 TITLE_BY_ITEM += [("^" + re.escape(k) + "$", v) for k, v in _TITLES_EXACT.items()]
+# cupel34a (signed 2026-12-24 04:15; Miles): each read off its title page, running head or the source's record
+TITLE_BY_ITEM += [("^" + re.escape(k) + "$", v) for k, v in (
+    ('englert-hodler-pacisma-sinteno-2020', 'Hector Hodler: Une posture pacifiste / Pacisma sinteno (Marine Englert, 2020)'),
+    ('richardson-shamrocks-on-the-tanana-2009', "Shamrocks on the Tanana: Richard Geoghegan's Alaska (David Richardson, 2009)"),
+    ('stevenson-steele-galerio-de-esperantistoj-en-australio-2022', 'Galerio de esperantistoj en Aŭstralio (Charles Stevenson kaj Katarina Steele, 2022)'),
+    ('ross-esperanto-en-australio-1985', 'Esperanto en Aŭstralio (1905–1985): historio de AEA (Ray Ross, 1985)'),
+    ('hoen-1939-dertig-jaren-katholieke-esperanto-beweging-nederland', 'Dertig jaren: historie van de Katholieke Esperanto-beweging in Nederland (Nico Hoen jr., 1939)'),
+    ('lloyd-esperanto-language-practically-considered-1904', 'The Esperanto Language, Practically Considered and Described (R. J. Lloyd, 1904)'),
+    ('talmey-auxiliary-language-question-1938', 'The Auxiliary Language Question (Max Talmey; reprinted from The Modern Language Journal XXIII, no. 3, December 1938)'),
+    ('wallon-esperanto-stenographie-1928', 'Zur Geschichte der Esperanto-Stenographie (K. Wallon; Deutsche Stenographen-Zeitung 43, 1928, pp. 196–200, 230–231)'),
+    ('personalidad-obra-federico-villarreal.part', 'La personalidad y la obra de Federico Villarreal'),
+    ('annales-societe-academique-nantes-1905-1906.part', 'Annales de la Société Académique de Nantes et du Département de la Loire-Inférieure (1905–1906)'),
+    ('revista-de-ciencias-lima-1903-1904.part', 'Revista de Ciencias (Lima, 1903–1904)'),
+    ('revista-instituto-estudios-alicantinos-32-1981.part', 'Revista del Instituto de Estudios Alicantinos 32 (1981): Fernando Rodríguez de la Torre, «Vida y obra de Vicente Inglada Ors (1879-1949)»'),
+    ('teosoficheskoe-obozrenie-1907-1908.part', 'Теософическое обозрение (1907–1908)'),
+    ('genealogysk-jierboek-1957.part', 'Genealogysk Jierboek (1957)'),
+    ('tolnamegyei-kozlony-1903-02-19-p3', 'Tolnamegyei Közlöny (1903-02-19)'),
+)]
+# cupel35 (signed 2026-12-24 17:59; Miles): each as the editor signed its siglum (SIGLA-REVIEW-2026-12-24-ezri-cupel35.md), read off the scans
+TITLE_BY_ITEM += [("^" + re.escape(k) + "$", v) for k, v in (
+    ('ludovikito-la-franca-periodo', 'La franca periodo de Esperanto kaj Louis de Beaufront (PVZ, kajero 6-bis; Ludovikito, 1988)'),
+    ('ludovikito-leteroj-de-sebert', 'Leteroj de Sebert al Ludoviko: detala raporto pri la Delegacia afero (PVZ, kromkajero 6; Ludovikito, 1990)'),
+    ('ludovikito-kial-ludoviko-abdikis', 'Kial Ludoviko abdikis? Leteroj de Sebert al Ludoviko (2) (PVZ, kromkajero 7; Ludovikito, 1990)'),
+    ('ludovikito-postrikolto-de-ludovikajhoj', 'Postrikolto de ludovikaĵoj (PVZ, kajero 10; Ludovikito, 1985)'),
+    ('ludovikito-preparado-de-la-bulonja-kongreso', 'La preparado de la bulonja kongreso: laŭ korespondaĵoj ĉirkaŭ Michaux (Ludovikito; the disc Nove elfositaj 4 dokumentoj, 1, 2011)'),
+    ('ludovikito-carlo-bourlet-kaj-la-revuo', 'Carlo Bourlet kaj la revuo (Ludovikito, 1992; the disc Nove elfositaj 4 dokumentoj, 2)'),
+    ('ludovikito-1917-forpasis-nia-majstro', '1917, forpasis nia majstro (Ludovikito, 1991; the disc Nove elfositaj 4 dokumentoj, 3)'),
+    ('ludovikito-dummilitaj-esperoj', 'Dummilitaj esperoj (Ludovikito, 1991; the disc Nove elfositaj 4 dokumentoj, 4)'),
+    ('novobilsky-francisko-valdomiro-lorenz-2017', 'Francisko Valdomiro Lorenz: Atesto pri la vivo kaj verko de eksterordinara homo (Vlastimil Novobilský, 2017)'),
+    ('banet-fornalowa-antoni-grabowski', 'Antoni Grabowski: eminenta Esperanto-aganto (Zofia Banet-Fornalowa, 2nd edition, 2002)'),
+    ('chippindale-pado-al-paradizo-2018', 'Pado al Paradizo: Clarence Bicknell kaj la Valo de la Mirindaĵoj (Christopher Chippindale, 2018)'),
+    ('hoen-emile-peltier', 'Emile Peltier, apostolo de katolika esperantismo (N. G. Hoen, 1963)'),
+    ('glueck-el-la-klasika-periodo-1937', 'El la klasika periodo de Esperanto (Grabowski kaj Kabe) (Julius Glück, 1937)'),
+    ('antoine-theophile-cart-1998', 'Antoine Théophile Cart, 1855–1931 (Daniel Pradeau and others, 1998)'),
+    ('emanuelsson-valdemar-langlet-1999', 'Valdemar Langlet – en glömd hjälte? (Agneta Emanuelsson, 3rd edition, 2002)'),
+    ('szilagyi-paulo-lengyel-1988.part', 'Paŭlo Lengyel: esperantista presisto, ĵurnalisto, akademiano (Mihály Szilágyi, 1988; the Esperanto part)'),
+)]
+# pages read by eye for hand lines (Miles, 2026-12-24): the editor's photographs, and what a correspondent sent
+TITLE_BY_ITEM += [("^" + re.escape(k) + "$", v) for k, v in (
+    ('review-of-reviews-1906-03', 'The Review of Reviews (London), March 1906'),
+    ('review-of-reviews-1906-04', 'The Review of Reviews (London), April 1906'),
+    ('review-of-reviews-1906-05', 'The Review of Reviews (London), May 1906'),
+    ('wakuuttaja-1910-n5-6', 'Wakuuttaja (Helsinki), 1910, nos. 5–6'),
+    ('wakuuttaja-1910-n11-12', 'Wakuuttaja (Helsinki), 1910, nos. 11–12'),
+    ('finsk-tidskrift-1888-1', 'Finsk Tidskrift (Helsinki), 1888, first half'),
+    ('geni-gustafsson-fredrik-wilhelm', 'Geni: Fredrik Wilhelm Gustafsson (1860–1910)'),
+    ('geni-gustafsson-per-wilhelm', 'Geni: Per Wilhelm Gustafsson (1897–1918)'),
+    ('reports-of-patent-cases-1894-v11', 'Reports of Patent, Design, and Trade Mark Cases 11 (London, 1894)'),
+    ('reports-of-patent-cases-1898-v15', 'Reports of Patent, Design, and Trade Mark Cases 15 (London, 1898)'),
+    ('reports-of-patent-cases-1900-v17', 'Reports of Patent, Design, and Trade Mark Cases 17 (London, 1900)'),
+    ('mitcham-tandem-hoveler', "Mitcham History Notes: Fry's Metal Foundries, Ltd."),
+)]
 
 # ORIGIN (as the proposal on citable hits asks, an internal record, 2026-10-08, not published: the source's own names,
 # not only ours): where a file came from, only as a record states it.
@@ -638,6 +741,48 @@ KEY_PINNED_PREFIX = [
     (r"^\d\d(-\d\d)?_(COUVERTURE|ENCYC?L|ANTOL)", "kunzli-2006-"),
 ]
 
+# cupel 29's scan half (Miles, 2026-12-10, for its dowse that night): the LK yearbooks by their year (ÖNB ANNO-Plus e4f;
+# Cart's 1923 by its ÖNB number), the two Laboro issues by title, the downloaded books by author and title (the rule's
+# key would carry the download's hash and library name)
+KEY_PINNED.update({f"ANNO_e4f_{y}0005": f"lk-jarlibro-{y}-anno-e4f" for y in (1926, 1927, 1928, 1929, 1930, 1931, 1932, 1934, 1935, 1938)})
+# cupel 32 (Miles 2026-12-14 23:0x): Lublin filed the Lingva Komitato's yearbook of 1938 as «UEA-Jarlibro-1938»; keyed by
+# what it is, beside the ANNO copy (a second copy, ocr/runs/OCR-COPY-ALIGN-2026-12-14-lk-jarlibro-1938.md)
+KEY_PINNED.update({"UEA-Jarlibro-1938": "lk-jarlibro-1938-kul"})
+# cupel 33b (Miles 2026-12-22): Lublin filed the IEL's yearbook of 1946, part II («de la Internacia Esperanto-Ligo / 1946 /
+# DUA PARTO», Heronsgate), as «UEA-Jarlibro-1946-II»; keyed by what it is, beside iel-jarlibro-1946-i
+KEY_PINNED.update({"UEA-Jarlibro-1946-II": "iel-jarlibro-1946-ii"})
+KEY_PINNED.update({
+    "1303708A_1-30": "lk-jarlibro-1923-cart-onb-1303708a",
+    "370128062-Laboro16": "laboro-madrid-16", "370129393-Laboro19": "laboro-madrid-19",
+    "Albert Saint-Martin _ militant d'avant-garde (1865-1947) _ -- Larivière, Claude , 1948- -- Collection Luttes ouvrières, Laval, Québec, tirage de -- isbn13 9782890350069 -- 103add48bf38fb9783171df34582675b -- Anna’s Archive": "lariviere-albert-saint-martin",
+    "Edmond Privat A Forgotten Friend Of India -- P_ C_ Roy Chaudhury -- 1976 -- Navajivan Publishing House -- 514d0b4a94bacd9d080f411f7ff967f6 -- Anna’s Archive": "roy-chaudhury-privat-forgotten-friend-of-india-1976",
+    "Marvels _ the life of Clarence Bicknell _ botanist, -- Lester, Valerie Browne, 1939- author -- Kibworth Beauchamp, 2018 -- Kibworth Beauchamp _ -- isbn13 9781789014945 -- 21f28c3726d18b653721c8d8cfabc416 -- Anna’s Archive": "lester-marvels-bicknell-2018",
+    "Reign of terror _ the Budapest memoirs of Valdemar Langlet -- Langlet, Valdemar, 1872-1960; Translation of_ Langlet, -- Open Road Integrated Media, -- isbn13 9781620878095 -- 2110962e1a254eda1f54ffaeb69f224c -- Anna’s Archive": "langlet-reign-of-terror",
+    "The Clash of Loyalties -- Edmond Privat -- 1949 -- a3a755cef0ea7c822d0e172a30d5c0f5 -- Anna’s Archive": "privat-clash-of-loyalties-1949",
+})
+# cupel 30 (Miles, 2026-12-12, at its item table): Literatura Foiro's issues, named LF_<year>_n<number>_<months>; the
+# rule's key would begin «lf-», which does not name the work (as «LM_1931-07c» → «literatura-mondo-1931-07c» above)
+KEY_PINNED.update({s: "literatura-foiro-" + s[3:].lower().replace("_", "-") for s in (
+    "LF_1971_n006_apr", "LF_1971_n007-008_jun-aug", "LF_1976_n036_apr", "LF_1976_n037-038_jun-aug",
+    "LF_1976_n040_dec", "LF_1977_n041_feb", "LF_1977_n043-044_jun-aug", "LF_1977_n046_dec", "LF_1978_n047_feb",
+    "LF_1979_n054_apr", "LF_1979_n058_dec", "LF_1980_n059_feb", "LF_1980_n060_apr", "LF_1980_n062_aug",
+    "LF_1980_n064_dec", "LF_1982_n073_jun", "LF_1983_n077_feb", "LF_1986_n095_feb", "LF_1986_n097_jun",
+    "LF_1988_n112_apr", "LF_1989_n121_okt", "LF_1990_n124_apr", "LF_1990_n125_jun", "LF_1993_n144_aug",
+    "LF_1993_n146_dec", "LF_1994_n151_okt", "LF_1995_n153_feb", "LF_1996_n160_apr", "LF_1997_n166_apr",
+    "LF_1998_n171_feb", "LF_1998_n175_okt", "LF_1999_n177_feb", "LF_1999_n179_jun", "LF_1999_n180_aug",
+    "LF_2000_n183_feb", "LF_2001_n190_apr", "LF_2002_n195_feb", "LF_2003_n203_jun", "LF_2004_n208_apr",
+    "LF_2004_n210_aug", "LF_2005_n213_feb", "LF_2005_n214_apr", "LF_2006_n223_okt", "LF_2007_n225_feb",
+    "LF_2007_n226_apr", "LF_2007_n227_jun", "LF_2007_n228_aug", "LF_2007_n229_okt", "LF_2007_n230_dec",
+    "LF_2008_n231_feb", "LF_2008_n233_jun", "LF_2009_n238_apr", "LF_2009_n239_jun", "LF_2009_n240_aug",
+    "LF_2010_n245_jun", "LF_2010_n248_dec", "LF_2011_n251_jun", "LF_2011_n252_aug", "LF_2011_n254_dec",
+    "LF_2012_n255_feb", "LF_2012_n257_jun", "LF_2012_n258_aug", "LF_2012_n260_dec", "LF_2013_n265_okt",
+    "LF_2013_n266_dec", "LF_2014_n269_jun", "LF_2015_n273_feb", "LF_2015_n274_apr", "LF_2015_n276_aug",
+    "LF_2015_n277_okt", "LF_2016_n279_feb", "LF_2016_n283_okt", "LF_2016_n284_dec", "LF_2017_n286_apr",
+    "LF_2017_n287_jun", "LF_2017_n288_aug", "LF_2017_n290_dec", "LF_2018_n291_feb", "LF_2018_n292_apr",
+    "LF_2018_n293_jun", "LF_2018_n294_aug", "LF_2019_n299_jun", "LF_2019_n300_aug", "LF_2020_n304_apr",
+    "LF_2020_n306_aug", "LF_2021_n309_feb", "LF_2021_n311_jun", "LF_2021_n314_dec", "LF_2022_n318_aug",
+    "LF_2024_n328_apr", "LF_2024_n331_okt", "LF_2025_n336_aug")})
+
 
 def slug(stem):
     import unicodedata
@@ -651,6 +796,51 @@ def slug(stem):
         import hashlib
         s = "item-" + hashlib.sha1(stem.encode("utf-8")).hexdigest()[:8]
     return s
+
+
+# CUPEL 31, THE ÖNB HACHETTE PRESS CLIPPINGS (2026-12-13, Miles; Ezri 00:12: the editor wants cupel 31's item table done
+# first). 471 newspaper cuttings, one image each, named onb-hachette-<ÖNB object>-<page>; the ÖNB catalogue's record of
+# each is sources/onb-hachette-1898-1915/CLIPPINGS.tsv (object, page, AC, Mappe, date «dd.mm.yyyy», title, author,
+# stems, viewer). From it: the KEY, «hachette-<yyyy-mm-dd>-<the catalogue title's first six words>-onb-<object>-<page>»
+# (no date where the catalogue gives none: the two cuttings without one, 13192704-0028 and 131866F5-0079, are not
+# dated here until the editor rules); the title, the catalogue's, in its own language; the year, month, day and date;
+# the origin (AC number, folder, viewer). Not a periodical: OUTSIDE below, «none: press clippings».
+HACHETTE = {}
+_hp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "published", "heterophony-resources", "geniza",
+                   "sources", "onb-hachette-1898-1915", "CLIPPINGS.tsv")
+if os.path.exists(_hp):
+    import csv as _csv
+    for _r in _csv.DictReader(open(_hp, encoding="utf-8"), delimiter="\t"):
+        HACHETTE[f"onb-hachette-{_r['object']}-{int(_r['page']):04d}"] = _r
+# THE CATALOGUE'S DATE CORRECTED BY THE PAGE (2026-12-13, Miles, vr84; Ezri's CATALOGUE-DATES-DOUBTED-2026-12-13.md):
+# dowse/onb-hachette-1898-1915/CATALOGUE-DATE-FIXES.tsv (item, the catalogue's date, the date taken, the ground). The
+# table's year, month, day and date take the fix, the notes the catalogue's; the KEY keeps the catalogue's (never changed)
+HACHETTE_FIX = {}
+_hf = os.path.join(os.path.dirname(_hp), "..", "..", "dowse", "onb-hachette-1898-1915", "CATALOGUE-DATE-FIXES.tsv")
+if os.path.exists(_hf):
+    for _l in open(_hf, encoding="utf-8"):
+        if _l.startswith("#") or _l.startswith("item\t") or not _l.strip(): continue
+        _x = _l.rstrip("\n").split("\t")
+        if _x[0] in HACHETTE and HACHETTE[_x[0]]["date"].strip() != _x[1]:
+            sys.exit(f"refusing: CATALOGUE-DATE-FIXES.tsv gives {_x[0]} the catalogue date {_x[1]}, CLIPPINGS.tsv {HACHETTE[_x[0]]['date']}")
+        HACHETTE_FIX[_x[0]] = (_x[1], _x[2], _x[3] if len(_x) > 3 else "")
+def hachette_date(r):
+    """the catalogue's full date «dd.mm.yyyy» (the key's; a month alone or a span gives the key no date: the keys were
+    assigned so, 2026-12-13 00:15, and a key is never changed)."""
+    m = re.fullmatch(r"(\d{1,2})\.(\d{1,2})\.(\d{4})", (r.get("date") or "").strip())
+    return (m.group(3), int(m.group(2)), int(m.group(1))) if m else None
+def hachette_ymd(r):
+    """the table's year, month and day from the catalogue: «dd.mm.yyyy»; «??.mm.yyyy» (the month only: 6 of the 471);
+    «dd.mm.yyyy-dd.mm.yyyy» (two days: the first, the span in the notes); none (13192704-0028, 131866F5-0079)."""
+    s = (r.get("date") or "").strip()
+    m = re.fullmatch(r"(\d{1,2}|\?\?)\.(\d{1,2})\.(\d{4})(?:-(\d{1,2})\.(\d{1,2})\.(\d{4}))?", s)
+    if not m: return None
+    return (m.group(3), int(m.group(2)), None if m.group(1) == "??" else int(m.group(1)), s if m.group(4) else "")
+def hachette_key(r):
+    d = hachette_date(r)
+    words = "-".join(slug(r["title"]).split("-")[:6])
+    return (f"hachette-{d[0]}-{d[1]:02d}-{d[2]:02d}-" if d else "hachette-") + f"{words}-onb-{r['object'].lower()}-{int(r['page']):04d}"
+# the keys pinned at main()'s start (slug() needs CYR, defined further down)
 
 
 def read_keys():
@@ -703,6 +893,8 @@ ANNO_TITLES = {
     # cupel24b (signed 2026-11-21 11:49), by the mastheads read at its looks («Japana Esperantisto», the cover of 1908
     # n-o 1 by vision, 1916 n-o 5 at the G1 sort)
     "e7q": "japana-esperantisto",
+    # cupel36 (signed 2026-12-25 14:00), by the covers and mastheads seen at its C1 and C6 looks
+    "e2w": "kuracisto", "e3x": "nova-sento", "e3y": "revuo-de-esperanta-psikistaro", "e2y": "la-stelo-de-l-oriento",
 }
 # By the folder the PDF is in (relative to geniza/sources/): the work all its files belong to.
 FOLDER_PREFIX = {
@@ -735,8 +927,9 @@ KEY_PINNED.update({
     "KK_1912_Krakovo_KongresaBulteno_n1-5": "kongresa-bulteno-1912-krakow-n1-5",
     "KK_1913_kongresagazeto_n01-06": "oficiala-kongresa-gazeto-1913-bern-n01-06",
     "KK_1914_Gazeto_n1-8": "gazeto-de-la-deka-kongreso-1914-paris-n1-8",
-    "Lo-328demo": "la-ondo-de-esperanto-328-demo",        # La Ondo de Esperanto, a demo issue
-    "UN_75jara": "kunzli-2020-un-75-jara",                # p. 1: «UN 75-jara … De Andreas Künzli»; the UN's 75th year, 2020
+    "Lo-328demo": "la-ondo-de-esperanto-328-demo",        # sources/la-ondo-route-2026-09-21/: La Ondo de Esperanto, a demo issue
+    "ANNO_e3x_19100117.part": "nova-sento-1910-anno-0117-part",   # cupel36: Nova Sento no. 17 (Nov 1910), pp. 259–262 alone (PDF 7–10 of the issue), missing in the copy held
+    "UN_75jara": "kunzli-2020-un-75-jara",               # p. 1: «UN 75-jara … De Andreas Künzli»; the UN's 75th year, 2020
     # cupel19c (signed 2026-10-31): the ÖNB address lists fetched by IIIF, by their title pages (sources/_INVENTORY.md,
     # «Nuva adresaro dokumentizita» and «Four Esperanto address lists of the period»)
     "130388DF_iiif_1-14": "nuva-adresaro-dokumentizita-1-1909-11-onb-130388df",   # folyo 1, November 1909 (Ido)
@@ -821,16 +1014,17 @@ CITATIONS = {
     # title page and imprint, PDF pp. 1–3 (OCR): «Editerio Sudo Espinho, Portugal duesma edituro decembro 2018»;
     # «Unesma edituro: novembro di 2018 Duesma edituro: decembro di 2018»
     "Esperanto ed Ido_diferanta voyi adsur Parnaso": "Neves, Gonçalo. 2018. *Esperanto ed Ido: diferanta voyi adsur "
-        "Parnaso; komparanta studiuro pri la developeso di Esperanto ed Ido kom poeziala lingui*. 2nd ed. Espinho: Editerio Sudo.",
+        "Parnaso; komparanta studiuro pri la developeso di Esperanto ed Ido kom poeziala lingui*. 2-a eld. Espinho: Editerio Sudo.",
     # title page, PDF pp. 1–2 (OCR): «Reviziita, pliampleksigita kaj ĝisdatigita eldono Eldonejo Drako Espinho, Portugalio junio 2019»
     "Esperanto kaj Ido_malsamaj vojoj sur Parnason": "Neves, Gonçalo. 2019. *Esperanto kaj Ido: malsamaj vojoj sur "
-        "Parnason; kompara studo pri la disvolviĝo de Esperanto kaj Ido kiel poeziaj lingvoj*. Rev. and enl. ed. Espinho: Eldonejo Drako.",
+        "Parnason; kompara studo pri la disvolviĝo de Esperanto kaj Ido kiel poeziaj lingvoj*. Reviziita kaj pligrandigita eld. Espinho: Eldonejo Drako.",
     # the text's own head: «Artikolo reprodukita el "Franca Esperantisto" Junio 1998, n-ro 498, pp. 42-48»; what we hold
     # is the aleph.com.br reproduction in the Wayback Machine's capture of 3 May 2006, saved 2026-10-08
-    "jossinet-1998-beaufront": "Jossinet, Roland. 1998. “La franca savinto de Esperanto: Louis de Beaufront.” "
-        "*Franca Esperantisto*, no. 498 (June): 42–48. Reproduced at http://www.aleph.com.br/kce/historio-12-beaufront.htm; "
-        "archived 3 May 2006, http://web.archive.org/web/20060503145938/http://www.aleph.com.br/kce/historio-12-beaufront.htm; "
-        "saved 8 October 2026.",
+    # (sources/web-2026-10-08-neves-checks/README.md; the capture's URL there)
+    "jossinet-1998-beaufront": "Jossinet, Roland. 1998. «La franca savinto de Esperanto: Louis de Beaufront». "
+        "*Franca Esperantisto*, n-ro 498 (junio): 42–48. Reproduktita ĉe http://www.aleph.com.br/kce/historio-12-beaufront.htm; "
+        "arkivita la 3-an de majo 2006, http://web.archive.org/web/20060503145938/http://www.aleph.com.br/kce/historio-12-beaufront.htm; "
+        "konservita la 8-an de oktobro 2026.",
     # the transcription's header, from the book: «Krestomatio de Esperanta Literaturo: tekstoj, dataro, bibliografio,
     # vol. I (Budapest: Tankönyvkiadó, 1979)»
     "szerdahelyi-krestomatio-1979": "Szerdahelyi, István. 1979. *Krestomatio de Esperanta literaturo: tekstoj, dataro, "
@@ -847,21 +1041,21 @@ CITATIONS = {
     "ad80-grivesnes-recensement-1911": "Archives départementales de la Somme. Recensement de population, Grivesnes, 1911. https://archives.somme.fr/ark:/58483/f60j2wx9qtg8/313b135c-7028-4fa1-8718-22b81a17494a.",
     "ad80-grivesnes-recensement-1921": "Archives départementales de la Somme. Recensement de population, Grivesnes, 1921. https://archives.somme.fr/ark:/58483/65n7w4qz8ts9/1aa75318-3246-4c1d-b4d9-fe8ba5b14cca.",
     "ad80-grivesnes-recensement-1926": "Archives départementales de la Somme. Recensement de population, Grivesnes, 1926. https://archives.somme.fr/ark:/58483/tx2m3vk6ndrc/d529dd2f-ec4c-4445-8b3a-59954530a94b.",
-    "ad80-grivesnes-recensement-1931": "Archives départementales de la Somme. Recensement de population, Grivesnes, March 1931. https://archives.somme.fr/ark:/58483/9bts160lmxw2/27653d14-699d-482f-b0af-a8abee35ef86.",
+    "ad80-grivesnes-recensement-1931": "Archives départementales de la Somme. Recensement de population, Grivesnes, marto 1931. https://archives.somme.fr/ark:/58483/9bts160lmxw2/27653d14-699d-482f-b0af-a8abee35ef86.",
     "ad80-marestmontiers-recensement-1926": "Archives départementales de la Somme. Recensement de population, Marestmontiers, 1926. https://archives.somme.fr/ark:/58483/x0d1685ptgr7/b236e98e-c1ca-4742-99b6-582df14850b9.",
     "ad80-marestmontiers-recensement-1931": "Archives départementales de la Somme. Recensement de population, Marestmontiers, 1931. https://archives.somme.fr/ark:/58483/lsb1zrpdqn93/ba076f76-10be-4386-9c1d-7ae7f351bbe4.",
     "ad80-thezy-glimont-recensement-1926": "Archives départementales de la Somme. Recensement de population, Thézy-Glimont, 1926. https://archives.somme.fr/ark:/58483/8zdb7pk43mv5/ca9d59bf-dcdd-4ce8-805b-308900d668f0.",
     "ad80-thezy-glimont-recensement-1931": "Archives départementales de la Somme. Recensement de population, Thézy-Glimont, 1931. https://archives.somme.fr/ark:/58483/9rgsjqk4zv1l/764e1288-7c58-432a-8151-3d6d914fcf83.",
     # indexes of civil records, not the registers (the headers): the site and its page, as saved 2026-10-08
     # (no page title given in the headers: described, not titled)
-    "acte-de-naissance-fr-grivesnes-guerard": "Acte-de-naissance.fr. n.d. Index of births, Grivesnes. Accessed 8 October 2026. https://www.acte-de-naissance.fr/acte-de-naissance-grivesnes.",
-    "acte-deces-fr-famille-guerard": "Acte-deces.fr. n.d. Index of deaths, Guérard family. Accessed 8 October 2026. https://www.acte-deces.fr/recherche-deces-famille-guerard.",
+    "acte-de-naissance-fr-grivesnes-guerard": "Acte-de-naissance.fr. Sen dato. Indekso de naskiĝoj, Grivesnes. Vidita la 8-an de oktobro 2026. https://www.acte-de-naissance.fr/acte-de-naissance-grivesnes.",
+    "acte-deces-fr-famille-guerard": "Acte-deces.fr. Sen dato. Indekso de mortoj, familio Guérard. Vidita la 8-an de oktobro 2026. https://www.acte-deces.fr/recherche-deces-famille-guerard.",
     # the header: «the death record of Louis de Beaufront, Thézy-Glimont, January 1935, reproduced in SAT-Amikaro's 2014
-    # dossier on de Beaufront (document 7 …)»; the page that posts the dossier, saved 2026-10-08:
-    # «Sep dokumentoj pri la identeco
-    # de Bofronto», posted 27 April 2014. A record reproduced, so the record first, then where.
-    "sat-amikaro-2014-bofronto-mortakto": "Death record of Louis de Beaufront, Thézy-Glimont, January 1935. Reproduced "
-        "as document 7 in SAT-Amikaro, “Sep dokumentoj pri la identeco de Bofronto,” 27 April 2014, "
+    # dossier on de Beaufront (document 7 …)»; the page that posts the dossier, saved 2026-10-08
+    # (web-2026-10-08-neves-checks/sat-amikaro-sep-dokumentoj-bofronto-2026-10-08.html): «Sep dokumentoj pri la identeco
+    # de Bofronto», posted 27 April 2014 (the folder's README). A record reproduced, so the record first, then where.
+    "sat-amikaro-2014-bofronto-mortakto": "Mortakto de Louis de Beaufront, Thézy-Glimont, januaro 1935. Reproduktita "
+        "kiel dokumento 7 en SAT-Amikaro, «Sep dokumentoj pri la identeco de Bofronto», la 27-an de aprilo 2014, "
         "https://www.sat-amikaro.org/sep-dokumentoj-pri-la-identeco-de-bofronto.",
 }
 
@@ -1065,6 +1259,7 @@ def main():
     ap.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"), help="a file renamed: ADD a row giving NEW the key of "
                     "OLD (run BEFORE --assign-keys, so the new name is not keyed afresh); write nothing else")
     a = ap.parse_args()
+    KEY_PINNED.update({st: hachette_key(r) for st, r in HACHETTE.items()})   # cupel 31's clippings (HACHETTE above)
     if a.rename:
         old, new = a.rename; have = read_keys()
         if old not in have: sys.exit(f"refusing: {old} has no key")
@@ -1077,11 +1272,31 @@ def main():
     if why: sys.exit(why)
     stems = [os.path.splitext(os.path.basename(l.strip()))[0] for l in open(a.pdfs, encoding="utf-8") if l.strip()]
     rows = [parse(s) for s in sorted(set(stems), key=lambda s: (_ps.natural(s), s))]   # the name breaks ties: a fixed order
-    # BORN-DIGITAL ITEMS (2026-10-10): a row each,
+    for r in rows:   # the Hachette clippings (cupel 31): the ÖNB catalogue's title and date (HACHETTE above)
+        h = HACHETTE.get(r["item"])
+        if not h: continue
+        fx = HACHETTE_FIX.get(r["item"])
+        d = hachette_ymd(dict(h, date=fx[1]) if fx else h)
+        r.update(title_key="onb-hachette", title=h["title"].strip(), parsed_by="C",
+                 origin=f"ÖNB, the Hachette press clippings, {h['ac']}, {h['mappe']}: {h['viewer']} "
+                        f"(sources/onb-hachette-1898-1915/CLIPPINGS.tsv)",
+                 notes="; ".join(x for x in (f"author in the catalogue: {h['author'].strip()}" if h.get("author", "").strip() else "",
+                                             "no date in the catalogue" if not d else
+                                             f"the catalogue's date «{d[3]}», two days: the first taken" if d[3] else
+                                             "the catalogue gives the month only" if d[2] is None else "",
+                                             f"the catalogue's date «{fx[0]}» corrected by the page: {fx[2]} "
+                                             f"(dowse/onb-hachette-1898-1915/CATALOGUE-DATE-FIXES.tsv)" if fx else "") if x))
+        if d:
+            r.update(year=d[0], month=str(d[1]), date=f"{d[0]}-{d[1]:02d}" + (f"-{d[2]:02d}" if d[2] else ""))
+            if d[2]: r["day"] = str(d[2])
+    # BORN-DIGITAL ITEMS (2026-10-10, agreed with Ezri: plans/relay-miles-to-ezri-born-digital-2026-10-09.md): a row each,
     # from the born-digital lists (proposed and signed), so that ocr-item-dates.py dates them and the kind has one source
     import born_digital_lines as BDL
     have = {r["item"] for r in rows}
-    for it, b in sorted(BDL.lists("proposed").items()):
+    # A FINDER LIST HAS NO ROWS HERE (2026-12-22, Miles): the six journal indexes' 691 volumes (…-PROPOSED-biblio-indexes.txt, «a
+    # finder, never to be signed»; the editor 2026-12-21) are searched, never cited as items, and a
+    # key once given is never removed
+    for it, b in sorted({k: v for k, v in BDL.lists("proposed").items() if "biblio-indexes" not in v["file"]}.items()):
         if it in have:
             sys.exit(f"born-digital item {it} clashes with a corpus PDF of the same name")
         r = {k: "" for k in COLS}

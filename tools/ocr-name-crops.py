@@ -33,10 +33,24 @@ file   Every return `returns/sheet-NNN.txt` (lines «sNNNNN<TAB>text as printed�
 --tier N (2026-10-25, run sheet C7b.2a): the candidates are the words of small-capital tier N of
        `tools/smallcaps-signals.py` (its signs on Tesseract's words here, the word before counted for «after a title»),
        not the rule above; `TIER.txt` in the run dir, which `file` copies into FILED.tsv as a `tier` line.
-WRITE-SET: build: --out only, a new folder (refused if it exists, unless --resume; KEY-PARTIAL.tsv, DONE.tsv and PROGRESS.txt
-as it goes), the page renders in a temporary folder removed after;
+THE JAPANESE BLOCKS LEFT OUT (2026-12-17, CU19 part 3; the Japanese route's step 4, JAPANESE-ROUTE-MEASUREMENT-2026-11-20.md:
+       «leave out the Japanese blocks (their Latin reading sets off the signs)»; the cupel runbook's C7b.2a «Not built yet»).
+       `smallcaps-signals.py select` leaves out a page a quarter or more Japanese; on a page under that share, `build` now
+       drops every Tesseract word whose centre lies in one of the page's Japanese blocks (`page-NNNN.jpn.json` under
+       --jpn-root, default the search root; blocks whose script is «jpn», the box widened 8 px as `ocr-jpn.py` cut it; the
+       same page image, `ocr_page_images`). On such a page each snippet is then read by the jpn and epo models and left
+       out if it reads as Japanese by `ocr-jpn.py`'s own rule (`jpn_line`): the Japanese in blocks too mixed for the
+       block pass to class (4 of the 5 snippets left by the block filter on the test pages). Each page with anything left
+       out is a line of `JPN-LEFT-OUT.tsv` (item, page, words dropped, Japanese blocks, snippets dropped).
+A SECOND READING OF A PAGE (2026-12-17, CU19 part 4; the runbook: «filing a second snippet reading where a page already has
+       one»). `file` wrote a page's reading only where no `.names.txt` existed, so a later run's reading of a page an
+       earlier run had read (a looser tier run back over the corpus) was dropped. Now the later reading's lines not already
+       in the file are APPENDED to it (search only, nothing removed); `FILED-PAGES.tsv` in the run dir says, a page a line,
+       «written», «appended N» or «unchanged», and `tools/ocr-vision-register.py` reads it for the runs that filed a page.
+WRITE-SET: build: --out only, a new folder (refused if it exists, unless --resume; KEY-PARTIAL.tsv, DONE.tsv, PROGRESS.txt
+and JPN-LEFT-OUT.tsv as it goes), the page renders in a temporary folder removed after;
 split: `<dir>/sheets/sheet-NNN-pK.png` and `<dir>/SPLIT.tsv` (appended);
-file: the new `page-NNNN.names.txt` files and `<dir>/FILED.tsv`.
+file: the new `page-NNNN.names.txt` files, the lines appended to existing ones, `<dir>/FILED.tsv` and `<dir>/FILED-PAGES.tsv`.
 """
 import argparse, csv, glob, importlib.util, io, os, re, subprocess, sys, tempfile, shutil, unicodedata
 
@@ -94,6 +108,58 @@ def words(img, lang):
                        env=dict(os.environ, OMP_THREAD_LIMIT="1"))   # one thread a page: --jobs pages run at once
     rows = list(csv.DictReader(io.StringIO(r.stdout), delimiter="\t", quoting=csv.QUOTE_NONE))
     return [x for x in rows if x.get("level") == "5" and (x.get("text") or "").strip()]
+
+
+R_DEFAULT = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza", "sources", "ocr-rendersearch")
+JPN_PAD = 8   # tools/ocr-jpn.py cuts a block with 8 px about it
+
+
+def jpn_boxes(root, item, page):
+    """the page's Japanese blocks (tools/ocr-jpn.py's page-NNNN.jpn.json, script «jpn»), each widened by JPN_PAD"""
+    f = os.path.join(root, item, f"page-{page:04d}.jpn.json")
+    try:
+        j = __import__("json").load(open(f, encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [(b["box"][0] - JPN_PAD, b["box"][1] - JPN_PAD, b["box"][2] + JPN_PAD, b["box"][3] + JPN_PAD)
+            for b in j.get("blocks", []) if b.get("script") == "jpn" and len(b.get("box", [])) == 4]
+
+
+def outside(ws, boxes):
+    """the words whose centre lies in none of the boxes, and how many were dropped (CU19 part 3)"""
+    if not boxes:
+        return ws, 0
+    keep = []
+    for w in ws:
+        cx = int(w["left"]) + int(w["width"]) / 2; cy = int(w["top"]) + int(w["height"]) / 2
+        if not any(l <= cx <= r and t <= cy <= b for l, t, r, b in boxes):
+            keep.append(w)
+    return keep, len(ws) - len(keep)
+
+
+CJK = re.compile(r"[぀-ヿ㐀-䶿一-鿿々〆ヵヶ]")
+JPN_MIN_CONF, JPN_MARGIN, JPN_SHARE = 40, 8, 0.30   # tools/ocr-jpn.py's rule for a Japanese block, applied to a snippet
+
+
+def _conf_text(img, lang):
+    out = subprocess.run(["tesseract", img, "-", "-l", lang, "--psm", "6", "tsv"], capture_output=True, encoding="utf-8",
+                         errors="replace", env=dict(os.environ, OMP_THREAD_LIMIT="1")).stdout
+    ws = [f for f in (r.split("\t") for r in out.splitlines()[1:]) if len(f) == 12 and f[0] == "5" and f[11].strip()]
+    return (sum(float(f[10]) for f in ws) / len(ws), " ".join(f[11] for f in ws)) if ws else (0.0, "")
+
+
+def jpn_line(img):
+    """a snippet that reads as Japanese by tools/ocr-jpn.py's rule: a han and kana share of 0.30 or more, and the jpn model
+    at least 40 and 8 above the epo model. Measured 2026-12-17 (CU19 part 3): of the 5 snippets the block filter left on
+    three part-Japanese pages of Japana Esperantisto, 4 Japanese, all caught (one a mixed line, «anonceton. 日本の…»);
+    of 60 Esperanto name snippets (Svisa Espero, UEA 1947–1964), none caught, two read by the jpn model as katakana at
+    share 0.43 and 0.57 but well under the epo model's confidence."""
+    jc, jt = _conf_text(img, "jpn")
+    chars = len(re.sub(r"\s", "", jt))
+    if not chars or len(CJK.findall(jt)) / chars < JPN_SHARE or jc < JPN_MIN_CONF:
+        return False
+    ec, _ = _conf_text(img, "epo")
+    return jc >= ec + JPN_MARGIN
 
 
 def german_lexicon():
@@ -193,10 +259,16 @@ def build(a):
             # --jobs pages at once (the editor 2026-10-25 11:3x): Tesseract's word boxes read in
             # parallel, one Tesseract thread each; the snippets are then cut and numbered in page order, as before
             import concurrent.futures as _fut
+            jdrop = {}
+
+            def read_page(p):   # the Japanese blocks' words left out first (CU19 part 3), then the runs
+                bx = jpn_boxes(a.jpn_root, it, p)
+                ws, n = outside(words(im[p], a.lang), bx)
+                if bx: jdrop[p] = [n, len(bx), 0]
+                return runs(ws, lex, lex_de, pred)
             with _fut.ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
                 read = dict(zip([p for p in sorted(set(pp)) if p in im],
-                                pool.map(lambda p: runs(words(im[p], a.lang), lex, lex_de, pred),
-                                         [p for p in sorted(set(pp)) if p in im])))
+                                pool.map(read_page, [p for p in sorted(set(pp)) if p in im])))
             for p in sorted(set(pp)):
                 if p not in im:
                     continue
@@ -211,11 +283,19 @@ def build(a):
                     x1 = max(int(w["left"]) + int(w["width"]) for w in run); y1 = max(int(w["top"]) + int(w["height"]) for w in run)
                     m = max(6, (y1 - y0) // 3)
                     box = (max(0, x0 - m), max(0, y0 - m), min(page.width, x1 + m), min(page.height, y1 + m))
+                    crop = page.crop(box)
+                    if p in jdrop:   # a page with Japanese blocks: a snippet that reads as Japanese is no name (CU19 part 3)
+                        tmp = os.path.join(work, "jpn-test.png"); crop.save(tmp)
+                        if jpn_line(tmp):
+                            jdrop[p][2] += 1; continue
                     sid = f"s{len(key) + 1:05d}"
-                    crop = page.crop(box); crop.save(os.path.join(a.out, "snippets", sid + ".png"))
+                    crop.save(os.path.join(a.out, "snippets", sid + ".png"))
                     snips.append((sid, crop))
                     key.append([sid, "", it, p, ",".join(map(str, box)), " ".join(w["text"] for w in run)])
                     with open(kp, "a", encoding="utf-8") as fh: fh.write("\t".join(map(str, key[-1])) + "\n")
+            if any(n or s for n, _, s in jdrop.values()):
+                with open(os.path.join(a.out, "JPN-LEFT-OUT.tsv"), "a", encoding="utf-8") as fh:
+                    fh.writelines(f"{it}\t{p}\t{n}\t{nb}\t{s}\n" for p, (n, nb, s) in sorted(jdrop.items()) if n or s)
             with open(dn, "a", encoding="utf-8") as fh: fh.write(f"{it}\n")
             with open(os.path.join(a.out, "PROGRESS.txt"), "w", encoding="utf-8") as fh:
                 fh.write(f"{n_it + 1} of {len(want)} items, {len(key)} snippets, {__import__('time').time() - t0:.0f} s, "
@@ -298,21 +378,38 @@ def file_returns(a):
     per = {}
     for sid in sorted(got):
         per.setdefault(key[sid], []).append(got[sid])
-    wrote = skipped = 0
+    wrote = appended = unchanged = 0; fates = []
     for (it, p), lines in sorted(per.items()):
         f = os.path.join(a.root, it, f"page-{p:04d}.names.txt")
         if os.path.exists(f):
-            skipped += 1; continue
+            # A SECOND READING (CU19 part 4): its lines not already in the file are appended; nothing is removed
+            have = {l.strip() for l in open(f, encoding="utf-8", errors="ignore")}
+            new = []
+            for l in lines:
+                if l.strip() not in have: new.append(l); have.add(l.strip())
+            if new:
+                old = open(f, encoding="utf-8", errors="ignore").read()
+                with open(f, "a", encoding="utf-8") as fh:
+                    fh.write(("" if old.endswith("\n") or not old else "\n") + "\n".join(new) + "\n")
+                appended += 1; fates.append((it, p, f"appended {len(new)}"))
+            else:
+                unchanged += 1; fates.append((it, p, "unchanged"))
+            continue
         with open(f, "x", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + "\n")
-        wrote += 1
+        wrote += 1; fates.append((it, p, "written"))
+    with open(os.path.join(a.dir, "FILED-PAGES.tsv"), "a", encoding="utf-8") as fh:
+        fh.writelines(f"{it}\t{p}\t{x}\n" for it, p, x in fates)
+    skipped = appended + unchanged
     tf = os.path.join(a.dir, "TIER.txt"); ff = os.path.join(a.dir, "FILED.tsv")
     if os.path.exists(tf) and not (os.path.exists(ff) and any(l.startswith("tier\t") for l in open(ff, encoding="utf-8"))):
         with open(ff, "a", encoding="utf-8") as fh:   # the level the register (tools/ocr-vision-register.py) reads
             fh.write("tier\t" + open(tf, encoding="utf-8").read().strip() + "\n")
     with open(os.path.join(a.dir, "FILED.tsv"), "a", encoding="utf-8") as fh:
-        fh.write(f"{len(got)} snippets read of {len(key)}\t{wrote} pages written\t{skipped} pages already had a .names.txt\n")
-    print(f"{len(got)} snippets read of {len(key)} · {wrote} pages written · {skipped} skipped (a .names.txt exists)")
+        fh.write(f"{len(got)} snippets read of {len(key)}\t{wrote} pages written\t{skipped} pages already had a .names.txt "
+                 f"({appended} appended to, {unchanged} unchanged)\n")
+    print(f"{len(got)} snippets read of {len(key)} · {wrote} pages written · {appended} appended to · {unchanged} unchanged "
+          f"(a .names.txt held every line)")
 
 
 if __name__ == "__main__":
@@ -325,6 +422,7 @@ if __name__ == "__main__":
     ap.add_argument("--skip-done", help="build: a search root; pages with a page-NNNN.names.txt there are not cut again")
     ap.add_argument("--out"); ap.add_argument("--per-sheet", type=int, default=40); ap.add_argument("--max-per-page", type=int, default=40)
     ap.add_argument("--lang", default="epo"); ap.add_argument("--dir"); ap.add_argument("--root")
+    ap.add_argument("--jpn-root", default=R_DEFAULT, help="build: where page-NNNN.jpn.json are read (default the search root)")
     ap.add_argument("--resume", action="store_true", help="build: continue a run (KEY-PARTIAL.tsv, DONE.tsv)")
     ap.add_argument("--jobs", type=int, default=2, help="build: pages read at once (tools/cupel_workers.py shared|solo)")
     ap.add_argument("--tier", type=int, help="build: cut only the words of this small-capital tier (tools/smallcaps-signals.py TIERS)")

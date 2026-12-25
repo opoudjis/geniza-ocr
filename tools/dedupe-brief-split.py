@@ -15,6 +15,29 @@ import argparse, json, math, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 
+def norm(k):
+    return re.sub(r"[_\s]+", "-", k.strip()).lower()
+
+
+def own_texts(body, pairs):
+    """A PIECE NAMES ONLY THE TEXTS ITS PAIRS CITE (2026-12-20, Ezri, build debt DR1 (a); the dress runbook: «The pieces'
+    head still lists every text of the source (about 98,000 characters of Wikipedia's 668 paths)»): the head's list «(la
+    teksto: `…/X.txt`, …)» cut to the texts whose name, «_» read as «-», is the item key a pair's heading cites («### Pn ·
+    ITEM, PDF …»). Where any cited item has no text in the list (a key that is not its file's name), the list is kept whole,
+    as before, and the note says so. -> (the body, a note for the provenance line)."""
+    m = re.search(r"\(la teksto: ((?:`[^`]+`(?:, (?=`))?)+)", body)   # the list ends at «; la paĝo staras …»
+    if not m: return body, "the texts' list not found, the head kept whole"
+    paths = re.findall(r"`([^`]+)`", m.group(1))
+    by_key = {norm(os.path.basename(p)[:-4] if p.endswith(".txt") else os.path.basename(p)): p for p in paths}
+    # the item before «, PDF N» or, for a text in paragraphs (the Wikipedias), «, ¶ N»
+    cited = {norm(x) for x in re.findall(r"(?m)^### P\d+ · (.+?), (?:PDF|¶) ", "".join(pairs))}
+    if not cited or not cited <= set(by_key):
+        return body, f"the texts' list kept whole ({len(cited - set(by_key))} cited item(s) not matched to a text)"
+    keep = [by_key[c] for c in sorted(cited)]
+    return (body[:m.start(1)] + ", ".join(f"`{p}`" for p in keep) + body[m.end(1):],
+            f"its head names the {len(keep)} text(s) its pairs cite, of the source's {len(paths)}")
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("source"); ap.add_argument("tag")
     ap.add_argument("--pieces", type=int); ap.add_argument("--max-chars", type=int, default=90000)
@@ -33,12 +56,13 @@ def main():
     readers = []
     for k, ch in enumerate(chunks, 1):
         lo = re.match(r"### P(\d+)", ch[0]).group(1); hi = re.match(r"### P(\d+)", ch[-1]).group(1)
+        pbody, kept_note = own_texts(body, ch)
         txt = (f"{title}, parto {k} el {n}: P{lo}–P{hi}\n\n`[Ezri, tools/dedupe-brief-split.py: piece {k} of {n} of "
                f"dedupe-brief-{a.tag}.md, the pairs P{lo}–P{hi} only (the whole, {len(t):,} characters, too long for one "
-               f"legilo); the numbers are the whole brief's. The returns are joined into dedupe-return-{a.tag}.md by "
-               f"tools/dowse-file-returns.py.]`\n" + body + lead + "".join(ch))
+               f"legilo); the numbers are the whole brief's; {kept_note}. The returns are joined into dedupe-return-{a.tag}.md by "
+               f"tools/dowse-file-returns.py.]`\n" + pbody + lead + "".join(ch))
         out = os.path.join(D, f"dedupe-brief-{a.tag}-p{k}.md")
-        print(f"p{k}: P{lo}–P{hi}, {len(ch)} pairs, {len(txt):,} characters")
+        print(f"p{k}: P{lo}–P{hi}, {len(ch)} pairs, {len(txt):,} characters; {kept_note}")
         readers.append({"label": f"geniza/dowse/{a.source}/dedupe-return-{a.tag}-p{k}.md",
                         "prompt": f"Read the brief {out} and carry out the task it gives, section «La briefo». Your final message is the report it asks for."})
         if a.write:

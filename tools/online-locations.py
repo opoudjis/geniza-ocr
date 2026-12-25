@@ -24,18 +24,9 @@ OUT = os.path.join(G, "profiles", "ONLINE-LOCATIONS.tsv")
 URL = re.compile(r"(?:https?://|\b(?=[a-z0-9.-]+\.[a-z]{2,}/))[^\s»«,;)>\]`]+")
 
 def web_downloads():
-    """file stem (NFC) -> the first URL of its note in sources/_WEB-DOWNLOADS.tsv."""
-    out = {}
-    for l in open(os.path.join(G, "sources", "_WEB-DOWNLOADS.tsv"), encoding="utf-8"):
-        f = l.rstrip("\n").split("\t")
-        if len(f) < 4 or f[0] == "path": continue
-        m = URL.search(f[3])
-        if not m: continue
-        u = m.group(0).rstrip(".")
-        if not u.startswith("http"): u = "https://" + u
-        stem = unicodedata.normalize("NFC", os.path.splitext(os.path.basename(f[0]))[0])
-        out.setdefault(stem, u)
-    return out
+    """file stem (NFC) -> its URL by its note in sources/_WEB-DOWNLOADS.tsv: sigla.py's own reading, one rule for both (2026-12-23)."""
+    import sigla
+    return sigla.web_downloads()
 
 def zitierlink(item):
     p = os.path.join(G, "sources", item + ".pdf")

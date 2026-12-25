@@ -41,7 +41,24 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 NOTICES = os.path.join(G, "ocr", "RECUPEL-NOTICES.tsv")
 PAGE = re.compile(r"^=== page (\d+) ===\s*$", re.M)
-ACTS = ("R4 re-read", "R3 re-pin only", "nothing", "read by the dowse")
+ACTS = ("R4 re-read", "R3 re-pin only", "nothing", "read by the dowse", "read by a target batch")
+
+
+def target_pages():
+    """(source, item, PDF page) → the latest date a by-target batch read it (dowse/redowse-targets-‹tag›/KEYS.tsv, its tag's
+    date). THE DOWSE RUNBOOK'S BUILD DEBT of 2026-12-09 (Miles): a redowse by target left its notices without a status, so
+    the next measure counted its pages again (157 of 272 R4 pages, 2026-12-09); built 2026-12-17, Miles, the editor to
+    the debt review's step 3, DO20: such a page, changed by a notice dated on or before the batch's tag, is labelled «read by
+    a target batch» and left out of R4 (`prep` and `redowse-targets.py --prep` take only «R4 re-read»)."""
+    out = {}
+    for kp in glob.glob(os.path.join(G, "dowse", "redowse-targets-*", "KEYS.tsv")):
+        m = re.search(r"redowse-targets-(\d{4}-\d\d-\d\d)", kp)
+        if not m: continue
+        for r in csv.DictReader(open(kp, encoding="utf-8"), delimiter="\t"):
+            if r.get("page", "").isdigit():
+                k = (r["source"], r["item"], int(r["page"]))
+                out[k] = max(out.get(k, ""), m.group(1))
+    return out
 
 spec = importlib.util.spec_from_file_location("harvest_facts", os.path.join(ROOT, "tools", "harvest-facts.py"))
 HF = importlib.util.module_from_spec(spec); spec.loader.exec_module(HF)
@@ -196,6 +213,7 @@ def measure(a):
     by_item, sched = sources_by_item(), scheduled()
     if not a.loose: case_counts({r["item"] for r in rows if r["item"] in by_item})
     rpath, keys = roster_keys()
+    tread = target_pages()   # DO20
     out, triage = [], []
     for r in rows:
         item, kind, sup = r["item"], r["kind"], (r.get("superseded text") or "").strip()
@@ -209,16 +227,27 @@ def measure(a):
             # again. The test is then the readers' pages themselves (D8: they, not the copy, say what the dowse read): every
             # page a reader was given, against the current text; a page no reader was given is not this measure's.
             signed = kind == "signed: ready to dowse" and sup in ("", "-")
+            # CU15 (2026-12-17, Miles): a signed item signed again with lines covering more pages keeps no superseded copy;
+            # its notice names the added pages only. Listed for the dowse's owner, not measured here
+            if kind == "signed again: search widened":
+                triage.append((r["notice"], item, src, f"search widened: PDF {r['PDF pages changed']} newly in its lines, for the dowse to read")); continue
             if not signed and (kind == "search-only reading added" or not sup):
                 triage.append((r["notice"], item, src, "search-only: R2 by the name search, not built")); continue
             sp = os.path.join(G, sup) if not signed else ""
-            if not signed and not os.path.exists(sp): triage.append((r["notice"], item, src, f"superseded copy missing: {sup}")); continue
+            # A SUPERSEDED COPY MISSING (2026-12-21 20:5x, the editor: ruled that the readers’ pages remain valid
+            # evidence, and confirmed that pages never dowsed do not count as dowsed again): the notice is judged by the pages the readers were given (the
+            # facts-pages files, D8), as a signed item is; a changed page no reader was given is not this measure's (a new
+            # name there is the name search's). Before, the whole notice was set aside: 391 at the dry count of 20:55
+            missing = not signed and not os.path.exists(sp)
             new_p = os.path.join(G, "sources", "ocr-preferred", item + ".txt")
             if src not in _read: _read[src] = read_pages(src)
-            old, new, was_read = (pages(sp) if sp else {}), pages(new_p), _read[src]
+            old, new, was_read = (pages(sp) if sp and not missing else {}), pages(new_p), _read[src]
             lines = item_lines(src, item)
             chg = sorted(p for (i, p) in was_read if i == item) if signed else page_list(r["PDF pages changed"])
             if signed and not chg: triage.append((r["notice"], item, src, "signed: no reader was given its pages")); continue
+            if missing:
+                chg = [p for p in chg if (item, p) in was_read]
+                if not chg: triage.append((r["notice"], item, src, "copy missing: no reader was given its pages")); continue
             # the page as the readers had it, else (a page no reader was given) the superseded copy's
             olds = {p: was_read.get((item, p), old.get(p, "")) for p in chg}
             if chg and all(fold(olds[p]) == fold(new.get(p, "")) for p in chg):
@@ -255,6 +284,8 @@ def measure(a):
                         if gained: act = "R4 re-read"
                         elif on: act = "R3 re-pin only"
                         else: act = "nothing"
+                if act == "R4 re-read" and tread.get((src, item, p), "") >= (r.get("date") or "9999"):
+                    act = "read by a target batch"   # DO20: a by-target batch read it after this notice's change
                 out.append(dict(notice=r["notice"], source=src, item=item, page=p, lines=len(on), anchors_lost=len(lost_anchor),
                                 gained=gained, lost=lost, aside=aside, action=act, lost_lines=[l for _a, l in lost_anchor],
                                 read=(item, p) in was_read))
@@ -351,6 +382,42 @@ def pooled(a):
     print(f"{sum(len(w) for w in want.values())} items of {len(want)} sources; roster {os.path.basename(rpath)}, lexicon {os.path.basename(lex)}", flush=True)
     pooled_search(a, want, rpath, lex, os.path.join(G, "dowse", f"POOLED-SEARCH-{a.tag}"))
 
+GUARD_SHARE = 1 / 3   # of the given page's Cyrillic letters (measured 2026-12-24 on 80 texts, 3,942 pages: the preferred text has either
+#                       next to none, 77 texts, or most of them, three; at one half, 151 of Dulichenko's 341 good pages would pass unseen)
+
+def text_guard(src, seen, config=""):
+    """THE WRONG TEXT (Garak, 2026-12-24, with Miles's and Ezri's rulings of 04:09 and 04:10): nine readers were given 157 recupelled
+    pages of Dulichenko 1990 from the old Russian render their source's brief-config.json names, not from the recupelled text. Yet
+    that render is right for most Russian texts, whose preferred text is Cyrillic misread as Latin letters. So each page is judged
+    by itself: where the preferred page holds at least a third as many Cyrillic letters as the page the readers would get, the
+    preferred text is the better one and the page is REFUSED; where it holds fewer, the text given is kept, and said.
+    -> (refused pages [(item, page)], the lines to print)."""
+    D = os.path.join(G, "dowse", src); cp = config if os.path.isabs(config) else os.path.join(D, config or "brief-config.json")
+    if not os.path.exists(cp): return [], [f"  the text guard: no {os.path.basename(cp)}, nothing compared"]
+    given = {os.path.basename(t)[:-4]: t for t in json.load(open(cp, encoding="utf-8")).get("texts", [])}
+    cyr = lambda x: len(re.findall(r"[А-Яа-яЁёІіѢѣ]", x)); refused, out = [], []
+    for i in dict.fromkeys(i for i, _p in seen):
+        want = [p for i2, p in seen if i2 == i]; g = given.get(i); pref = os.path.join("sources", "ocr-preferred", i + ".txt")
+        if not g: refused += [(i, p) for p in want]; out.append(f"  the text guard: {i}, REFUSED, {len(want)} pages: it is not among the texts of {os.path.basename(cp)}, so its readers would get no page of it"); continue
+        if not os.path.exists(os.path.join(G, pref)): out.append(f"  the text guard: {i} has no preferred text; readers get {g}"); continue
+        P = pages(os.path.join(G, pref))
+        if os.path.normpath(g) == os.path.normpath(pref):
+            r = os.path.join(G, "sources", "ocr-rendersearch-rus", i + ".txt")
+            if config and os.path.exists(r):   # a dated config that names the preferred text: a page may be the worse one there
+                R = pages(r); few = [p for p in want if cyr(R.get(p, "")) >= 200 and cyr(P.get(p, "")) < GUARD_SHARE * cyr(R[p])]
+                if few: out.append(f"  the text guard: {i}, the preferred text given; LOOK BY EYE at PDF {', '.join(map(str, few))}: little Cyrillic there, much in the Russian render (Latin print, or Cyrillic misread)")
+            continue
+        T = pages(os.path.join(G, g)); bad, kept, unlike = [], [], []
+        for p in want:
+            c = cyr(T.get(p, ""))
+            if c < 200: (unlike if "".join(T.get(p, "").split()) != "".join(P.get(p, "").split()) else kept).append(p)
+            else: (bad if cyr(P.get(p, "")) >= GUARD_SHARE * c else kept).append(p)
+        refused += [(i, p) for p in bad]
+        if kept: out.append(f"  the text guard: {i}, {len(kept)} pages keep {g} (the preferred text has not their Cyrillic)")
+        if unlike: out.append(f"  the text guard: {i}, LOOK BY EYE at PDF {', '.join(map(str, unlike))}: {g} is not the preferred text there, and has too little Cyrillic to judge by")
+        if bad: out.append(f"  the text guard: {i}, REFUSED, {len(bad)} pages: the readers would get {g}, and the preferred text is the better one on PDF {', '.join(map(str, bad))}")
+    return refused, out
+
 def prep(a):
     """R4's inputs, source by source, from a measure's table (the pages marked «R4 re-read»): dowse/<source>/
     redowse-items-<tag>.txt (the items, for the name search's --items @file) and redowse-readers-<tag>.txt (one legilo
@@ -364,6 +431,23 @@ def prep(a):
     pooled = []
     by = {}
     for r in rows: by.setdefault(r["source"], []).append((r["item"], int(r["PDF page"]), r["notice"]))
+    if a.config:
+        if len(a.source or []) != 1: sys.exit("refusing: --config goes with exactly one --source (it is that source's settings for this one reading)")
+        cp = a.config if os.path.isabs(a.config) else os.path.join(G, "dowse", a.source[0], a.config)
+        if not os.path.isfile(cp): sys.exit(f"refusing: --config, no such file: {cp}")
+    # every source judged before the pooled search and before anything is written; the refusals in one list (Miles, 2026-12-24)
+    no = {}
+    for src, pp in sorted(by.items()):
+        if a.source and src not in a.source: continue
+        refused, said = text_guard(src, sorted(dict.fromkeys((i, p) for i, p, _n in pp)), a.config)
+        if said: print(f"{src}:\n" + "\n".join(said), flush=True)
+        for i, p in refused: no.setdefault((src, i), []).append(p)
+    if no:
+        print(f"THE TEXT GUARD REFUSES {sum(map(len, no.values()))} pages of {len(no)} texts in {len({s_ for s_, _i in no})} sources:")
+        for (src, i), pp in no.items(): print(f"  {src} | {i} | PDF {', '.join(map(str, pp))}")
+        if a.write:
+            sys.exit("stopped, nothing searched and nothing written: give those pages a table and a tag of their own, with --source and --config FILE, a dated copy of "
+                     "the source's brief-config.json whose «texts» and «item» name the preferred text (and whose «extra» fits it)")
     if a.run:
         want = {}
         for src, pp in by.items():
@@ -402,18 +486,38 @@ def prep(a):
                     if cur and n + k <= a.cut_lines: cur[2] = p; n += k
                     else: cur = [i, p, p]; cut.append(cur); n = k
             runs = cut
+        # DO23, POOLED READERS (Miles, 2026-12-19; the editor 2026-12-17, 2026-12-19; runbook
+        # R4's «Not built yet» of 2026-11-13: a large vision batch gave about a reader a page, most pages standing alone): with
+        # --pool item (or source), the runs of one item (or of the source's items) are packed, in page order, into readers of at
+        # most --cut-lines lines of their pages' own text, each run a part «`item` PDF a–b», the parts of a reader joined by
+        # « + »; the brief filler gives each part its own marked context, so the reader count follows the lines, not the runs.
+        # A run over the limit stays a reader alone. Not with --other-readings (its readers are one an item already).
+        if a.pool and not a.other_readings:
+            cache, packed, n = {}, [], 0
+            for i, lo, hi in runs:
+                pg = cache.setdefault(i, pages(os.path.join(G, "sources", "ocr-preferred", i + ".txt")))
+                k = sum(len(pg.get(p, "").strip("\n").split("\n")) for p in range(lo, hi + 1))
+                if packed and n + k <= (a.cut_lines or 100) and (a.pool == "source" or packed[-1][-1][0] == i):
+                    packed[-1].append((i, lo, hi)); n += k
+                else:
+                    packed.append([(i, lo, hi)]); n = k
+            groups = packed
+        else:
+            groups = [[r] for r in runs]
         over = []
-        for i, lo, hi in runs:
+        for grp in groups:
             if a.other_readings: continue   # the reader is given the extracts, not these pages' lines
-            pg = pages(os.path.join(G, "sources", "ocr-preferred", i + ".txt"))
-            n = sum(len(pg.get(p, "").strip("\n").split("\n")) for p in range(lo, hi + 1))
-            if n > 100: over.append(f"{i} PDF {lo}–{hi}: {n} lines")
-        readers = " · ".join(f"{k}: `{i}` PDF {lo}–{hi}" for k, (i, lo, hi) in enumerate(runs, 1)) + "."
+            n = 0
+            for i, lo, hi in grp:
+                pg = pages(os.path.join(G, "sources", "ocr-preferred", i + ".txt"))
+                n += sum(len(pg.get(p, "").strip("\n").split("\n")) for p in range(lo, hi + 1))
+            if n > 100: over.append(" + ".join(f"{i} PDF {lo}–{hi}" for i, lo, hi in grp) + f": {n} lines")
+        readers = " · ".join(f"{k}: " + " + ".join(f"`{i}` PDF {lo}–{hi}" for i, lo, hi in grp) for k, grp in enumerate(groups, 1)) + "."
         if a.write and not done_before:
             open(ip, "x", encoding="utf-8").write("\n".join(items) + "\n")
             open(rp, "x", encoding="utf-8").write(readers + "\n")
         # (the over-100 list counted, its first five shown: 2026-11-10, the roster-cut dry run printed some 550 of them)
-        print(f"{src}: {len(seen)} pages in {len(runs)} readers, {len(items)} items; notices {', '.join(sorted({n for _i, _p, n in pp}))}"
+        print(f"{src}: {len(seen)} pages in {len(groups)} readers" + (f" (pooled from {len(runs)} runs)" if len(groups) != len(runs) else "") + f", {len(items)} items; notices {', '.join(sorted({n for _i, _p, n in pp}))}"
               + (f"; OVER 100 LINES: {len(over)} readers, {'; '.join(over[:5])}{' …' if len(over) > 5 else ''}" if over else ""), flush=True)
         if a.write:
             T = os.path.join(ROOT, "tools")
@@ -422,7 +526,7 @@ def prep(a):
                      (f"python3 {T}/dowse-reader-roster.py {src} {rpath} {D}/record-{a.tag}-strong.hits.tsv --date {a.tag} --out-list",
                       f"{D}/out-list-{a.tag}.md"),
                      (f"python3 {T}/dowse-candidates.py {src} --date {a.tag}", f"{D}/candidates-{a.tag}.md"),
-                     (f"python3 {T}/dowse-brief-fill.py {src} {a.tag} --readers-file {rp} --partial \"the selective redowse of the pages recupelled ({a.tag})\" --per-reader --write-returns --group 3"
+                     (f"python3 {T}/dowse-brief-fill.py {src} {a.tag}" + (f" --config {a.config}" if a.config else "") + f" --readers-file {rp} --partial \"the selective redowse of the pages recupelled ({a.tag})\" --per-reader --write-returns --group 3"
                       # the extracts only, without the page or its neighbours (2026-11-03: the page was dowsed already)
                       + (f" --other-readings {a.measure} --other-readings-only" if a.other_readings else " --context"),
                       f"{D}/facts-pages-{a.tag}-1.txt")]
@@ -466,7 +570,7 @@ def merge(a):
         rets = sorted((os.path.basename(p) for p in glob.glob(os.path.join(D, f"facts-return-{glob.escape(a.tag)}-*.md"))
                        if re.search(rf"-{re.escape(a.tag)}-\d+\.md$", p)), key=lambda p: int(re.search(r"-(\d+)\.md$", p).group(1)))
         rr = open(os.path.join(D, f"redowse-readers-{a.tag}.txt"), encoding="utf-8").read()
-        nread = len(re.findall(r"`[^`]+` PDF \d+–", rr))
+        nread = len(re.findall(r"(?:^|·)\s*\d+:", rr))   # readers by their numbers: a pooled reader holds several ranges (DO23)
         if len(rets) < nread:
             # the legiloj write pieces (-N-pK.md); dowse-file-returns.py joins them into -N.md (2026-10-30: the merge
             # of 2026-10-30-rd refused all 13 sources before the join)
@@ -706,7 +810,8 @@ def search_only(a):
             if os.path.abspath(f) == os.path.abspath(a.hits): continue
             m = re.match(r"record-(.+?)(?:-strong)?\.hits\.tsv$", os.path.basename(f))
             rr = os.path.join(G, "dowse", src, f"redowse-readers-{m.group(1)}.txt") if m else ""
-            given = ({(i, int(p)) for i, p in re.findall(r"`([^`]+)` PDF (\d+)–", open(rr, encoding="utf-8").read())}
+            given = ({(i, p) for i, lo, hi in re.findall(r"`([^`]+)` PDF (\d+)–(\d+)", open(rr, encoding="utf-8").read())
+                      for p in range(int(lo), int(hi) + 1)}   # every page of the range (DO23 review: the first only, before)
                      if rr and os.path.exists(rr) else None)
             for h in read_tsv(f):
                 if h["item"] in mine and h["page"].isdigit() and (h["item"], int(h["page"])) in wp and (given is None or (h["item"], int(h["page"])) in given):
@@ -781,6 +886,8 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True)
     p = sp.add_parser("prep"); p.add_argument("measure"); p.add_argument("tag"); p.add_argument("--source", nargs="*")
     p.add_argument("--write", action="store_true")
+    p.add_argument("--config", default="", help="prep: a dated config (a name in dowse/<source>/, or a path) read in place of brief-config.json, by the text guard and by dowse-brief-fill.py (2026-12-24)")
+    p.add_argument("--pool", choices=("item", "source"), default="", help="prep: pack the runs of one item (or source) into readers of at most --cut-lines lines, each run a part with its own context (DO23, 2026-12-19)")
     p.add_argument("--cut-lines", type=int, default=100, help="cut a run of adjacent pages into parts of at most N lines, between pages (2026-11-10; 0: whole runs, as before)")
     p.add_argument("--run", action="store_true", help="with --write: run each source's steps 1, 2 and 4 and the brief, then pool the readers' workflow args (dowse/workflow-readers-<tag>.json)")
     p.add_argument("--other-readings", action="store_true", help="the measure is a search table (search --items-file): each page's brief carries only its other readings round the forms gained (dowse-brief-fill.py --other-readings --other-readings-only, 2026-11-03)")

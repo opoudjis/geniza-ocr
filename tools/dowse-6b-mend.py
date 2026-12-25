@@ -20,7 +20,8 @@ settings, never into the returns).
      year is within two of the issue's (the issue's year read from the locator's item), or it is undated in an issue of 1920
      or before, or it is a judgement, an interpretation or historiography; else «sen fontindiko». --default-label
      SOURCE=LABEL for a source's own default (the 1886 journals' «sendependa», the precedent of 2026-11-01); --label for one
-     line by eye; otherwise «sen fontindiko»;
+     line by eye; otherwise «sen fontindiko»; --looking-back SOURCE … (2026-12-19, build debt DR3): the issue rule for a
+     modern magazine looking back, its «[n]» facts «sen fontindiko» (the --label pass of Literatura Foiro, La Gazeto 1987);
    - the locators: a voice written before «l. K» put after it; «(prese) l. K», the printed page empty, the bare «l. K»;
      the doubled printed page «(prese A (B)) l. K», the issue's page then the volume's, → «(prese A) l. K» (2026-12-08);
      --locator SOURCE:RETURN:LINE=LOC for a line whose locator is known (a reader's own correction note); a note's locator «(prese M, noto K)» or «(prese M) noto K»
@@ -84,28 +85,80 @@ def head_split(raw):
     return pre, fields[0], fields[1:]
 
 SAYING = ("juĝo", "interpreto", "historiografio")
-def issue_label(x):
-    """the editor's ruling of 2026-11-11 for a periodical's SECONDARY issues: (label, why)"""
+def issue_label(x, looking_back=False):
+    """the editor's ruling of 2026-11-11 for a periodical's SECONDARY issues: (label, why). looking_back (--looking-back;
+    the editor 2026-12-13 19:1x, the precedent La Gazeto 1987; built 2026-12-19, Garak, build debt DR3): a modern
+    magazine looking back, whose «[n]» is the reader's, not the fact's own time: its «[n]» facts «sen fontindiko», its
+    judgements, interpretations and historiography «sendependa» as the rule has them (the --label pass of Literatura Foiro)"""
     loc = re.search(r", PDF \d+", x)
     item = x[:loc.start()].split(" · ")[-1] if loc else ""
     ys = re.findall(r"(?<!\d)(1[89]\d\d|20\d\d)(?!\d)", item)
     iy = int(ys[0]) if ys else None
     pre, d, rest = head_split(x)
     km = re.search(r"\{([^:}]+)", x); kind = km.group(1).strip() if km else ""
-    if "[n]" in d: return "sendependa", "issue"
+    if "[n]" in d: return ("sen fontindiko", "issue-looking-back") if looking_back and kind not in SAYING else ("sendependa", "issue")
     dy = [int(y) for y in re.findall(r"\b(1[89]\d\d|20\d\d)\b", d)]
     if dy and iy: return ("sendependa", "near") if max(dy) >= iy - 2 else ("sen fontindiko", "earlier")
     if iy and iy <= 1920: return "sendependa", "undated-early"
     if kind in SAYING: return "sendependa", "saying"
     return "sen fontindiko", "undated-late"
 
+def recollection_label(x, rec):
+    """--recollections FILE (2026-12-18 14:4x, Miles; the editor): a line of a text listed «yes» in the file (dowse/RECOLLECTIONS-*.tsv) is «sendependa» when
+    dated from its author's 15th year on, or undated; None otherwise (the general rule then decides)"""
+    loc = re.search(r", (?:PDF|¶) \d+", x)
+    item = x[:loc.start()].split(" · ")[-1].strip() if loc else ""
+    if item not in rec: return None
+    born, paras = rec[item]
+    # only the author's own passages (2026-12-18 14:4x, the editor: allowed this only if the author’s own first-person
+    # passages can be separated cleanly, because consistency matters here): a line whose «¶ N» falls outside the text's ranges, or has none
+    pm = re.search(r", ¶ (\d+)", x)
+    if paras is not None and not (pm and int(pm.group(1)) in paras): return None
+    dy = [int(y) for y in re.findall(r"\b(1[89]\d\d|20\d\d)\b", head_split(x)[1])]
+    if born and dy and min(dy) < born + 15: return None
+    return "sendependa", "recollection"
+
+def load_recollections(path):
+    rec = {}
+    for l in open(path, encoding="utf-8"):
+        if l.startswith("#") or l.startswith("status\t") or not l.strip(): continue
+        f = l.rstrip("\n").split("\t")
+        if f[0] != "yes": continue
+        paras = None
+        if len(f) > 7 and f[7].strip():
+            paras = set()
+            for part in f[7].split(","):
+                a_, _, b_ = part.strip().partition("-"); paras.update(range(int(a_), int(b_ or a_) + 1))
+        rec[f[1]] = (int(f[3]) if f[3].strip() else None, paras)
+    return rec
+
+def item_label(x):
+    """--item-rule (2026-12-18 14:2x, Miles; the editor, for the undated single texts unuopaj-tekstoj-nedatitaj-*): the
+    issue rule with the text's own year, read from its item name in the ASSEMBLED line's locator («item, PDF N» or a
+    numbered text's «item, ¶ N»); a text whose name gives no year: judgements, interpretations and historiography
+    «sendependa», the rest «sen fontindiko» (a «[n]» date there names no known time, so it counts as undated)"""
+    loc = re.search(r", (?:PDF|¶) \d+", x)
+    item = x[:loc.start()].split(" · ")[-1] if loc else ""
+    km = re.search(r"\{([^:}]+)", x); kind = km.group(1).strip() if km else ""
+    # the author's judgements, interpretations and historiography «sendependa» whatever their date, as the book rule says
+    # (2026-12-13 «B»; issue_label asks the date first, so a dated judgement in a text with a year fell to «sen fontindiko»:
+    # 55 lines of the first write here, 2026-12-18 14:5x, mended)
+    if kind in SAYING: return "sendependa", "saying"
+    if re.search(r"(?<!\d)(1[89]\d\d|20\d\d)(?!\d)", item): return issue_label(x.replace(item + ", ¶", item + ", PDF", 1))
+    return "sen fontindiko", "no-year"
+
 def main_key(lines):
     c = collections.Counter(m.group(1) for l in lines for m in re.finditer(r"(?:^|· )([^·;]+?), PDF \d+", l))
     return c.most_common(1)[0][0] if c else ""
 
-def mend(s, r, n, f, raw, assembled, a):
+def mend(s, r, n, f, raw, assembled, a, old=None):
     why = []; label = None
+    if re.search(r"\}· ", raw): raw = re.sub(r"\}· ", "} · ", raw, count=1); why.append("«}·» sen spaco")   # 2026-12-24, cupel 35
     pre, d, rest = head_split(raw)
+    # a note in brackets straight after the line's number, with no voice («(prese 96) l. 52 (Ida naskiĝis en 1879)»): the default
+    # voice, the note inside it (2026-12-24, cupel 35: 23 lines of one legilo)
+    m = re.fullmatch(r"((?:\(prese [^()]*\) )?l\. \d+) \((.+)\)", rest[-1].strip()) if rest else None
+    if m: rest = rest[:-1] + [m.group(1), f"📣 ({m.group(2)})"]; why.append("voĉo aldonita antaŭ la noto")
     if not d.strip() and rest and rest[0].startswith("{") and len(rest) > 1 and re.match(r"^\*\*.*\*\*$", rest[1].strip()):
         d, rest = " " + rest[1].strip(), [rest[0]] + rest[2:]; why.append("la dato antaŭ la speco")
     elif not d.strip() and rest and rest[0].startswith("{"):
@@ -158,7 +211,9 @@ def mend(s, r, n, f, raw, assembled, a):
         if re.match(r"^(derivita|sendependa|sen fontindiko|refutas:)", v.strip()): v = "📣 (" + v.strip() + ")"
         if "independence label" in f:
             lab = a.line_labels.get((s, r, n))
-            if not lab and s in a.issue_rule: lab = issue_label(raw)[0]
+            if not lab and a.recoll and (rl := recollection_label(old or raw, a.recoll)): lab = rl[0]
+            if not lab and (s in a.issue_rule or s in a.looking_back): lab = issue_label(raw, s in a.looking_back)[0]
+            if not lab and s in a.item_rule: lab = item_label(old or raw)[0]   # the assembled line carries the item (2026-12-18)
             label = lab or a.defaults.get(s, "sen fontindiko"); why.append(f"«{label}»")
         nv = voice(v, label)
         if note: nv = nv[:-1] + f"; {note})" if nv.endswith(")") else nv + f" ({note})"
@@ -188,6 +243,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("sources", nargs="+", metavar="SOURCE@TAG")
     ap.add_argument("--issue-rule", nargs="*", default=[], metavar="SOURCE")
+    ap.add_argument("--looking-back", nargs="*", default=[], metavar="SOURCE",
+                    help="a modern magazine looking back (the editor's ruling per source, 2026-12-13): the issue rule, its «[n]» facts "
+                         "«sen fontindiko», its judgements/interpretations/historiography «sendependa». ONE flag, every source after it")
+    ap.add_argument("--recollections", metavar="TSV", help="the first-person recollections (dowse/RECOLLECTIONS-*.tsv; the editor 2026-12-18): "
+                    "their lines «sendependa» from the author's 15th year on, before any other rule")
+    ap.add_argument("--item-rule", nargs="*", default=[], metavar="SOURCE",
+                    help="the undated single texts (the editor, 2026-12-18): the issue rule with the text's year from its item name, "
+                         "else judgements/interpretations/historiography «sendependa», the rest «sen fontindiko». ONE flag, every source after it")
     ap.add_argument("--default-label", nargs="*", default=[], metavar="SOURCE=LABEL")
     ap.add_argument("--label", nargs="*", default=[], metavar="SOURCE:RETURN:LINE=LABEL")
     ap.add_argument("--note-pdf", nargs="*", default=[], metavar="SOURCE=OFFSET")
@@ -196,7 +259,8 @@ def main():
     ap.add_argument("--show", type=int, default=0); ap.add_argument("--write", action="store_true")
     ap.add_argument("--until-clean", action="store_true", help="with --write: check and mend again until no fault or nothing more mended")
     a = ap.parse_args()
-    a.issue_rule = set(a.issue_rule)
+    a.issue_rule = set(a.issue_rule); a.item_rule = set(a.item_rule); a.looking_back = set(a.looking_back)
+    a.recoll = load_recollections(a.recollections) if a.recollections else {}
     a.defaults = dict(x.split("=", 1) for x in a.default_label)
     a.line_labels = {}
     for x in a.label:
@@ -236,9 +300,13 @@ def one_round(a, srcs, FR, A, hf):
         al = assembled(s, r)
         old = next((x for rw, x in al if rw == raw), None)
         if old is None: left.append((s, r, n, f, "line not found")); continue
-        newraw, why = mend(s, r, n, f, raw, [x for _r, x in al], a)
+        newraw, why = mend(s, r, n, f, raw, [x for _r, x in al], a, old=old)
         new = A.cited_line(D, r, A.form_repair(A.expand_lean(D, r, newraw)))
         l3, _k = hf.take_kind(hf.form_repair(new)); rec, w2 = hf.parse(hf.to2(l3)); w2 = w2 or hf.strict(rec, True)
+        if w2 and "independence label" in w2 and "independence label" not in f:   # a line mended of one fault that shows this one next (2026-12-24)
+            newraw, why = mend(s, r, n, f + " | independence label", raw, [x for _r, x in al], a, old=old)
+            new = A.cited_line(D, r, A.form_repair(A.expand_lean(D, r, newraw)))
+            l3, _k = hf.take_kind(hf.form_repair(new)); rec, w2 = hf.parse(hf.to2(l3)); w2 = w2 or hf.strict(rec, True)
         if new == old or w2: left.append((s, r, n, f, w2 or "unchanged")); continue
         pre, d, rest = head_split(old)
         if a.key_no_date:
@@ -275,7 +343,8 @@ def one_round(a, srcs, FR, A, hf):
             cfg.setdefault("_replace_note", []).append(
                 f"{__import__('datetime').date.today()}, Ezri: {len(add)} lines of the 6b format check mended by tools/dowse-6b-mend.py: "
                 + "; ".join(sorted({w for _k, _n, _r, w in es}))[:900]
-                + (" · the independence labels by the editor's ruling of 2026-11-11 on a periodical's SECONDARY issues (the second option)" if s in a.issue_rule else ""))
+                + (" · the independence labels by the editor's ruling of 2026-11-11 on a periodical's SECONDARY issues (the second option)" if s in a.issue_rule else "")
+                + (" · looking back (2026-12-13): the «[n]» facts «sen fontindiko»" if s in a.looking_back else ""))
             json.dump(cfg, open(cp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
             print(f"{s}: {len(add)} «replace_lines» added"); n_added += len(add)
     return len(faults), n_added

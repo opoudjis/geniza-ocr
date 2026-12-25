@@ -110,13 +110,42 @@ def bpeape(texts, span=None):
             + "\n".join(out))
 
 
+# A PERSON NAMED IN SMALL LETTERS (2026-12-09, the editor: explained that the aim was to keep the writers of a
+# biography from missing that a person in one writer’s part is the same as in another’s; it arose from the Beauchemin
+# biography, which introduced Marshall as a new person in 1921 although the two had already played chess in 1898; approved): Beauchemin's kind fields say «venko super Frank James Marshall»
+# (1898) and «venko super Frank Marshall» (1919-1922), in small letters, so the register of capitals never saw him. A forename
+# (congress-1905-extract.py's FORENAMES) followed by a capitalised surname whose profile exists is now that surname's person,
+# keyed in capitals as the dowse writes it, so «Frank James Marshall» and «MARSHALL» are one entry.
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_FN = set(re.search(r'FORENAMES = set\("""(.*?)"""\.split\(\)\)', open(os.path.join(_ROOT, "tools", "congress-1905-extract.py"),
+                    encoding="utf-8").read(), re.S).group(1).split())
+_UPW = "A-ZĈĜĤĴŜŬÀ-ÞŒ"; _LOW = "a-zà-žĉĝĥĵŝŭœ'’-"
+TITLED = re.compile(rf"\b([{_UPW}][{_LOW}]+)((?:\s+(?:[{_UPW}]\.|[{_UPW}][{_LOW}]+)){{0,2}})\s+((?:de |van |von |le |la |da )?[{_UPW}][{_LOW}]+)\b")
+_PROF = os.path.join(_ROOT, "published", "heterophony-resources", "geniza", "profiles")
+
+def _slug(s):
+    import unicodedata
+    f = "".join(c for c in unicodedata.normalize("NFD", s.lower()) if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", "-", f).strip("-")
+
+def titled_names(text):
+    """«Frank James Marshall» -> «MARSHALL»: a forename, up to two more forenames or initials, a surname with a profile."""
+    out = []
+    for m in TITLED.finditer(text):
+        if m.group(1).lower() not in _FN: continue
+        sur = m.group(3)
+        if os.path.exists(os.path.join(_PROF, _slug(sur) + ".md")): out.append(sur.upper())
+    return out
+
+
 def names_in(lines, ns, subject=""):
-    """The persons and bodies a set of lines names in capitals in their kind fields, less the subject. -> Counter."""
+    """The persons and bodies a set of lines names in capitals in their kind fields, less the subject; and the persons named
+    there in small letters by forename and surname (titled_names, 2026-12-09). -> Counter."""
     c = collections.Counter()
     subj = {subject.upper()} | set(subject.upper().split())
     for n in ns:
         _h, _d, kind, _f = fields(lines.get(n, ""))
-        for nm in CAPS.findall(kind):
+        for nm in CAPS.findall(kind) + titled_names(kind):
             nm = " ".join(nm.split())
             if nm and nm not in subj and not re.fullmatch(r"[IVXLC]+-?", nm): c[nm] += 1   # not a Roman numeral («VII-»)
     return c

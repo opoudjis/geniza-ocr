@@ -14,7 +14,7 @@ The choice is made here, by the SAME rule `ocr-pages.py` uses (its own `image_ta
   the document's median native ppi. Two readings of a page are only comparable if they are
   readings of the same image.
 """
-import os, re, glob, shutil, subprocess, importlib.util
+import os, re, glob, shutil, subprocess, importlib.util, functools
 import concurrent.futures as fut
 
 # ONE THREAD PER TESSERACT (2026-09-25). We parallelise across PAGES; Tesseract by default
@@ -26,8 +26,19 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _s = importlib.util.spec_from_file_location("ocr_pages", os.path.join(_HERE, "ocr-pages.py"))
 _op = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(_op)
+# A PDF's image table, page count and rotations, once per PDF in each process (2026-12-11, cupel 29's gutter cut; the editor
+# approved): `_page_images_uncached` listed the whole PDF's images (`pdfimages -list`) for every page it was asked for, over two
+# minutes a call on a picture book, and below the cache's free-disk floor (_MIN_FREE) every page took that path: no page in
+# an hour. The answers depend on the file alone; the callers only read them.
+_op.image_table = functools.lru_cache(maxsize=None)(_op.image_table)
+_op.pdf_pages = functools.lru_cache(maxsize=None)(_op.pdf_pages)
+_op.page_rotations = functools.lru_cache(maxsize=None)(_op.page_rotations)
 
 
+# once per PDF in each process (2026-12-11, cupel 29's gutter cut; the editor): it ran `pdfimages -list` over the whole PDF
+# for every page rendered, over two minutes a call on a picture book (Marvels, the Bicknell biography, 264 pages), and the cut
+# wrote no page for 35 minutes. The answer depends on the file alone.
+@functools.lru_cache(maxsize=None)
 def native_ppi(pdf):
     ppis = sorted(i[2] for v in _op.image_table(pdf).values() for i in v if i[2])
     return ppis[len(ppis) // 2] if ppis else 300

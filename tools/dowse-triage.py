@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The dowse triage: every text of the corpus given a proposed priority, so a second account's three months go to what
+"""The dowse triage: every text of the corpus given a proposed priority, so the next three months of reading go to what
 matters (the editor, 2026-10-20).
 
     tools/dowse-triage.py [--out FILE.md]
@@ -15,7 +15,7 @@ from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
-WEEK = 10_000_000  # tokens one Max account dowses a week (the editor, 2026-10-29; was 4M, from
+WEEK = 10_000_000  # tokens dowsed in a week (the editor, 2026-10-29; was 4M, from
                    # Amerika Esperantisto's 45% of 2026-10-18, run with briefs since cut; readings in ocr/method/QUOTA-READINGS.tsv)
 
 TIERS = [
@@ -173,8 +173,8 @@ NOTES = [
     "issues of the journal are kind 1; Miles's name test, `ocr/runs/NAME-TESTS-2026-10-20-RESULT.md`: the issue run holds "
     "315 pages the volumes lack, the volumes 163 the run lacks, and on 698 of the 1,333 shared pages a name is caught in one "
     "reading and garbled in the other); one work in `COPIES`, its facts merged at the harvest, no page skipped.",
-    "**The week is one measure:** 4M tokens a week of a Max account comes from one source (Amerika Esperantisto, "
-    "2026-10-18). Clean modern text will go faster, poor OCR and Fraktur slower; the first week on the second account is "
+    "**The week is one measure:** 4M tokens a week comes from one source (Amerika Esperantisto, "
+    "2026-10-18). Clean modern text will go faster, poor OCR and Fraktur slower; the first week of the new reading is "
     "the real measure.",
     "**The rules are in `tools/dowse-triage.py` (RULES):** a title in the wrong tier is moved by a pattern there and a "
     "re-run, so a ruling survives the next triage. Rulings so far (the editor, 2026-10-20): the Peru journal low; Volapük "
@@ -295,7 +295,7 @@ def main():
     L = [f"# The dowse triage, proposed ({today})", "",
          f"`[tools/dowse-triage.py: every text of the corpus by its title and year, the first matching rule giving the tier; "
          f"proposals for the editor to rule. {allw:,} tokens (every whitespace token a reader is given; not Miles's «words on signed pages»). "
-         f"Weeks = tokens ÷ {WEEK:,}, one Max account's week of dowsing "
+         f"Weeks = tokens ÷ {WEEK:,}, a week of dowsing "
          f"(the editor, 2026-10-29: a million tokens about 10% of the week; more for lists). «double?» = another title has the same token "
          f"total, or a known second copy: a pair for the doubles method (`ocr/method/DOWSE-DOUBLES-METHOD-PROPOSAL-2026-10-20.md`, "
          f"`COPIES` in `tools/ocr-dowse.py`): both read where both are kept, never dropped on this list's word.]`", "",

@@ -33,6 +33,13 @@ MAIN …»), or a variant list longer than it allowed. For these a looser readin
 the main form the first name in capitals after it (else none), and a note matching nothing goes to D, never dropped.
 Files: smelt/REGISTER-PROPOSALS-TAG-SUFFIX.md and .tsv, create-only.
 
+    smelt-register-proposals.py TAG --plus-triage "to the register" [--label …] [--write]
+
+(2026-12-17, Ezri, S5 of round 3's batches 1 and 2.) One complete list: every note the arrow-shaped reading takes, and
+each note routed «to the register» in FAULTS-TRIAGE that it misses or sends to D, read the looser way. The first list
+of b2 had taken 59 of the 73 notes routed there (a bold «**Propono**:» or italic forms, «*Gustave Busutil* → …», read
+as no proposal); the --suffix pass alone would list the arrow-shaped ones twice.
+
     smelt-register-proposals.py TAG --label b3 [--triage-state … --suffix …] [--write]
 
 (2026-11-17 22:3x.) A later batch under a closed tag: reads smelt/FAULTS-TAG-LABEL.md and FAULTS-TRIAGE-TAG-LABEL.tsv
@@ -184,8 +191,8 @@ TITLES = {"A": "A. Name forms onto a main form, no doubt marked: one signature f
 
 def main():
     opt = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv and sys.argv.index(k) + 1 < len(sys.argv) else None
-    state, suffix, label = opt("--triage-state"), opt("--suffix"), opt("--label")
-    a = [x for i, x in enumerate(sys.argv[1:], 1) if not x.startswith("--") and sys.argv[i - 1] not in ("--triage-state", "--suffix", "--label")]
+    state, suffix, label, plus_state = opt("--triage-state"), opt("--suffix"), opt("--label"), opt("--plus-triage")
+    a = [x for i, x in enumerate(sys.argv[1:], 1) if not x.startswith("--") and sys.argv[i - 1] not in ("--triage-state", "--suffix", "--label", "--plus-triage")]
     if len(a) != 1 or (state is None) != (suffix is None): sys.exit(__doc__)
     tag, write = a[0], "--write" in sys.argv
     ft = f"{tag}-{label}" if label else tag   # a later batch under a closed tag (smelt-faults.py --stems … --label …)
@@ -193,14 +200,20 @@ def main():
     if state is not None:
         keep = {r[0] for r in csv.reader(open(os.path.join(GEN, "smelt", f"FAULTS-TRIAGE-{ft}.tsv"), encoding="utf-8"), delimiter="\t")
                 if len(r) == 6 and r[5].startswith(state)}
+    plus = None
+    if plus_state is not None:   # one complete list (2026-12-17): the arrow-shaped notes, and the triaged ones read loosely
+        plus = {r[0] for r in csv.reader(open(os.path.join(GEN, "smelt", f"FAULTS-TRIAGE-{ft}.tsv"), encoding="utf-8"), delimiter="\t")
+                if len(r) == 6 and r[5].startswith(plus_state)}
     forms, rows = register_forms(), []
     for fid, (ret, w) in faults(ft).items():
         if keep is not None and fid not in keep: continue
         for pid, t in parts(fid, w):
             c = classify_loose(t, forms) if keep is not None else classify(t, forms)
+            if plus is not None and fid in plus and (c is None or c["cls"] == "D"):
+                c = classify_loose(t, forms)
             if c: rows.append(dict(id=pid, person=fid.rsplit("-", 1)[0], ret=ret, words=t, **c))
-    if keep is not None:
-        missing = keep - {r["id"].split(".")[0] for r in rows}
+    if keep is not None or plus is not None:
+        missing = (keep if keep is not None else plus) - {r["id"].split(".")[0] for r in rows}
         if missing: print(f"{len(missing)} selected notes without words in FAULTS-{ft}.md:", ", ".join(sorted(missing)))
     tag_out = f"{ft}-{suffix}" if suffix else ft
     n = {k: sum(r["cls"] == k for r in rows) for k in TITLES}

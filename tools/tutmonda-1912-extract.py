@@ -142,25 +142,257 @@ def heading_line(h):
     # «Plovdiv (aŭ Philippopoli)»: the town before the first bracket or figure)
     t = re.split(r"\s*[()]|\s+\d", h)[0].strip(" .,")
     return f"{t} (sen regiono)." if t else None
+# THE ROWS ABOVE AND THE VISION TABLE, RE-KEYED BY THE LINE'S OWN TEXT (DO10 (4), Garak, 2026-12-19 20:5x; the editor chose the second
+# option, together with its safeguard): the vision table (vr52), LOST_TOWN and LOST_CARRY are keyed by line numbers of the text of 2026-11-20
+# to 2026-12-10; the re-cut and re-read of 2026-12-10 (cupel29) moved every line, so from then none of the 186 rows fell
+# on its line (run 2026-12-08dt, before it, had them all). Each row's old line, read on the superseded text
+# (sources/ocr-preferred/_superseded/…@2026-12-10-cupel29.txt), was found again on the preferred text by its own words and
+# its likeness (scratch rekey1912c.py; the nine least sure looked at by eye, each the same delegate's line): REKEY gives,
+# for each old key, that line's text now, which of the page's lines with that text it is, and how many there are. The old
+# keys stay the rows' names. THE GUARD: a row whose text is not on its page as many times as written, or a vision row or
+# a LOST_TOWN or LOST_CARRY key with no REKEY row, stops the tool, named (a re-cut must not lose them silently again)
+REKEY = {
+    ('1912', '62', '2697'): ('D. : Dro Henriko Ŝipek, kuracisto, Oaze Heliopole, kontraŭ « Palace Hotel »; V. D. : Wahbé-Elissa, r. Kasr-el-Nil, 19; E.-O. : Cleopatra stationery kaj bookstore, Church Nubar Pacha.', 0, 1),
+    ('1912', '63', '2745'): ('D. : Joshna-Benjamin Bagandoji, inĝeniero, Broad str.', 0, 1),
+    ('1912', '65', '2859'): ('D. : Romano Frenkel, inspektoro de gimnazio, Naturscienca Instituto.', 0, 1),
+    ('1912', '67', '2922'): ('D. : S. R. Karnick, Church Gate Patel str., Cowasji.', 0, 1),
+    ('1912', '72', '3166'): ('D. : R. B. Moore, 181, Madison Avenue.', 0, 1),
+    ('1912', '72', '3200'): ('Esp. komerc. — D. : James Underhill, Box, 67, mininĝenerio.', 0, 1),
+    ('1912', '82', '3717'): ('D. : R. Graham, inĝeniero, Mech. E.', 0, 1),
+    ('1912', '82', '3725'): ('D. : Dro Benjamin Maldonado, kuracisto, farmacio Aurora.', 0, 1),
+    ('1912', '84', '3819'): ('D. : Murille Furtado, ŝtatoficisto, Azenha, 146; E. O. : Livraria Americana de Pintas et Cia.', 0, 1),
+    ('1912', '85', '3839'): ('D. : Carlos Velloso, publika oficisto, rua 7 Septembro, 163; V. D. : Dro Toledo de Loyaula, dentisto, av. Gomes Freire, 108; D. : Onerino de Oliviera, str. Muriqui, 25, Encantado.', 0, 1),
+    ('1912', '88', '4023'): ('D. : Alvarez Perez, Norte uno 55-5; D. : Pastro Marcelo Maldonado, Sur 6, no 124.', 0, 1),
+    ('1912', '90', '4118'): ('D. : R. Rubčič, not. kand. Pile, ul. Sv. Andrije, 164; E.-O. : Librejo Toŝovic.', 0, 1),
+    ('1912', '96', '4448'): ('U. E. A. — D. : Vojtech Kraus, urba oficisto, I. Ulice Karoliny Svetlé, 21. — E. O. : I. Ulice Karoliny Svetlé, 21. — D. : Ed. Kühnl, redaktoro, II. Dittrichova ul., 7. — E.-O. : Café Union, 342-I.', 0, 1),
+    ('1912', '96', '4449'): ('U. E. A. — D. : Vojtech Kraus, urba oficisto, I. Ulice Karoliny Svetlé, 21. — E. O. : I. Ulice Karoliny Svetlé, 21. — D. : Ed. Kühnl, redaktoro, II. Dittrichova ul., 7. — E.-O. : Café Union, 342-I.', 0, 1),
+    ('1912', '101', '4701'): ('U. E. A. — D. : Julio de Bulyovszky, studento, Nagymezó-u., 12; V. D. : Jenö Forster, VI, Vorösmarty u. 60; D. : Nyulaszy Géza, poŝtrevizoro, számvizsgáló, Zugló Telep-utca, 30; E.-O. : Librejo K. Stieglmayer, Hlavni námesti.', 0, 1),
+    ('1912', '107', '5138'): ('D. : H. Petiau, boul. St-Lievin, 60. — D. : Jules Barbe-de-Kneef, komercisto, Kerkstraat, 125.', 0, 1),
+    ('1912', '110', '5304'): ('D. : E. R. Blackett.', 0, 1),
+    ('1912', '110', '5310'): ('D. : Fino A. Elisabeth Walls, 67, Victoria Rd.; E.-O. : C. J. Jimoens, 90 High str.', 0, 1),
+    ('1912', '112', '5429'): ('D. : W.-F. Westmancote, poŝtisto, Fernville, Langdon Rd. D. : T. Freeman, Tivoli place.', 0, 1),
+    ('1912', '113', '5501'): ('D. : J. M. Finez, agento, Admiralty House; E.-O. : Admiralty House.', 0, 1),
+    ('1912', '120', '5938'): ('D. : E. E. Yelland; E.-O. : 160 Union str.', 0, 1),
+    ('1912', '120', '5959'): ('D. : A. H. Mare, desegnisto, 41 Bradford Rd, Southsea; V. D. : G. Bryan, instruisto, Boy Scouts Headquarters, Marmion Rd, Southsea.', 0, 1),
+    ('1912', '122', '6070'): ('D. : H. B. Hyams, arkitekturisto, 15, Palace A. Paignton.', 0, 1),
+    ('1912', '123', '6108'): ('D. : A.-J. Turner, fervoja oficisto, « Gomerock », Lee Av.', 0, 1),
+    ('1912', '123', '6116'): ('D. : E. J. Burnett, pastro, West View Norfolk str.', 0, 1),
+    ('1912', '123', '6120'): ('D. : L. H. Leadley, 21, Jeversham Crescent; V. D. : Tom Wilkinson, 1, Minster Gate.', 0, 1),
+    ('1912', '123', '6129'): ('D. : Charles. J. Edwards, Gibraltara kolonia servado; E.-O. : Librejo Beauland, Waterport str.', 0, 1),
+    ('1912', '125', '6221'): ('D. : Stojan D. Marev, suboficiro, 35, Stava Planina.', 0, 1),
+    ('1912', '125', '6225'): ('D. : Mihail Krajev.', 0, 1),
+    ('1912', '125', '6232'): ('D. : Georgi Atanasov, muzikisto, str. Botev, 37.', 0, 1),
+    ('1912', '125', '6234'): ('D. : Ivan-F. Mavidonski, poŝta oficisto.', 0, 1),
+    ('1912', '129', '6431'): ('D. : Quertant, 17, boul. du Mail; D. : Poteau, r. Janvier; V. D. : Ed. Searle, 11, av. de Londres; E.-O. : Librairie Centrale de Picardie, 8, r. de la République; « A la Civette », pl. René-Goblet.', 0, 1),
+    ('1912', '130', '6515'): ('D. : Narat.', 0, 1),
+    ('1912', '137', '6954'): ('D. : Rousseau, licea profesoro, 37, r. Jean-Baptiste-Baudin; V. D. : Dro Blanc,', 0, 1),
+    ('1912', '138', '7014'): ('D. : Ernest Leval; E.-D. : J. Prenat, 55, r. Nationale.', 0, 1),
+    ('1912', '141', '7158'): ('D. : Lamant; V. D. : Grenier, urboficisto, r. Saint-Paul prolongée; E.-O. : Agence', 0, 1),
+    ('1912', '153', '7925'): ('D. : Leŭtenanto-kolonelo Pillon.', 0, 1),
+    ('1912', '170', '8903'): ('D. : Hans Fricke, bankoficisto, Niedenau, 30; V, D. : Karl Barthel; E.-O. :', 0, 1),
+    ('1912', '172', '9041'): ('D. : W. A. Vogler, instruisto, Ferdinandstr., 65-II; D. : Albert Hoffmeister, eks-', 0, 1),
+    ('1912', '172', '9042'): ('portagentejo, Rentzelst., 7, 13; D. : S. Levinson, 11, Hahnentrapp., 2-I; V. D. : Hans', 0, 1),
+    ('1912', '174', '9122'): ('D. : A. P. Schwarz, 147, Hauptstrasse.', 0, 1),
+    ('1912', '175', '9233'): ('D. : Dro Albin Mœbusz, Seminaridirektoro, Falkenstr., 12; V, D. : Gerg. Klefe, pro-', 0, 1),
+    ('1912', '177', '9342'): ('D. : Grischow, apotekisto, Adler Apotheke.', 0, 1),
+    ('1912', '180', '9492'): ('D. : Omlor; V.-D. : André, komercisto.', 0, 1),
+    ('1912', '182', '9584'): ('D. : Louise Froherz, 47-I, Wilhemsallee.', 0, 1),
+    ('1912', '184', '9734'): ('D. : Alfonso Sabadell, asekura agento, Diputacion, 280; D. : Juan Caparros,', 0, 1),
+    ('1912', '185', '9789'): ('D. : Jaime Franzo Navarro, komercisto, San Antonio, 11; V.-D. : Teobaldo Dariez,', 0, 1),
+    ('1912', '192', '10160'): ('D. : Luigi Scarselli, instruisto, Viale Cialdini, 24; V. D. : Guiletti, fervojoficisto, Via de Cervi, 35, p. 3; E.-O. : Librejo Luigi del Re, via de Pucci, 17.', 0, 1),
+    ('1912', '192', '10172'): ('D. : Dro Alfredo Stromboli, industria kemiisto, via Assarotti, 54, 15; V. D. : Enrico Bologna, via Balbi, 9, 5; E.-O. : Domenika de Negri, Apoteko, via Maragliano, 12, rosso.', 0, 1),
+    ('1912', '195', '10301'): ('D. : V. Nutters, Van Ostadestraat, 94-III; V. D. : W.-F.-A. Mudde, tipografisto, 2e Bloemdwarsstraat, 9; E. O. : Van Baelerstraat, 18.', 0, 1),
+    ('1912', '198', '10505'): ('D. : Antonio Fontes.', 0, 1),
+    ('1912', '199', '10537'): ('Federacio de la Esp. Societoj el Rumanujo. — S. : str. Coltei, 16, Bukarest; pr. : Henrich Fischer, str. Cuzavoda, 73, Galatz; D. : Dro S. Kimel, str. Coltei, 16, Bukarest.', 0, 1),
+    ('1912', '212', '11447'): ('D. : Georges Stroele, instruisto, 3, Palais; V. D. : Charles Perret, kalkulisto, Côte, 88; E.-O. : Papeterie Vve Bourquin-Champord, r. du Seyon, 11.', 0, 1),
+    ('1912', '214', '11567'): ('D. : Fino Margaret M. Bennett. « Durabá ».', 0, 1),
+    ('1913', '110', '3240'): ('D. : Dro Henriko Ŝipek, kuracisto, Oaze Heliopole, kontraŭ « Palace Hotel »; V. D. : Wahbé-Elissa, r. Kasr-el-Nil, 19; E.-O. : Cleopatra stationery kaj bookstore, Church Nubar Pacha.', 0, 1),
+    ('1913', '111', '3285'): ('D. : Jean Satry, libristo, 53, rue El Gza.', 0, 1),
+    ('1913', '115', '3482'): ('D. : Aleks. Pagirev, vilaĝestro.', 0, 1),
+    ('1913', '118', '3627'): ('D. : Evangelos Missailidis, oficisto ĉe Orienta Banko.', 0, 1),
+    ('1913', '120', '3723'): ('D. : Rev. Chas Lang. — Esp. Oficejo kaj V. D.; Nielsen, 5^th and Front streets. E.-O. Nielsen.', 0, 1),
+    ('1913', '121', '3803'): ('D. : B. K. Simonek.', 0, 1),
+    ('1913', '123', '3943'): ('Esp. Grupo (E. A. N. A.). — (D. : Kleine, 180, Van Horne str.', 0, 1),
+    ('1913', '126', '4111'): ('D. : E. L. Southwick.', 0, 1),
+    ('1913', '130', '4338'): ('fice. » Kursoj por lernantoj, ĉiun vesperon je la sepa). — D. : N. S. Guimont; sek.-', 0, 1),
+    ('1913', '133', '4509'): ('D. : Antonio Gonzalez, estro de la poŝtoficejo.', 0, 1),
+    ('1913', '134', '4535'): ('D. : Eduardo Masden, komerc., Gomer, 52.', 0, 1),
+    ('1913', '134', '4552'): ('D. : Isaak-G. Beato-Baker, telegrafisto, rua Marti, 73.', 0, 1),
+    ('1913', '142', '5099'): ('D. : Alvarez Perez, Norte uno 55-5; D. : Pastro Marcelo Maldonado, Sur 6, n° 124.', 0, 1),
+    ('1913', '149', '5557'): ('« Corda fratres ». — D. : J. Lewinsky.', 0, 1),
+    ('1913', '152', '5762'): ('Svetlé, 21. — D. : Ed. Kühnl, redaktoro, II. Dittrichova ul., 7. — E.-O. : Café', 0, 1),
+    ('1913', '153', '5855'): ('D. : Stanislav Nožička, imposta oficisto.', 0, 1),
+    ('1913', '154', '5904'): ('D. : Max Fluhr, kontoristo; V. D. : Taubeles, apotekisto; E.-O. : str. Zdro-', 0, 1),
+    ('1913', '160', '6253'): ('D. : Ferenz Hugai, profesoro.', 0, 1),
+    ('1913', '161', '6295'): ('D. : Elemér Bazar, inĝeniero, Florián utca.', 0, 1),
+    ('1913', '164', '6513'): ('D. : H. Petiau, boul. St-Lievin, 60. — D. : Jules Barbe-de-Kneef, komercisto,', 0, 1),
+    ('1913', '165', '6576'): ('S. D. : Oscar Delavignette, inĝeniero.', 0, 1),
+    ('1913', '167', '6657'): ('D. : F. Rommel.', 0, 1),
+    ('1913', '171', '6997'): ('199, High str.; E.-D. : E. C. J. Jermyn, Time Ball Tower.', 0, 1),
+    ('1913', '171', '7004'): ('D. : James Potter.', 0, 1),
+    ('1913', '176', '7397'): ('L. D. : Andrew Lochhead, desegnisto, Eastcliffe.', 0, 1),
+    ('1913', '178', '7583'): ('D. : Isaak H. Wright, 66, Harlestone Rd.', 0, 1),
+    ('1913', '183', '7895'): ('D. : Charles. J. Edwards, Gibraltara kolonia servado; Grand Hotel. E.-O. : Librejo Beauland, Waterport str.', 0, 1),
+    ('1913', '194', '8699'): ('D. : Jean Renaud, entreprenisto de publikaj laboroj.', 0, 1),
+    ('1913', '199', '9024'): ('D. : Marius Caleyron; E.-D. : J. Prenat, 55, r. Nationale.', 0, 1),
+    ('1913', '199', '9054'): ('D. : Michel Gachet, skribisto; 20, r. du Victor-Hugo.', 0, 1),
+    ('1913', '202', '9257'): ("D. : L. Poncet, 78, r. de l'Hôtel de Ville (de la 5a ĝis la 6a horo); V. D. : Ch. Bégel, 19, r. de Marseille; E.-O. : Sino Farges, librejo, r. Victor Hugo, 36, Esperantista oficejo.", 0, 1),
+    ('1913', '214', '10168'): ('S. D. : Ernest Aufroy, instruisto, 1, pl. de la Forge.', 0, 1),
+    ('1913', '216', '10289'): ('S. D. : Sino Chapuis-Ponnelle, komercistino.', 0, 1),
+    ('1913', '217', '10323'): ('D. : Auguste-Marie Koch, prof. ĉe la kolegio, 128, r. [Campenon?].', 0, 1),
+    ('1913', '232', '11312'): ('D. : W. A. Vogler, instruisto, Ferdinandstr., 65-II; D. : Albert Hoffmeister, eksportagentejo, Rentzelst., 7, 13; D. : S. Levinson, 11, Hahnentrapp., 2-I; V. D. : Elsa Jenckel instruistino, 14-II-Reismühl; E.-O. : 41, Nuerwal.', 0, 1),
+    ('1913', '232', '11313'): ('D. : W. A. Vogler, instruisto, Ferdinandstr., 65-II; D. : Albert Hoffmeister, eksportagentejo, Rentzelst., 7, 13; D. : S. Levinson, 11, Hahnentrapp., 2-I; V. D. : Elsa Jenckel instruistino, 14-II-Reismühl; E.-O. : 41, Nuerwal.', 0, 1),
+    ('1913', '233', '11400'): ('D. : Les Jolliet; poŝtasistanto.', 0, 1),
+    ('1913', '233', '11423'): ('D. : Wassermann, prokuristo. S. D. : Adolf Junker, arkitekturisto.', 0, 1),
+    ('1913', '236', '11597'): ('D. : Dro Albin Mœbusz, Seminaridirektoro, Falkenstr., 12; V, D. : Gerg. Klefe, prokuristo, Untertrave, 8; E.-O. : Librejo R. Quitzow, Breitestr., 97.', 0, 1),
+    ('1913', '236', '11608'): ('D. : Philipp Helm.', 0, 1),
+    ('1913', '241', '11945'): ('D. : Johannes May, poŝtsekretario, Dudweilerstr., 16, I.', 0, 1),
+    ('1913', '241', '11950'): ('D. : Omlor; V.-D. : André, komercisto.', 0, 1),
+    ('1913', '242', '12011'): ('D. : Faber.', 0, 1),
+    ('1913', '248', '12364'): ('D. : Jose Garzon y Ruiz; S. D. : Manuel Terrones del Rino, inst. Segismundo', 0, 1),
+    ('1913', '248', '12374'): ('D. : Jaime Franzo Navarro, komercisto, San Antonio, 11; V.-D. : Teobaldo Dariez,', 0, 1),
+    ('1913', '248', '12400'): ('D. : Paul Linares; V. D. : Laureano de Tapia, ŝtatoficisto, str. Juderia, 13, Callejon.', 0, 1),
+    ('1913', '251', '12535'): ('D. : Pedro Roqué.', 0, 1),
+    ('1913', '253', '12672'): ('D. : Johano Solé Granell, Rambla de San Juan, 27.', 0, 1),
+    ('1913', '254', '12726'): ('T. E. K. A. — D. : Dro Romualdo Aguilar Blanch, oftalmologia kuracisto, str.', 0, 1),
+    ('1913', '255', '12778'): ('Esp. Jur. — D. : Emilio Gaston, str. D. Jaime, 68.', 0, 1),
+    ('1913', '263', '13339'): ('D. : M- P. Pleyler, libropresisto, Kaiserstratt, 9.', 0, 1),
+    ('1913', '266', '13490'): ('Esp. Grupo. — Sek : D. : Fino Gudrun Kaavnie, kontoristino.', 0, 1),
+    ('1913', '266', '13499'): ('D. : V. Petterson, Karlsmindergat, 16; V. D. Olof, S. Jensen.', 0, 1),
+    ('1913', '267', '13563'): ("D. : B. Martins d'Almeida, r. da Barroca, 135; V. D. : José Carvalhido, skribofic-", 0, 1),
+    ('1913', '267', '13565'): ('Penamacor. — D. : J. E. de Mendonca, formacisto.', 0, 1),
+    ('1913', '269', '13704'): ('D.: Mkrtiĉjan.', 0, 1),
+    ('1913', '269', '13715'): ('D. : Abrahamo Ĥalfin, studento, Severjanskaja ul. d. Lipnickoj.', 0, 1),
+    ('1913', '270', '13775'): ('D. : J. Ruokonen, instruisto.', 0, 1),
+    ('1913', '273', '13989'): ('D. : Minailo Ivanoviĉ Ĵukov, prezidanto de la juĝejo por orfaj aferoj, Puŝkinskaja.', 0, 1),
+    ('1913', '275', '14102'): ('D. : Mikail Cimbalisty. Sobornaja, 246; V. D. : N. Barabanov, Astrakankajastr.', 0, 1),
+    ('1913', '278', '14304'): ('D. : G. O. Gehrmann, 27, Nikolaevska; E.-O. : H. Krupnick, Kvierskaja ul.', 0, 1),
+    ('1913', '279', '14330'): ('U. E. A. — D. : Don Settimio Nicolini, pastro,', 0, 1),
+    ('1913', '282', '14531'): ('D. : Jakob Schmid, Federala oficisto, Handelsdepartement, Bundeshaus.', 0, 1),
+    ('1913', '282', '14562'): ('D. : Dro W. Marchand, villa Luginsland.', 0, 1),
+    ('1913', '285', '14723'): ('D. : Osc. Sachse, Baubureau Hartmann.', 0, 1),
+    ('1913', '288', '14880'): ('D. : Gerald Whiteford, Lamington, Kilda Road; E.-O. : 152, Elizabeth str.', 0, 1),
+    ('1913a', '23', '740'): ('D. : Prof. J. S. Horn.', 0, 1),
+    ('1913a', '24', '759'): ('D. : Pastro J. L. Smiley, 130, Prince George str.', 0, 1),
+    ('1913a', '24', '785'): ('Esperantista Poŝta Instituto. — D. : Chas. P. Lang.', 0, 1),
+    ('1913a', '25', '807'): ('D. : V. O. Dibble Jr., 76, Wentworth str.', 0, 1),
+    ('1913a', '25', '812'): ('D. : Dro B. K. Šimonek, 1669, Blue Island Ave.', 0, 1),
+    ('1913a', '25', '831'): ('D. : W. V. Oglesby.', 0, 1),
+    ('1913a', '27', '907'): ('D. : Warren A. Sherwood.', 0, 1),
+    ('1913a', '28', '921'): ('D. : Alfred O. Hicks.', 0, 1),
+    ('1913a', '28', '936'): ('D. : Dro Z. D. Walter.', 0, 1),
+    ('1913a', '28', '942'): ('D. : Dro Eugene Kerr.', 0, 1),
+    ('1913a', '28', '945'): ('D. : John L. Stanyan.', 0, 1),
+    ('1913a', '29', '979'): ('D. : Georges A. Corson, 15, Dey str. D. : Jos. Silbernik, 240, E. 18th str.', 0, 1),
+    ('1913a', '29', '985'): ('D. : Sino F. M. Wyman.', 0, 1),
+    ('1913a', '29', '987'): ('D. : A. M. Flesher.', 0, 1),
+    ('1913a', '29', '989'): ('D. : E. C. Smith.', 0, 1),
+    ('1913a', '29', '1003'): ('D. : H. W. Hetzel, 48th kaj Walnut str.', 0, 1),
+    ('1913a', '30', '1034'): ('D. : Louis Alfred Kearney, 4917-64, Street East.', 0, 1),
+    ('1913a', '30', '1044'): ('D. : Pastro J. B. Spiers, 901, W. Main str.', 0, 1),
+    ('1913a', '31', '1068'): ('D. : W. Murphy, ĉe Southern Citizens Bank.', 0, 1),
+    ('1913a', '31', '1069'): ('D. : J. A. Mayer, 68, E. Main str.', 0, 1),
+    ('1913a', '31', '1075'): ('D. : C. J. Picker.', 0, 1),
+    ('1913a', '31', '1097'): ('D. : Pastro Chas. P. Lang.', 0, 1),
+    ('1913a', '32', '1105'): ('D. : Pastro H. H. Fazel, 724, Taylor str.', 0, 1),
+    ('1913a', '32', '1111'): ('D. : Edw. P. Foreman.', 0, 1),
+    ('1913a', '32', '1114'): ('D. : C. E. Nickles, 122, Florida Ave, N. W.', 0, 1),
+    ('1913a', '32', '1141'): ('D. : Walter Simson, komercisto, P. O. Box, 321. — V. D. : Harry Perkins, 29, Spruce Court, Spruce str.', 0, 1),
+    ('1913a', '32', '1145'): ('D. : Ellwood Wilson.', 0, 1),
+    ('1913a', '34', '1230'): ('D. : J. M. de Souza, Avenida Hilda Garcia.', 0, 1),
+    ('1913a', '36', '1305'): ('D. : A. Valousek, instruisto, Medlanky ap. Brno.', 0, 1),
+    ('1913a', '37', '1352'): ('D. : Myhajlo Ivantyŝyn, Vyznyj.', 0, 1),
+    ('1913a', '37', '1361'): ('D. : Richard Malzacher, Jubileumstr.', 0, 1),
+    ('1913a', '37', '1364'): ('D. : J. U. E. A. kaj « Corda Fratres ». Mareš.', 0, 1),
+    ('1913a', '40', '1498'): ('D. : J. Kopecky.', 0, 1),
+    ('1913a', '40', '1512'): ('Hungarlanda Esperanta Societo. — Ĉefsekr. : Dro Jozefo Takacs; sek. : Ferdinando Beck; S. : Budapest, IV, Karoly utca, 1.', 0, 1),
+    ('1913a', '40', '1517'): ('D. : Antal Ander, prof. de reallernejo.', 0, 1),
+    ('1913a', '41', '1567'): ('D. : Dro R. A. J. de Szöke, V. D. : Julio Tapaszto, Kaposi utca, 5.', 0, 1),
+    ('1913a', '45', '1795'): ('D. : Vincent F. Middlehurst, Crankwood Rd.', 0, 1),
+    ('1913a', '47', '1862'): ('D. : W. J. Albone, 124, Bath str.', 0, 1),
+    ('1913a', '47', '1891'): ('D. : J. St. Smith, « Weston » Padgate Lane, Padgate. V. D. : La sekretario de la Grupo.', 0, 1),
+    ('1913a', '48', '1914'): ('D. : Georgi V. Granĉarov, instruisto.', 0, 1),
+    ('1913a', '48', '1916'): ('D. : St. Minkov, 49, str. Chare Planina.', 0, 1),
+    ('1913a', '48', '1925'): ('D. : Edv. Alfred Hansen, 24, Prinsensgade.', 0, 1),
+    ('1913a', '48', '1927'): ('D. : Ch. P. Heilskov, 25, Heibergsgade; V. D. : E. A. Etzerodt, 29, Östergade; E. O. : Leth Bang, St-Clemenstorv, 9.', 0, 1),
+    ('1913a', '50', '2016'): ('D. : Sino Etienne, 14, r. du Bourg-Neuf.', 0, 1),
+    ('1913a', '51', '2072'): ('D. : Lesegretain. V. D. : Léon Chardenot, r. de Bootz.', 0, 1),
+    ('1913a', '52', '2089'): ('D. : Leblanc, 15, r. Saint-Liesne.', 0, 1),
+    ('1913a', '54', '2194'): ('D. : René Hug, ĉe la stacidomo.', 0, 1),
+    ('1913a', '59', '2463'): ('D. : A Mendelson, Johannisstr., 10, III.', 0, 1),
+    ('1913a', '59', '2498'): ('D. : S. Lewinson, Gärtnerstr., 92.', 0, 1),
+    ('1913a', '60', '2507'): ('D. : Karl Link, Häusserstr., 33.', 0, 1),
+    ('1913a', '60', '2510'): ('D. : Dro Alfred Mulert, Erziehungsheim, Schloss, Hemsbach.', 0, 1),
+    ('1913a', '64', '2795'): ('D. : A. Haeussler, komerc-agento, Forststr., 753. V. D. : P. Christaller.', 0, 1),
+    ('1913a', '64', '2797'): ('Esp. Komercistoj. — D. : P. Lechler, teknikaj Fabrikbezonaĵoj, Kronenstr., 50; K. Vordermayer, monŝrankoj, Alexanderstr., 30; Werner ü. Müller, trikotaĵoj, Dorotheenplatz, 2.', 0, 1),
+    ('1913a', '66', '2918'): ('D. : Manuel Esteban, 48/50, San Juan. V. D. : Lamberta Martinez.', 0, 1),
+    ('1913a', '67', '2945'): ('V. D. : Eugenio Cid, leŭtenanto, reg. inf. de Asturias, nº 31.', 0, 1),
+    ('1913a', '71', '3189'): ('D. : N. Vrazovskij, kontoro. D. G. Agababova. V. D. : Fino N. Sutirino, Sapoĵnikovskaja d. Valoua.', 0, 1),
+    ('1913a', '72', '3210'): ('D. : Vasilij Joz. Ivanenko, gimnazia instruisto, Bulvarnaja, 50.', 0, 1),
+    ('1913a', '72', '3240'): ('D. : V. Setälä V. D. : Stino Hilma Hall, Aggelby, apud Helsinki.', 0, 1),
+    ('1913a', '73', '3268'): ('D. : Flor Naumenko. V. D. : Stino Antonina Merinova.', 0, 1),
+    ('1913a', '73', '3299'): ('D. : J. Ellert : Kladbiŝĉenskaja, 3.', 0, 1),
+    ('1913a', '74', '3315'): ('D. : Aleksandro Kolĉin, fervoja oficisto, 273, Samarskaja, loĝ. 3.', 0, 1),
+    ('1913a', '74', '3324'): ('D. : Serg. Surovcev, Severn. Ĵel. dorog. Krasilno apreturnaja fabriko Poljakova.', 0, 1),
+    ('1913a', '74', '3339'): ('D. : C. Polak, Komerĉeskoje uĉiliŝĉe.', 0, 1),
+    ('1913a', '75', '3371'): ('D. : Arnov. Joh. Ahti, Ise Hämeenkatu.', 0, 1),
+    ('1913a', '77', '3481'): ('D. : Emile Müller, Zähringerstr., 32; V. D. : H. J. Unger, Hauptpostfach, 6104.', 0, 1),
+    ('1913a', '77', '3487'): ('Ĉef. Del. : Dro A. Stamatiadis. D. : Godpraiser-Shanovich, 13, Kutschuck Hendeck.', 0, 1),
+}
+def rekey(k):
+    """An old key (vol, pdf, line) → its line number in the preferred text now, as a string; None if it is not found."""
+    if k not in REKEY: return None
+    text, nth, of = REKEY[k]
+    hits = [n for n, l in DX.page_lines(VOLS[k[0]][0]).get(int(k[1]), []) if l == text]
+    return str(hits[nth]) if len(hits) == of else None
 def lost_headings():
-    """({(item, pdf, line): the heading line put before it}, {(vol, pdf, line): the town set, "" for none})."""
+    """({(item, pdf, line): the heading line put before it}, {(vol, pdf, line): the town set, "" for none}), the lines of
+    the preferred text now (REKEY)."""
     put, town = {}, {}
     if not os.path.exists(LOSTH): return put, town
-    for r in csv.DictReader(open(LOSTH, encoding="utf-8"), delimiter="\t"):
-        k = (r["vol"], r["pdf"], r["line"])
+    rows = list(csv.DictReader(open(LOSTH, encoding="utf-8"), delimiter="\t"))
+    lost = [k for k in sorted({(r["vol"], r["pdf"], r["line"]) for r in rows} | set(LOST_TOWN) | set(LOST_CARRY)) if rekey(k) is None]
+    if lost: sys.exit("tutmonda-1912-extract.py: lost-heading rows not found on their lines (REKEY; re-key them): "
+                      + "; ".join(f"{v} PDF {p} (was l. {n})" for v, p, n in lost))
+    for r in rows:
+        k = (r["vol"], r["pdf"], r["line"]); n = rekey(k)
         hl = heading_line(r["town heading as printed"]) if r["position"] == "under the heading" else None
         if k in LOST_CARRY: continue
-        if k in LOST_TOWN: town[k] = LOST_TOWN[k]
-        elif hl: put[(VOLS[r["vol"]][0], r["pdf"], r["line"])] = hl
-        else: town[k] = ""
+        if k in LOST_TOWN: town[(k[0], k[1], n)] = LOST_TOWN[k]
+        elif hl: put[(VOLS[r["vol"]][0], r["pdf"], n)] = hl
+        else: town[(k[0], k[1], n)] = ""
     return put, town
 LOST_PUT, LOST_SET = lost_headings()
 
+# HEADINGS THE PREPASS DOES NOT READ, BY ROW (DO10 (4), Garak, 2026-12-19 21:0x; the editor approved putting in the
+# rule on national bodies and the three repairs), keyed (volume, PDF page, the line's text), the line replaced by the heading: Antwerp's, lost
+# in the margin's junk at the head of 1912 PDF 105, set at its description's first line (its groups, «Suda Lumo»,
+# «Sekcio de Libera Penso» …, stood under Antoin; 1913 PDF 162 prints them under Anvers); «Elberfeld (Rheinland
+# (43.42).», its bracket unclosed (1912 PDF 169, 1913 PDF 227: Thiele's, Plate's and Molz's groups under Eisenach, the
+# page images of 1913 read); «Elbing.», bare, on 1913 PDF 228 (Greff's Loka Grupo). A row on no line of its page, or on
+# more than one, stops the tool
+HEAD_AT = {("1912", 105): [(r"Akademioj\s+de\s+pentrarto", "Anvers (sen regiono).")],
+           ("1912", 169): [(r"Elberfeld\s*\(Rheinland\s*\(", "Elberfeld (Rheinland).")],
+           ("1913", 227): [(r"Elberfeld\s*\(Rheinland\s*\(", "Elberfeld (Rheinland).")],
+           ("1913", 228): [(r"^\W*\w{0,3}\s*Elbing\.\W*\w?\W*$", "Elbing (sen regiono).")],
+           # (21:0x, the four towns where the re-key and run 12-08dt disagreed, each read on its page: two Aldono headings
+           # not read, «Herne (Rejna Prusujo) (43-42).» its code hyphened, «Heidenheim a. Br. (Württemberg (43.47)» its
+           # bracket unclosed, so Grodzki and the V. E. L. society stood under Hemsbach; «S. Peterburg.», bare, over its
+           # five groups, under Omsk; Kristiansund, 1913 PDF 266, is right as the re-key has it)
+           ("1913a", 60): [(r"^\W*Herne\s+\(Rejna\s+Prusujo\)", "Herne (Rejna Prusujo)."),
+                           (r"^\W*Heidenheim\s+a\.\s*Br\.\s*\(W", "Heidenheim a. Br. (Württemberg).")],
+           ("1913a", 74): [(r"^\W*S\.\s*Peterburg\.\W*$", "Peterburg (sen regiono).")]}
+VOLOF = {VOLS[v][0]: v for v in VOLS}
 def prepass(item):
     """{pdf: [(line no., line)]}: the town lines as «Town (Region).», the persons one a line as «D : …», «VD : …», «SD : …»,
     «E.-O : …», a wrapped line after a person not yet closed by a full stop; nothing else. A lost heading read by vision
     (LOST_PUT) goes in before its delegate's line."""
     out = {}
+    for (v_, p_), hr in HEAD_AT.items():
+        if VOLS[v_][0] != item: continue
+        for rx, _h in hr:
+            k_ = sum(1 for _n, l in DX.page_lines(item).get(p_, []) if re.search(rx, re.sub(r"\s+", " ", l)))
+            if k_ != 1: sys.exit(f"tutmonda-1912-extract.py: HEAD_AT row {v_} PDF {p_} «{rx}» on {k_} lines, not one")
     for p, lines in DX.page_lines(item).items():
         keep, open_person = [], False
         # (ROUND 4: a bare «Town.» heading in any volume where the town's description follows within two lines, «Idaho
@@ -190,6 +422,8 @@ def prepass(item):
             s = re.sub(r"\s+", " ", l.replace("^", "")).strip()
             klen = len(keep)
             if not s: continue
+            ha = next((h for rx, h in HEAD_AT.get((VOLOF.get(item), p), ()) if re.search(rx, s)), None)
+            if ha: keep.append((n, ha)); open_person = False; continue
             # (2026-12-08da: «Barnaul (B74).» missed, Zorin under Yokosuka) a town's code with the OCR's letters among its
             # figures read as figures, where it holds one figure at least
             s = re.sub(r"\(([\dBOSIl]{2,4}(?:\s?[.,]\s?[\dBOSIl]+)*)\)", lambda k: "(" + k.group(1).translate(str.maketrans("BOSIl", "80511")) + ")" if re.search(r"\d", k.group(1)) else k.group(0), s)
@@ -202,6 +436,16 @@ def prepass(item):
                 desc_seen, content = True, False
             else: content = bool(desc_seen and (RC.search(s) or re.search(r"\bEsp\.|Grupo|Societo|\bPr\s?\.", s)))
             m = TOWNX.search(s)
+            # A HEADING'S CODE HYPHENED OR ITS REGION'S BRACKET LEFT OPEN (DO10, Garak, 2026-12-19 23:0x; the editor):
+            # «Herne (Rejna Prusujo) (43-42).», «Elberfeld (Rheinland (43.42).», «Heidenheim a. Br. (Württemberg (43.47)»
+            # (1912 PDF 169, 1913 PDF 227, 1913a PDF 60: read by HEAD_AT rows, which go first) were no headings, so their
+            # members stood under the town before. The hyphen read as the code's point and the open bracket closed before
+            # the code, where the line holds no heading as it stands and the mended line opens on one (its junk before)
+            if not m and not os.environ.get("TJ_NO_HEADFIX"):
+                s2 = re.sub(r"\((\d{1,4})\s?-\s?(\d{1,3})\)", r"(\1.\2)", s)
+                s2 = re.sub(r"\(([^()\d]{2,60}?)\s*\((\d{1,4}(?:\s?[.,]\s?\d+)*)\)", r"(\1) (\2)", s2)
+                m2 = TOWNX.search(s2) if s2 != s else None
+                if m2 and len(lstrip_junk(s2[:m2.start()] + "X")) == 1: s, m = s2, m2
             if m:
                 town = lstrip_junk(m.group("town")).strip(" .,")
                 where = m.group("second") or m.group("where")
@@ -390,7 +634,54 @@ def group_entries(item, a, b, raw, pre):
             w = [(0, w0[1], w0[2])] + [x for x in w if x[0] > 0]
             out.append(dict(e, pdf=w[0][1], line=w[0][2], group=e["group"] if k == 0 else cuts[k - 1].group("g").strip(),
                             text=e["text"][a0:b0][t0:], where=[(max(0, x - t0), p, n) for x, p, n in w]))
+    # A NATIONAL BODY NEVER INHERITS THE TOWN BEFORE IT (DO10 (4), Garak, 2026-12-19; Miles 20:2x: Miles stated that a
+    # national body takes the town of its seat where its entry prints one, and otherwise has no town and is filed
+    # under its country): where a country's heading went unread,
+    # its national and regional bodies, printed before its first town, stood under the last town of the country before
+    # (France's federations and the S. F. P. E. under Vejle, 1912 PDF 127; Holland's national societies under Viggiu, 1912
+    # PDF 194). The seat: the entry's «S. :» (sidejo) naming a place the gazetteer knows
+    for e in out:
+        if not national_body(e["group"], e["text"]): continue
+        e.update(town=seat_town(e["text"], e["town"]), carried=False, boundary=False, vision=False, national=True)
     return out
+
+# a national or regional body by its name: a federation, an international or national one by its word, a body «de/en …ujo»,
+# or a nation's adjective before the body's word, unless a bracket names another body's initials (the local group's
+# association: «Pola Esp. Societo (E. A. N. A.)», Chicago's), as against its own («Franca Societo por Propagando de
+# Esperanto (S. F. P. E.)»)
+NATW = re.compile(r"\b(?:Federacio|F[ée]d[ée]ration|Internacia|Universala|Tutmonda|Nacia|Landa|Tutlanda)\b|\b(?:de|en)\s+(?:la\s+)?[A-ZĈĜĤĴŜŬ][a-zĉĝĥĵŝŭ]+ujo\b")
+NATADJ = re.compile(r"^(?:La\s+)?(?:Franca|Germana|Nederlanda|Holanda|Brita|Angla|Skota|Irlanda|Belga|Svisa|Itala|Hispana|Portugala|"
+                    r"Rusa|Pola|Aŭstra|Hungara|Bohema|Ĉeĥa|Dana|Sveda|Norvega|Finna|Usona|Kanada|Aŭstralia|Japana|Ĉina|Bulgara|"
+                    r"Rumana|Serba|Kroata|Greka|Turka|Brazila|Argentina|Ĉilia|Meksika|Kataluna|Skandinava|Orienta|[A-ZĈĜĤĴŜŬ][a-zĉĝĥĵŝŭ]+landa)\b")   # (…landa: «Hungarlanda Esperanta Societo», 1913a PDF 40)
+# (… but never a town's own club or group, whatever its name: «Grupo Internacia de Montevideo», «Internacia Esp. Klubo»
+# of Jerusalem, «Esperanta Ronda Internacia» of Vienna, «Brazila Esp. klubo» of Rio; nor a body that meets somewhere, its
+# «K. :» (kunvenejo) or a seat at a hotel or restaurant, a local section's: «Grafista Internacia Unuiĝo», S. : Hotel
+# National, Reichenberg; the first measure of 2026-12-19 20:3x)
+LOCALW = re.compile(r"(?i)\b(?:Klubo|Grupo|Rondo|Ronda|Rondeto|Kunularo)\b")
+LOCALT = re.compile(r"(?:^|[;.]\s*)K\s?\.\s?:|(?:^|[;.]\s*)[S85]8?\s?\.?\s?:\s*(?:Hotel|Hôtel|Rest|Café|Kafej|Gasthaus|Gasthof)")
+def national_body(g, text=""):
+    g = re.sub(r"\s+", " ", re.sub(r"[{}·|«»„\"“”]", " ", g)).strip()
+    if not (NATW.search(g) or NATADJ.search(g)) or LOCALW.search(g) or LOCALT.search(text): return False
+    for b in re.findall(r"\(([A-ZÀ-Ž][A-ZÀ-Ž.\s]{2,20})\)", g):
+        code = re.findall(r"[A-ZÀ-Ž]", b)
+        words = re.findall(r"[A-ZÀ-Ža-zà-ž][\wÀ-ž'’\-]*", g.split("(")[0])
+        if code and not all(c in {w[0].upper() for w in words} for c in code): return False
+    return True
+# the seat, «S. :» (read «8.», «5.», «58.» too): the town in force if the seat names it («S. : Praha II-1036», «S. :
+# Luhačovice. Kursalon»), else the first of its parts the gazetteer knows as a place («S. : Hannover, Herrenhauser
+# Kircheweg, 31», «S. : …, 18, Trondhjem»); a street alone names no town («S. : Calle Madera, 5»: none)
+SEAT = re.compile(r"(?:^|[;.]\s*)(?:S|8|5|58|Sidejo|Ejo)\s?\.?\s?:\s*([^;]+)")
+def seat_town(text, town):
+    m = SEAT.search(text)
+    if not m: return ""
+    s = m.group(1)
+    if town and JM.GZ.fold(town.split()[0]) in JM.GZ.fold(s): return town
+    # (a part with a number is a street's, «Gracia 12, Sabadell»; a name in quotes a building's, «« Sv. Kral », N” 6»)
+    for part in re.split(r"[,.]", re.sub(r"«[^»]*»", " ", s)):
+        if re.search(r"\d", part): continue
+        t = re.sub(r"\s+", " ", re.sub(r"\b[IVX]+\b|\b[A-Z]\b|[^\wÀ-ž'’\- ]", " ", part)).strip(" -")
+        if len(t) >= 3 and t[:1].isupper() and JM.GZ.resolve(t, "")[0]: return t
+    return ""
 RUNHEAD = re.compile(r"(?:EŬROPO|EURO\w*|AZIO|AFRIKO|AMERIKO|OCEANIO|AŬSTRALIO)\s*[—–-]+\s*([A-ZĈĜĤĴŜŬ][A-ZĈĜĤĴŜŬ\-]{2,}(?: [A-ZĈĜĤĴŜŬ\-]{2,}){0,2})")
 MIDG = re.compile(r"(?<=[.;])\s+(?P<g>[A-ZÀ-Ž«„\"][^.;:—–]{2,70}?(?:\.?\s*\([^()]{1,20}\)\.?){0,2})\s*\.?\s*[—–]\s*")
 

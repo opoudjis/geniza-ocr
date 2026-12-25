@@ -8,7 +8,10 @@ scripts write_folds.py and a_part2_write.py; made a tool 2026-11-08 on the edito
 PAIRS.tsv: a header «fold<TAB>keep», then one approved pair a row: the garbled or pen-name head, the head it goes into.
 An optional third column «given» folds only the lines whose given name can be that person's (a head that holds several
 people: VIGNES's Jules, not his Paul; build debt r27, 2026-12-08), the others left where they are, a line naming no given
-name reported; with --all-lines it splits a head by given name.
+name reported; with --all-lines it splits a head by given name. An optional column «match» (a Python regular expression, searched in the
+whole line) folds only the lines it finds, with --all-lines: a head that holds several people whose lines name no given name
+(MACKENZIE: Daniel Rial McKenzie's Lingva Komitato lines of 1905-1909 among Agnes Brown Mackenzie's, Arthur Mackenzie's and
+others'; 2026-12-15, the editor).
 Only the lines that pair the two heads in today's `profiles/build/SAME-ACT-PAIRS-LATEST.tsv` (written by
 `tools/same_act.py --write` after each harvest) are folded, never the folded head's other lines: each is found in its
 by-source facts file by its head and its exact fact text, and gets a row (locator: item and page; phrase: the fact's first
@@ -50,6 +53,7 @@ def main():
     # surname, read as tools/name-fold-candidates.py reads it (line_given), can be that person (same_given: the name, its
     # first four letters, or its initial); a line naming another given name stays, a line naming none is reported
     GIVEN = {(r["fold"].strip(), r["keep"].strip()): (r.get("given") or "").strip() for r in PR}
+    MATCH = {(r["fold"].strip(), r["keep"].strip()): re.compile(r["match"]) for r in PR if (r.get("match") or "").strip()}
     NFC = None
     if any(GIVEN.values()):
         import sys
@@ -74,6 +78,8 @@ def main():
         ff = re.sub(r"^\*\*\([^)]*\)\*\* ", "", parts[2] if len(parts) > 2 and parts[1].startswith("{") else parts[1] if len(parts) > 1 else "")
         phrase = re.sub(r"\s+\S*$", "", ff[:40]) if len(ff) > 40 else ff
         if not loc or not phrase: report.append((f, k, f"no locator or phrase: {src}: {line[:80]}")); return
+        mx = MATCH.get((f, k))
+        if mx and not mx.search(line): stayed[(f, k)] += 1; return
         gv = GIVEN.get((f, k))
         if gv:
             fq = " · ".join(parts[2:4] if len(parts) > 1 and parts[1].startswith("{") else parts[1:3])     # the fact and its quotation
@@ -84,6 +90,13 @@ def main():
         # otherwise than by today's pair of the two heads is written only where its locator and phrase find it alone
         if check:
             n = sum(1 for l in lines(src) if l.startswith("- $$$") and loc in l and phrase in l)
+            # a phrase too common (a list's lines, «Membro de la provizora Lingva Komitato» 61 times on one page): lengthened a
+            # word at a time, up to the whole fact, until it finds the line alone (2026-12-15)
+            words = ff.split(" ")
+            w = len(phrase.split(" "))
+            while n > 1 and w < len(words):
+                w += 1; phrase = " ".join(words[:w])
+                n = sum(1 for l in lines(src) if l.startswith("- $$$") and loc in l and phrase in l)
             if n != 1: report.append((f, k, f"locator and phrase find {n} lines in {src}: {loc} | {phrase}")); return
         row = (loc, phrase, "name", title)
         if row not in rows[src]: rows[src].append(row); plan.append((title, head, src, loc, phrase))

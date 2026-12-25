@@ -23,11 +23,13 @@ run if xelatex reports a missing character. Writes create-only (--replace to ove
 geniza/prosopografio-pdf/: prosopografio-v<V>-skizaj-biografioj.pdf and prosopografio-v<V>-biografio-<stem>.pdf.
 Needs pandoc, xelatex, fc-query, pypdf. No network.
 """
-import argparse, csv, glob, os, re, shutil, subprocess, sys, tempfile, urllib.parse
+import argparse, csv, glob, importlib.util, os, re, shutil, subprocess, sys, tempfile, urllib.parse
 
 from PIL import Image, ImageDraw
 from pypdf import PdfReader
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bio_layout as BL   # the reading copy's layout: sections, pointers, glosses, sources, italics, links (2026-12-24)
+import smelt_name_guard as NG   # the name guard (2026-12-18): fold_words for the card lookup, refuse_reason for bio()
 import smelt_s5_gate; smelt_s5_gate.gate("prosopography-pdf.py")   # no release PDF while a smelt's S5 is open (2026-11-13)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,8 +56,23 @@ PREAMBLE = r"""\documentclass[12pt,a4paper]{article}
 \newfontfamily\gb{Regular.ttf}[Path=EBG/,BoldFont=Bold.ttf,ItalicFont=Italic.ttf,BoldItalicFont=BoldItalic.ttf,Ligatures=TeX]
 \newfontfamily\fs{STIXGeneral.otf}[Path=STIX,ItalicFont=STIXGeneral.otf,BoldFont=STIXGeneralBol.otf,BoldItalicFont=STIXGeneralBol.otf,Scale=MatchLowercase]
 \newfontfamily\cd{Regular.ttf}[Path=CARDO/,Scale=MatchUppercase]
+\newfontfamily\jp{Hiragino Mincho ProN W3}
+\newcommand{\jpx}[1]{{\jp #1}}
+% the scripts of the Wikipedias' own titles, printed as they are (2026-12-21: it was ruled that headwords may never be garbled in this way)
+\newfontfamily\amf{Noto Sans Armenian}[Scale=MatchLowercase]\newcommand{\amx}[1]{{\amf #1}}
+\newfontfamily\guf{Gurmukhi Sangam MN}[Scale=0.85]\newcommand{\gux}[1]{{\guf #1}}
+\newfontfamily\taf{Tamil MN}[Scale=MatchLowercase]\newcommand{\tax}[1]{{\taf #1}}
+\newfontfamily\tef{Telugu MN}[Scale=MatchLowercase]\newcommand{\tlx}[1]{{\tef #1}}
+\newfontfamily\arf{Geeza Pro}[Script=Arabic,Scale=MatchLowercase]\newcommand{\arx}[1]{{\arf\beginR #1\endR}}
+% (2026-12-23, the 51 giants: Bengali, Devanagari, Georgian, and the Chinese letters Hiragino lacks)
+\newfontfamily\bnf{Bangla Sangam MN}[Scale=0.9]\newcommand{\bnx}[1]{{\bnf #1}}
+\newfontfamily\dvf{Devanagari Sangam MN}[Scale=0.9]\newcommand{\dvx}[1]{{\dvf #1}}
+\newfontfamily\gef{Arial Unicode MS}[Scale=MatchLowercase]\newcommand{\gex}[1]{{\gef\mdseries\upshape #1}}
+\newfontfamily\zhf{Songti SC}\newcommand{\zhx}[1]{{\zhf #1}}
+\newfontfamily\kof{Apple SD Gothic Neo}[Scale=MatchLowercase]\newcommand{\kox}[1]{{\kof #1}}
+\TeXXeTstate=1\newcommand{\hbx}[1]{{\cd\beginR #1\endR}}
 \usepackage{graphicx}\usepackage{array}
-\newcommand{\warnx}[1]{\scalebox{0.8}{\fs #1}}
+\newcommand{\warnx}[1]{\scalebox{0.8}{\fs #1}}\newcommand{\holex}[1]{{\fs\mdseries\upshape #1}}
 \newcommand{\cdx}[1]{{\cd #1}}\newcommand{\gbx}[1]{{\gb #1}}\newcommand{\fsx}[1]{{\fs #1}}
 \usepackage[margin=2.4cm]{geometry}
 \usepackage[colorlinks,urlcolor=blue,linkcolor=blue,bookmarksnumbered=false]{hyperref}\urlstyle{same}
@@ -67,6 +84,11 @@ PREAMBLE = r"""\documentclass[12pt,a4paper]{article}
 \setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
 \lineskiplimit=-\maxdimen
 \newcommand{\lsub}[1]{\smash{\textsubscript{#1}}}
+% a source one size smaller, in black (the editor, 2026-12-24)
+\usepackage{xcolor}\newcommand{\tplon}{\begingroup\color[RGB]{0,148,0}}\newcommand{\tploff}{\endgroup}
+\newcommand{\srcon}{\begingroup\footnotesize}\newcommand{\srcoff}{\endgroup}
+% no single line of a paragraph alone at a page's head or foot (Odo on Beauchemin, pp. 18, 25)
+\widowpenalty=10000\clubpenalty=10000\displaywidowpenalty=10000
 \raggedright\hyphenpenalty=10000\exhyphenpenalty=10000\tolerance=9999
 % every heading kept with what follows it (the editor, 2026-11-11): a new page
 % before a heading with less than five lines' room under it (needspace's test, written out: this TeX Live has no needspace)
@@ -122,7 +144,7 @@ def charset(p):
 # with tools/bingo-visual.py's own code, and adds the other spellings from profiles/NAMES-REGISTER.tsv.
 SITE = "https://genizo.opoudjis.net"
 FOOTER = f"{SHORT_IT} · versio VERSION · CC BY-SA 4.0 · genizo.opoudjis.net"
-CARD_ALIAS = {"thisell": "cederblad", "twombly": "twombley"}   # (twombly 2026-12-07, release 0.2: the card's stem misspelt) the smelt's stem where the card has another (else the stem's last word: anselmo-morin → morin)
+CARD_ALIAS = {"belmont": "blumenthal", "wahl": "de-wahl", "thisell": "cederblad", "twombly": "twombley", "sepulveda-cuadra": "sepulveda"}   # (twombly 2026-12-07, release 0.2: the card's stem misspelt) the smelt's stem where the card has another (else the stem's last word: anselmo-morin → morin)
 # the countries in the prosopography's Esperanto, -ujo for a people's land (memory: the site's style), from the card's English
 UJO = {"Francio": "Francujo", "Rusio": "Rusujo", "Britio": "Britujo", "Aŭstrio-Hungario": "Aŭstrujo-Hungarujo", "Germanio": "Germanujo",
        "Italio": "Italujo", "Belgio": "Belgujo", "Svedio": "Svedujo", "Hispanio": "Hispanujo", "Bulgario": "Bulgarujo", "Japanio": "Japanujo",
@@ -163,12 +185,19 @@ def bv():
 
 def card_row(stem):
     files = latest_card_csvs()
-    files.append(files[0].replace(".csv", "-lk1905.csv"))
+    # (2026-12-17, release 0.3: round 3 smelted people of the period-press table (Borovko, Gasse, Majnov, …) and of Nia Diligenta
+    # Kolegaro's (Lorenz, Stamatiadis); both tables have the card's columns)
+    files += [files[0].replace(".csv", f"-{t}.csv") for t in ("lk1905", "gazetaro", "ndk")]
+    # (2026-12-18 00:2x, the name guard: the card has two rows under «lemaire», Charles and René; the fallback to the stem's last
+    # word took the first, so René Lemaire's 0.3 biography carried Charles Lemaire's box. Of several rows under the fallback, only
+    # one whose full_name carries the stem's other words is taken; a row alone is taken as before)
     for want in (CARD_ALIAS.get(stem, stem), stem.split("-")[-1]):
-        for f in files:
-            if not os.path.exists(f): continue
-            for r in csv.DictReader(open(f, encoding="utf-8")):
-                if r.get("stem") == want: return r
+        rows = [r for f in files if os.path.exists(f) for r in csv.DictReader(open(f, encoding="utf-8")) if r.get("stem") == want]
+        if want != stem and "-" in stem and want != CARD_ALIAS.get(stem):
+            rest = set(stem.split("-")[:-1])
+            fit = [r for r in rows if rest <= set(NG.fold_words(r.get("full_name", "")))]
+            rows = fit or (rows if len(rows) == 1 else [])   # one row alone is taken (Fjodor/Feodor Postnikov); the name guard judges it
+        if rows: return rows[0]
     return None
 
 
@@ -240,7 +269,7 @@ def eminence(r):
 def infobox(stem, name, kind, version, compiler):
     """The box under the pictures: from the card, -> TeX, or exit if the person is not on it."""
     r = card_row(stem)
-    if not r: sys.exit(f"{stem}: not on the card (main table, supplement, the Lingva Komitato of 1905): no box")
+    if not r: sys.exit(f"{stem}: not on the card (main table, supplement, the Lingva Komitato of 1905, the period press, NDK): no box")
     V = bv()
     toks = V.tokens(r["tags_in_sequence"])
     born = next((y for m, y, _ in toks if m == "*"), "") or "⚫"
@@ -269,6 +298,8 @@ def infobox(stem, name, kind, version, compiler):
         # lerni ĝin»): that half only in that person's box, the first half in every other (the editor, 2026-11-11
         #)
         part = re.match(r"(.*?); poste nur (\w+), (.*)$", mean)
+        # the biographies' own key only (the editor, 2026-12-24): the other planned language is Occidental unless the ribbon says which
+        if mean == "aliĝis al alia planlingvo": mean += " (Occidental defaŭlte)"
         if part: mean = part.group(3) if r.get("stem", "").lower() == part.group(2).lower() else part.group(1)
         key.append(f"\\hangindent=1.5em\\hangafter=1\\raisebox{{-0.2em}}{{\\includegraphics[height=1em]{{{gp}}}}}\\enspace {tex_text(mean, stem)}")
     rows = [("Naskiĝis", born), ("Mortis", died),
@@ -327,6 +358,13 @@ def colophon():
 CRIM = charset(os.path.join(FONTS, "Crimson-Pro", "Regular.ttf"))
 EB = charset(os.path.join(FONTS, "EB-Garamond", "Regular.ttf"))
 SX = charset(os.path.join(STIX, "STIXGeneral.otf"))
+HIRA = charset("/System/Library/Fonts/ヒラギノ明朝 ProN.ttc")   # a CJK run with a letter it lacks («东») is set whole in Songti SC (2026-12-23)
+# (2026-12-17, release 0.3: Gauntlett's biography quotes Japanese, «行進»; the system's Hiragino Mincho for the CJK blocks only)
+def cjk(o):
+    return 0x3000 <= o <= 0x30ff or 0x3400 <= o <= 0x4dbf or 0x4e00 <= o <= 0x9fff or 0xff00 <= o <= 0xffef
+# (the same day: Talmey's Yiddish name, «מאַקס תלמוד»; Cardo has Hebrew, set right to left by XeTeX's \beginR … \endR)
+def hebrew(o):
+    return 0x0590 <= o <= 0x05ff
 NOFACE = {}   # character -> the stems it occurs in, where no face has it
 
 
@@ -341,19 +379,37 @@ def tex_text(s, stem):
     out, run, kind = [], "", None
     def flush():
         nonlocal run, kind
-        if run: out.append(("\\gbx{" if kind == "g" else "\\fsx{") + run + "}")
+        # (a right-to-left run's trailing spaces after it, or the reversal sets them before it)
+        tail = run[len(run.rstrip(" ")):] if kind in ("h", "r") else ""
+        if kind == "j" and any(ord(c) not in HIRA for c in run): kind = "z"
+        if run: out.append({"g": "\\gbx{", "j": "\\jpx{", "h": "\\hbx{", "a": "\\amx{", "u": "\\gux{", "t": "\\tax{", "e": "\\tlx{",
+                            "r": "\\arx{", "k": "\\kox{", "b": "\\bnx{", "d": "\\dvx{", "i": "\\gex{", "z": "\\zhx{"}.get(kind, "\\fsx{") + run[:len(run) - len(tail)] + "}" + tail)
         run, kind = "", None
     for ch in s:
         o = ord(ch)
         if ch == "¶": flush(); out.append("\\cdx{¶}"); continue
         if ch == "⚠": flush(); out.append("\\warnx{⚠}"); continue
+        if ch == "⚫": flush(); out.append("\\holex{⚫}"); continue   # STIX has none in bold (Nylén's heading, 2026-12-23)
         if o > 127 and (o not in CRIM or script(o)):
-            if o in EB: k = "g"
+            if hebrew(o): k = "h"
+            elif o in EB: k = "g"
             elif o in SX: k = "s"
+            elif cjk(o): k = "j"
+            # the Wikipedias' own titles (2026-12-21): Armenian, Gurmukhi, Tamil, Telugu, and the Arabic script (Persian,
+            # Punjabi), right to left as the Hebrew
+            elif 0x530 <= o <= 0x58F: k = "a"
+            elif 0xA00 <= o <= 0xA7F: k = "u"
+            elif 0x980 <= o <= 0x9FF: k = "b"
+            elif 0x900 <= o <= 0x97F: k = "d"
+            elif 0x10A0 <= o <= 0x10FF or 0x1C90 <= o <= 0x1CBF: k = "i"
+            elif 0xB80 <= o <= 0xBFF: k = "t"
+            elif 0xC00 <= o <= 0xC7F: k = "e"
+            elif 0x600 <= o <= 0x6FF or 0xFB50 <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFF or o in (0x200C, 0x200D): k = "r"
+            elif 0xAC00 <= o <= 0xD7AF or 0x1100 <= o <= 0x11FF or 0x3130 <= o <= 0x318F: k = "k"
             else: NOFACE.setdefault(ch, set()).add(stem); continue
             if kind and k != kind: flush()
             run += ch; kind = k; continue
-        if run and kind == "g" and ch == " ": run += ch; continue
+        if run and kind in ("g", "h", "a", "u", "t", "e", "r", "k", "b", "d", "i") and ch == " ": run += ch; continue
         flush(); out.append(ch)
     flush()
     return "".join(out)
@@ -410,6 +466,12 @@ def tex_md(s, stem):
     s = s.replace("\\", "\\\\")
     s = re.sub(r"([$^~])", r"\\\1", s)
     s = re.sub(r"<sub>([^<]*)</sub>", r"\\lsub{\1}", s)
+    # A LINE MAY BREAK AFTER A HYPHEN IN A CITATION (the editor, 2026-12-21 10:2x: noted that the long Wikipedia
+    # citations spoil the line spacing and asked for a line break to be allowed at a hyphen in a citation; \exhyphenpenalty=10000 forbids it everywhere): inside a run
+    # of labels, «[Wikip Þorsteinn-Þorsteinsson en:¶8c]», each hyphen between letters is followed by a permitted break
+    s = re.sub(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\](?!\()",
+               lambda m: "[" + re.sub(r"(?<=\w)-(?=\w)", r"-\\allowbreak{}", m.group(1)) + "]"
+               if re.match(r"[A-ZĈĜĤĴŜŬÖ][\w.]*[ :]", m.group(1)) and ":" in m.group(1) else m.group(0), s)
     parts = TARGET.split(s)
     for i in range(1, len(parts), 2):
         p = parts[i]
@@ -475,7 +537,9 @@ def inner_titles(md):
         # which held only for a title after a space: Mudie's «(*Esperantistaj portretoj* (Dresdeno» after a parenthesis kept
         # its stars, and the caption's italics broke from the first title on; the editor: he reported that the first photo caption came out in italics with stray asterisks scattered through it)
         return "*" + re.sub(r"\*([^*\n]+)\*", lambda k: f"_{k.group(1)}_", body) + "*"
-    return re.sub(r"(?m)^\*(\d+\. [^\n]*\*[^*\n]+\*[^\n]*)\*$", one, md)
+    md = re.sub(r"(?m)^\*(\d+\. [^\n]*\*[^*\n]+\*[^\n]*)\*$", one, md)
+    # the captions of several pictures, a numbered list («2. *foto: … *Universo* 1909 …*»; 2026-12-24: only the lone caption was set)
+    return re.sub(r"(?m)^(\d+\. )\*((?:foto|karikaturo): [^\n]*\*[^*\n]+\*[^\n]*)\*$", lambda m: m[1] + one(re.match(r"(.*)", m[2])), md)
 
 
 def notes_out(md):
@@ -489,6 +553,13 @@ def latest_card_csvs():
                 key=lambda v: [int(x) for x in v.split(".")])
     v = vs[-1]
     return [os.path.join(CARD, f"bingo-card-v{v}.csv"), os.path.join(CARD, f"bingo-card-v{v}-supplement.csv")]
+
+
+def outside_series():
+    """the people with a biography who are not on the card and not published in the main sequence (the editor, 2026-12-24, of
+    Georgo Davidov: kept, but apart; the card's man of that surname is Jonko)"""
+    p = os.path.join(SMELT, "EKSTER-LA-KARTO.tsv")
+    return {l.split("\t")[0] for l in open(p, encoding="utf-8") if l.strip() and not l.startswith(("#", "stem\t"))} if os.path.exists(p) else set()
 
 
 def order(stems):
@@ -505,7 +576,15 @@ def order(stems):
     return on + sorted(s for s in stems if at(s) is None)
 
 
+def shadow_links(md):
+    """the addresses in MD on a shadow library (sigla.py's list; the editor, 2026-12-24)"""
+    import sigla
+    return sorted({u for u in re.findall(r"https?://[^\s<>()\[\]{}\"«»]+", md) if not sigla.allowed(u)})
+
+
 def compile_pdf(md, header, out, replace, footer):
+    bad = shadow_links(md)   # the last gate for every PDF, biography or volume: no link to a shadow library, whatever the text holds
+    if bad: sys.exit(f"refusing, {os.path.basename(out)}: links to shadow libraries (tools/sigla.py SHADOW): " + ", ".join(bad))
     if os.path.exists(out) and not replace: sys.exit(f"{out} exists (--replace to overwrite)")
     if "<img" in md or "PICTUREBLOCK" in md or "\\\\includegraphics" in md: sys.exit(f"{out}: a picture not placed, nothing written")
     pics = md.count("\\includegraphics")
@@ -537,10 +616,21 @@ def stop_if_faults():
         sys.exit("stopped before writing: the faults above")
 
 
+def captions_gate(stems, tag, kind):
+    import smelt_links_check as LC
+    en = [(s, x) for s in stems if os.path.exists(os.path.join(SMELT, s, f"{kind}-{tag}.md"))
+          for x in LC.english_captions(open(os.path.join(SMELT, s, f"{kind}-{tag}.md"), encoding="utf-8").read())]
+    if en: sys.exit("refusing, English or our working notes in a picture's caption (mend smelt/PORTRETOJ.tsv, then tools/smelt-portraits.py repicture TAG --write):\n  "
+                    + "\n  ".join(f"{s}: {', '.join(w)}: {c[:140]}" for s, (c, w) in en))
+
+
 def gists(a):
     files = sorted(glob.glob(os.path.join(SMELT, "*", f"S4-GIST-VIEW-{a.tag}.md")))
-    stems = order([f.split(os.sep)[-2] for f in files if f.split(os.sep)[-2] not in a.skip])
+    stems = order([f.split(os.sep)[-2] for f in files if f.split(os.sep)[-2] not in a.skip and f.split(os.sep)[-2] not in outside_series()])
     if not stems: sys.exit(f"no smelt/*/S4-GIST-VIEW-{a.tag}.md")
+    wrong = [r for r in (NG.refuse_reason(s, a.tag, card_row(s)) for s in stems) if r]   # the name guard, as in bio()
+    if wrong: sys.exit("refusing, the gist's person is not the card's:\n  " + "\n  ".join(wrong))
+    captions_gate(stems, a.tag, "S4-GIST-VIEW")
     body = []
     for s in stems:
         p = os.path.join(SMELT, s, f"S4-GIST-VIEW-{a.tag}.md")
@@ -568,6 +658,55 @@ def gists(a):
     print("in order:", " ".join(stems))
 
 
+def episode_refs_to_sections(stem, tag, body):
+    """THE EPISODE IDS AS THE BIO'S OWN SECTIONS (2026-12-17 22:3x; the editor, of Evstifejev's «… staras en siaj periodoj (E122,
+    E126, …)»: found the episode numbers valid as references to the CSV files but meaningless to a reader of the
+    biography alone, and asked for a tool to turn them regularly into references to the sections of the biography). Each run of ids («E142 kaj E202», «(E107, E120,
+    E122)») becomes the period sections that tell those episodes, «§ 6 kaj 8»: the period section (a year span in its heading)
+    that both cites one of the episode's L-lines (from the S3 returns) and holds its first year; else the narrowest one holding
+    its year; else those citing its lines. Measured on 0.3: 114 ids in four bios (Lorenz, Evstifejev, Kotzin, Gernet), every one
+    mapped to one section. An id that maps nowhere stays as written, and is named on the terminal."""
+    rp = os.path.join(SMELT, stem, f"S4-RETURN-{tag}.md")
+    if not re.search(r"\bE\d{3,4}\b", body) or not os.path.exists(rp): return body
+    t = open(rp, encoding="utf-8").read()
+    p1 = re.search(r"\n## 1\..*?(?=\n## 2\.|\Z)", t, re.S)
+    if not p1: return body
+    per = []; k_ = 0
+    # the number a section bears in the biography, not in the writer's return: its place among the sections, the end matter out
+    # (2026-12-24: the sections are numbered anew once «Nomoj» has left them)
+    import smelt_parts
+    now = [int(x) for x in re.findall(r"(?m)^#### (\d+)\. ", body)]
+    for m in re.finditer(r"\n### (\d+)\. ([^\n]*)\n(.*?)(?=\n### |\Z)", p1.group(0), re.S):
+        if smelt_parts.is_end(m.group(2)): continue
+        k_ += 1; no = now[k_ - 1] if k_ <= len(now) else int(m.group(1))
+        yrs = [int(y) for y in re.findall(r"\b(1[89]\d\d|20[0-2]\d)\b", m.group(2))]
+        if yrs: per.append((no, (min(yrs), max(yrs)), m.group(3)))
+    eps = {}
+    for f in sorted(glob.glob(os.path.join(SMELT, stem, "S3-RETURN-*.md"))):
+        for line in open(f, encoding="utf-8"):
+            m = re.match(r"(?:- )?\**(E\d{3,4})\**: ([^·]*)·\s*([^·]*)·(.*)", line)
+            if m and m.group(1) not in eps:
+                y = re.search(r"\b(1[89]\d\d|20[0-2]\d)\b", m.group(3))
+                eps[m.group(1)] = (int(y.group(1)) if y else None, set(re.findall(r"\bL\d+\b", m.group(4))))
+    def secs(e):
+        if e not in eps: return None
+        y, ls = eps[e]
+        lhit = [x for x in per if ls & set(re.findall(r"\bL\d+\b", x[2])) and not re.search(rf"\b{e}\b", x[2])]
+        yhit = [x for x in per if y and x[1][0] <= y <= x[1][1]]
+        both = [x for x in lhit if x in yhit]
+        if both or yhit: return [sorted(both or yhit, key=lambda x: x[1][1] - x[1][0])[0][0]]
+        return [x[0] for x in lhit] or None
+    def run(m):
+        ids = re.findall(r"E\d{3,4}", m.group(0)); out = []
+        for e in ids:
+            s = secs(e)
+            if s is None: print(f"  {stem}: {e} maps to no section of the bio; left as written", file=sys.stderr); return m.group(0)
+            out += [n for n in s if n not in out]
+        out.sort()
+        return "§ " + (", ".join(map(str, out[:-1])) + " kaj " + str(out[-1]) if len(out) > 1 else str(out[0]))
+    return re.sub(r"\bE\d{3,4}(?:(?:, | kaj | aŭ )E\d{3,4})*\b", run, body)
+
+
 def bio_md(stem, tag):
     p = os.path.join(SMELT, stem, f"S4-LABELLED-{tag}.md")
     if not os.path.exists(p): sys.exit(f"{stem}: no {os.path.relpath(p, G)}")
@@ -576,7 +715,12 @@ def bio_md(stem, tag):
     # (2026-12-07, release 0.2: Dervaux's writer headed part 1 «## 1. La biografio de Maurice Dervaux»; both accepted)
     p1 = re.search(r"(?m)^## 1\. La (?:resumo kaj la biografio|biografio de .+)\s*$", t)
     p2 = re.search(r"(?m)^## 2\. ", t)
-    if not (m and p1 and p2 and m.start() < p1.start() < p2.start()): sys.exit(f"{stem}: the title, «## 1.» or «## 2.» not found in order")
+    if not m and p1:
+        # (2026-12-17, release 0.3: seven writers of round 3 gave no «# La biografio de …»: Thisell's «# Hilda Thisell, naskita
+        # Cederblad (1870–1939)», six none at all; the name then comes from the gist view or smelt/TITOLOJ.tsv, below)
+        m = (next((x for x in re.finditer(r"(?m)^# (?!Raporto)(.+)$", t) if x.start() < p1.start()), None)
+             or re.search(r"(?m)^()(?=## 1\. )", t))
+    if not (m and p1 and p2 and m.start() <= p1.start() < p2.start()): sys.exit(f"{stem}: the title, «## 1.» or «## 2.» not found in order")
     name = re.sub(r"\s*\((?:smelt )?S4, [^)]*\).*$", "", m.group(1)).strip()
     # THE NAME FROM THE GIST'S TITLE (2026-12-07 22:1x; the editor): the writers head
     # their returns as they please, a harvest label (Lojko's «(Vilna; La Esperantisto 1890–95; † 23 Jun 1905), smelt S4, …»), a
@@ -590,6 +734,7 @@ def bio_md(stem, tag):
     if os.path.exists(tp):
         name = next((r[1] for r in (l.split("\t") for l in open(tp, encoding="utf-8").read().split("\n")[1:] if l.strip())
                      if r[0] == stem), name)
+    if not name: sys.exit(f"{stem}: no name (no «# La biografio de …», no gist view's title, no smelt/TITOLOJ.tsv row)")
     pre =inner_titles(notes_out(t[m.end():p1.start()]))
     # the writers' notes of the working files they read («Legitaj: S3-RETURN-2026-11-09s.md, …», Miletz's), which mean nothing to
     # a reader (the editor, 2026-11-11): every line naming one of our files, out
@@ -598,6 +743,19 @@ def bio_md(stem, tag):
     pre = re.sub(r"(?m)^# La biografio de .*\n", "", pre)   # a second title line (Brzostowski's)
     body = inner_titles(notes_out(t[p1.end():p2.start()]))   # the captions in the periods too (2026-12-08: only the summary's were set)
     body = "\n".join(l for l in body.split("\n") if not WORKFILE.search(l))
+    g_ = BL.gap(t)   # THE NUMBERING'S GATE (2026-12-24): no biography goes out whose sections skip a number or whose contents differ
+    if g_: sys.exit(f"refusing, {stem}: {g_} (tools/bio_layout.py renumber {tag} {stem} --write)")
+    body = episode_refs_to_sections(stem, tag, body)
+    body, n_ptr, left_ptr = BL.pointers(body)   # «la periodo 1859–1906» → «§ 1» (the editor, 2026-12-24)
+    # the key of the signs stands in every page's footer, so not at the head too (the editor, 2026-12-24)
+    KEYLINE = re.compile(r"(?m)^[*_]?=:? kalkulite · ∴:? konkludite · [^\n]*(?:\n|\Z)")
+    pre, body = KEYLINE.sub("", pre), KEYLINE.sub("", body)
+    sig_ = BL.sigla_of(t); bib = False; ls_ = []
+    for l in BL.apart(body.split("\n")):
+        # the bibliography keeps its titles' translations in square brackets; everywhere else a gloss stands in double quotes
+        if re.match(r"#+ ", l): bib = bool(re.match(r"#+ (?:\d+\. )?(?:Referencoj|Verkoj laŭ la fontoj|Literaturo pri)", l))
+        ls_.append(l if bib or l.startswith("#") or l.lstrip().startswith("- [") else BL.italics(BL.glosses(BL.lost_letters(l, sig_), sig_)))
+    body = BL.no_catalogue("\n".join(ls_))
     lines = []
     for l in body.split("\n"):
         h = re.match(r"^(#+) (.*)$", l)
@@ -623,13 +781,23 @@ def bio_md(stem, tag):
 
 def with_box(md, stem, name, kind, a):
     """the information box where INFOBOXHERE stands, and the colophon at the end"""
+    # (--no-box, 2026-12-17 22:1x: Georgo Davidov's biography, smelted under the card's «davidov», Jonko's, on the freeze before
+    # the namesakes were parted; the editor publishes it apart: no card box for it)
+    if getattr(a, "no_box", False): return md.replace("INFOBOXHERE", "", 1)
     PICS.append(infobox(stem, name, kind, a.version, a.compiler))
     return md.replace("INFOBOXHERE", f"PICTUREBLOCK{len(PICS) - 1}END", 1)
 
 
+STYLES = " · m.s. / n.s. laŭ la malnova (juliana) / nova stilo"   # in the footer's key where the biography uses them (43 of 163)
+
+
 def bio(a):
     stems = sorted(f.split(os.sep)[-2] for f in glob.glob(os.path.join(SMELT, "*", f"S4-LABELLED-{a.tag}.md"))) if a.all else a.stems
-    stems = [s for s in stems if s not in a.skip]
+    stems = [s for s in stems if s not in a.skip and not (a.all and s in outside_series())]
+    # a person outside the series (smelt/EKSTER-LA-KARTO.tsv) is built only by name, alone, without a box, into a folder apart
+    if any(s in outside_series() for s in stems):
+        if len(stems) > 1: sys.exit("a person outside the series is built alone: " + ", ".join(s for s in stems if s in outside_series()))
+        a.no_box = True; a.outdir = a.outdir or os.path.join(OUTDIR, "ekster-la-karto"); os.makedirs(a.outdir, exist_ok=True)
     if not stems: sys.exit("no person named (STEM ... or --all)")
     # THE NAMESAKES' GATE (2026-12-08; the editor, of Georgi Atanasov's «Neniuj samnomuloj en la fakt-eltirado.»: that statement was plainly wrong, since Sterio Atanasov is a textbook namesake, the editor said this kind of namesake error must not be allowed to recur): no
     # biography goes out saying it has no namesakes while its surname has other profiles, unless checked by hand
@@ -638,26 +806,73 @@ def bio(a):
     bad = [r for r in (SS.refuse_reason(s, open(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"), encoding="utf-8").read())
                        for s in stems if os.path.exists(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"))) if r]
     if bad: sys.exit("refusing, the namesakes unchecked:\n  " + "\n  ".join(bad))
+    # THE NAME GUARD (2026-12-18; the QUEUE of 2026-12-17: Georgo Davidov's biography smelted under the card's «davidov», Jonko's;
+    # the entry asked for a check that prevents the same fault from happening again): no biography goes out whose own name is not the card's person, by forenames
+    # (tools/smelt_name_guard.py); another spelling of one person is signed in smelt/NOMOJ-KONTROLITAJ.tsv. --no-box builds
+    # (a biography outside the card) are not held to it
+    if not getattr(a, "no_box", False):
+        wrong = [r for r in (NG.refuse_reason(s, a.tag, card_row(s)) for s in stems) if r]
+        if wrong: sys.exit("refusing, the biography's person is not the card's:\n  " + "\n  ".join(wrong))
+    # THE LINKS' GATE (2026-12-17 22:5x; the editor: asked for general checks of the biographies to prevent missing
+    # links of this kind): no biography goes out with a reference's place line («  - **1904#51**») without its link, unless the editor lets
+    # it past with --links-deferred "his words"; all such bios listed before anything is built (tools/smelt_links_check.py)
+    import smelt_links_check as LC
+    nolink = [(s, len(m)) for s in stems if os.path.exists(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"))
+              for m in [LC.missing(open(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"), encoding="utf-8").read())] if m]
+    # NO RELEASE 1.0 WITH A REFERENCE LEFT WITHOUT ITS LINK (the editor, 2026-12-24, in paraphrase): from 1.0 on no words let it past
+    if nolink and re.match(r"[1-9]", str(a.version)): sys.exit(f"refusing version {a.version}: {sum(n for _, n in nolink)} reference lines without a link in {len(nolink)} biographies; from 1.0 on every one must have its link (the smelt runbook, the rebuild)")
+    if nolink and not a.links_deferred:
+        sys.exit(f"refusing, {sum(n for _, n in nolink)} reference lines without a link in {len(nolink)} biographies "
+                 f"(tools/smelt_links_check.py {a.tag} for the list; --links-deferred \"the editor's words\" to build all the same):\n  "
+                 + ", ".join(f"{s} {n}" for s, n in nolink))
+    if nolink: print(f"links deferred ({a.links_deferred}): {sum(n for _, n in nolink)} lines without a link in {len(nolink)} biographies", file=sys.stderr)
+    # THE ENGLISH GATE (2026-12-17 23:0x, the editor): no biography goes out with
+    # English metalanguage in its «Literaturo pri» (smelt_links_check.english_left); no words let it past: the register is mended
+    en = [(s, x) for s in stems if os.path.exists(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"))
+          for x in LC.english_left(open(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"), encoding="utf-8").read())]
+    if en: sys.exit("refusing, English metalanguage in «Literaturo pri» (mend profiles/WORKS-REGISTER.tsv or tools/works-bibliography.py's EN_EO):\n  "
+                    + "\n  ".join(f"{s}: {', '.join(w)}: {l[:140]}" for s, (l, w) in en))
+    # THE CAPTIONS' GATE (2026-12-24; the editor, of Lorenz): smelt/PORTRETOJ.tsv is mended,
+    # then tools/smelt-portraits.py repicture; no words let it past
+    captions_gate(stems, a.tag, "S4-LABELLED")
+    # THE HEADWORD GATE (2026-12-21 10:3x; the editor, of «orsteinn-orsteinsson» for «Þorsteinn Þorsteinsson»: ruled that headwords
+    # must never be distorted in this way): no biography goes out with a Wikipedia reference still under the saved copy's key
+    # where the article's true title is known (tools/wikip-heads.py --check; written over by tools/wikip-heads.py --write)
+    _sw = importlib.util.spec_from_file_location("wikip_heads", os.path.join(HERE, "wikip-heads.py"))
+    WH = importlib.util.module_from_spec(_sw); _sw.loader.exec_module(WH)
+    dist = [(s, b) for s in stems if os.path.exists(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"))
+            for b in [WH.check(open(os.path.join(SMELT, s, f"S4-LABELLED-{a.tag}.md"), encoding="utf-8").read())] if b]
+    if dist: sys.exit("refusing, Wikipedia headwords distorted (run tools/wikip-heads.py TAG --write):\n  "
+                      + "\n  ".join(f"{s}: {len(b)}, e.g. {b[0]}" for s, b in dist))
     built = []
     for s in stems:
         name, md = bio_md(s, a.tag)
+        # A DEFERRED LINK IS SHOWN (2026-12-17 22:5x; the editor, asked what words to record for letting the unlinked lines
+        # through until his links pass: «[ligilo provizota]»): each such place line prints «[ligilo provizota]» where its link goes
+        if a.links_deferred: md = LC.mark_deferred(md)
+        md = BL.legend(BL.fold_places(BL.entries(md))); sig = BL.sigla_of(md)
+        # THE LAST GATE: NO ENGLISH OF OURS IN PRINT (the editor, 2026-12-24, of Jossinet's entry: objected strongly to
+        # English in the printed entry and required an automatic check to prevent it): the whole biography as it is about to be set, every line; nothing lets it past but a mended source
+        en_ = BL.english(md)
+        if en_: sys.exit(f"refusing, {s}: English in {len(en_)} lines about to be printed (tools/bio_layout.py english TAG lists them for all):\n  " + "\n  ".join(f"{', '.join(w)}: {l[:170]}" for l, w in en_[:12]))
         doc = ("```{=latex}\n\\begin{center}{\\LARGE\\bfseries " + tex_text("La biografio de " + name, s) + "\\par}\\vspace{0.3cm}"
                + f"{{\\small {TITLE_IT}\\par versio {a.version} · kompilis {a.compiler} · Melburno 2026\\par "
                + "Permesilo: \\href{https://creativecommons.org/licenses/by-sa/4.0/deed.eo}{CC BY-SA 4.0}, krom citaĵoj kaj bildoj el aliaj fontoj\\par}"
-               + "\\end{center}\n```\n\n" + put_pictures(tex_md(with_box(md, s, name, "bio", a), s))
+               + "\\end{center}\n```\n\n" + put_pictures(BL.tex_marks(BL.mark_sources(tex_md(with_box(md, s, name, "bio", a), s), sig)))
                + "\n\n```{=latex}\n" + colophon() + "\n```\n")
         stop_if_faults()
         built.append((s, name, doc))
     for s, name, doc in built:
-        out = os.path.join(a.outdir or OUTDIR, f"prosopografio-v{a.version}-biografio-{s}.pdf")
-        compile_pdf(doc, tex_text(f"La biografio de {name} · {SHORT_IT}, versio {a.version}", s), out, a.replace, FOOTER.replace("VERSION", a.version))
+        out = os.path.join(a.outdir or OUTDIR, f"prosopografio-v{a.version}-biografio-{a.file_stem or s}.pdf")
+        compile_pdf(doc, tex_text(f"La biografio de {name} · {SHORT_IT}, versio {a.version}", s), out, a.replace,
+                    FOOTER.replace("VERSION", a.version) + "\\\\ " + tex_text(BL.SIGN_KEY + (STYLES if re.search(r"\b[mn]\.s\.", doc) else ""), s))   # the signs' key on every page (the editor)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("gists"); g.add_argument("tag"); g.add_argument("--out")
-    b = sub.add_parser("bio"); b.add_argument("tag"); b.add_argument("stems", nargs="*"); b.add_argument("--all", action="store_true"); b.add_argument("--outdir")
+    b = sub.add_parser("bio"); b.add_argument("tag"); b.add_argument("stems", nargs="*"); b.add_argument("--all", action="store_true"); b.add_argument("--outdir"); b.add_argument("--no-box", action="store_true"); b.add_argument("--file-stem"); b.add_argument("--links-deferred", default="")
     for p in (g, b):
         p.add_argument("--version", required=True); p.add_argument("--compiler", default="Nick Nicholas"); p.add_argument("--replace", action="store_true")
         # a person smelted but not for this release (the editor, 2026-11-11

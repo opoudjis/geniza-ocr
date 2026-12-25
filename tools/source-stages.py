@@ -4,6 +4,11 @@ release»; the editor, 2026-11-11).
 
     source-stages.py snapshot VERSION DATE [--write]     the stage of every item now, recorded as VERSION's (dated DATE)
         --sinter-frozen   an item harvested since the last version recorded at dowse, not sinter (the smelt freeze, 2026-11-18)
+        --release-facts FACTS.csv --freeze-date DATE   with --sinter-frozen: a run (a source) the release's tables cite stays
+                          at sinter, every item of it harvested now and read by DATE (its readers' tag in dowse/DOWSED-ITEMS-LATEST.tsv
+                          dated DATE or earlier): the release's biographies use the run (Miles, 2026-12-09; the editor; 0.2's profiles were frozen on 2026-11-16, after 0.1's snapshot of
+                          11-10). A run is judged whole: judged issue by issue (whether a biography cites that issue), runs read and
+                          harvested together were split into «(parte)» (the editor)
         --replace         VERSION's rows taken again (a provisional version, retaken at each page update until its release)
     source-stages.py show                                 the counts, item and source, of each stage at each version
 
@@ -89,7 +94,24 @@ def stages_now():
         return cache[src]
     for r in csv.DictReader((l for l in open(dp, encoding="utf-8") if not l.startswith("#")), delimiter="\t"):
         if (r.get("readers_tag") or "").strip() or hand(r["source"]): st[r["item"]] = "sinter"
+    # WHAT WAITS FOR NO READER (2026-12-25, Miles; the editor: pointed out that some texts had been left out
+    # deliberately and that those should not be counted): dowse/NOT-TO-READ.tsv, each text with its reason. Read by a tool or by hand: its facts are in the profiles,
+    # sinter; a second copy, a text left out on purpose or not corpus: not counted. Only a text still at «cupel» is touched,
+    # so one read later after all counts by its reading
+    for it, v in not_to_read().items():
+        if st.get(it) != "cupel": continue
+        if v in READ: st[it] = "sinter"
+        elif v in UNCOUNTED: del st[it]
     return st, rows
+
+
+READ, UNCOUNTED = {"read-by-tool", "read-by-hand"}, {"copy", "left-out", "not-corpus"}
+
+
+def not_to_read():
+    p = os.path.join(G, "dowse", "NOT-TO-READ.tsv")
+    if not os.path.exists(p): return {}
+    return {r["item"]: r["verdict"] for r in csv.DictReader((l for l in open(p, encoding="utf-8") if not l.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE)}
 
 
 def read_out():
@@ -143,7 +165,30 @@ def main():
     # --replace, VERSION's rows are taken again (a provisional version, retaken at each page update until its release)
     if "--sinter-frozen" in a:
         was = {r["item"] for r in old if r["version"] != ver and r["stage"] == "sinter"}
-        held = [it for it, s in st.items() if s == "sinter" and it not in was]
+        cited = set()
+        if "--release-facts" in a:
+            import csv as _csv
+            _csv.field_size_limit(sys.maxsize)
+            for r in _csv.DictReader(open(a[a.index("--release-facts") + 1], encoding="utf-8")):
+                cited.add((r.get("locator") or "").split(",")[0].strip())
+        cited_units = {unit_of(it, rows) for it in rows if it in cited or (rows.get(it, {}).get("key") or "").strip() in cited}
+        freeze = a[a.index("--freeze-date") + 1] if "--freeze-date" in a else None
+        if cited and not freeze: sys.exit("--release-facts wants --freeze-date (the date the release's profiles were frozen)")
+        rtag = {}
+        dl = os.path.join(G, "dowse", "DOWSED-ITEMS-LATEST.tsv")
+        if os.path.exists(dl):
+            for l in open(dl, encoding="utf-8"):
+                f = l.rstrip("\n").split("\t")
+                if len(f) > 4 and not l.startswith("#"): rtag[f[0]] = f[4]
+        def used(it):   # an item the tables cite always; the rest of a cited run if read by the freeze (a run re-read later
+            # carries its newer readers' tag: the Enciklopedio's redowse of 2026-11-30)
+            if it in cited or (rows.get(it, {}).get("key") or "").strip() in cited: return True
+            if unit_of(it, rows) not in cited_units: return False
+            m = re.match(r"\d{4}-\d{2}-\d{2}", rtag.get(it, ""))
+            return bool(m) and m.group(0) <= freeze
+        held = [it for it, s in st.items() if s == "sinter" and it not in was and not used(it)]
+        if cited: print(f"the release's tables cite {len(cited_units):,} runs; their items harvested since the last version and read by {freeze}: "
+                        f"{sum(1 for it, s in st.items() if s == 'sinter' and it not in was and used(it)):,}, kept at sinter")
         for it in held: st[it] = "dowse"
         print(f"the smelt freeze: {len(held):,} items harvested since the last version recorded at dowse, not sinter")
     c = collections.Counter(st.values())

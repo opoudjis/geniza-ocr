@@ -7,6 +7,7 @@ postprocessing; on the first measure, the clear garbles, with x's and figures in
     tools/name-ungarble.py backlog SCORES-HEADS.tsv SCORES-LISTS.tsv --lo 0 --min 1 --pieces N --tag TAG   (2026-12-06)
     tools/name-ungarble.py backlog-apply --tag TAG (--review | --write)                                   (2026-12-06)
     tools/name-ungarble.py backlog-vision --tag TAG (--review | --write)                                  (2026-12-08)
+    tools/name-ungarble.py reassess FACTS-FILE… [--since ROSTER] [--roster ROSTER] --tag TAG             (2026-12-19, DR2 (d))
 
 apply: the classes «transliteration», «ungarblable» and «near a head» as «rename» rows [OLD, qual, NEW, qual,
 «legita»] in each source's dowse/<source>/facts-config.json, one per head; the assembler (dowse-facts-assemble.py)
@@ -108,15 +109,19 @@ def surnames():
             if m: out.add(compact(m.group(1)))
     return out
 
-def roster_less_variants(roster, ratio=10, floor=20, attest=None):
+def roster_less_variants(roster, ratio=10, floor=20, attest=None, max_sources=1):
     """The roster less the labels that are one letter off a label with many times their lines (build debt r23, the dress
     runbook l. 397: «a variant the harvest has made a profile of counts as "on the roster" and is never scored»: SKEEL-GJÖRLING,
     THORSTEINSON beside THORSTEINSSON, 2026-12-06; 2026-12-08). A label of six letters or more whose profile has fewer than a
     tenth of the lines of a label one edit away (that label 20 lines or more) counts for nothing as a roster entry, as the
     garbled ones already do; it is then scored like any head, under every check the scoring has. Never dropped: a surname
     Wikidata attests (ALBERTI beside ALBERTO, ASMUSSEN: real names, not variants; the first trial dropped 3,390 labels so),
-    and a feminine or masculine form of the larger label (ALEKSANDROVA)."""
-    lines = {}
+    and a feminine or masculine form of the larger label (ALEKSANDROVA). ON BY DEFAULT, FOR A LABEL OF ONE SOURCE (DR2 (b),
+    2026-12-19, Garak; the editor 13:4x): of the 1,601 labels it dropped on the roster of 2026-12-19,
+    the 1,121 whose profile stands in one source are nearly all garbles (WITFWER ~ WITTWER), while those in several hold
+    real names of their own (ZAHAROV ~ SAHAROV, MAJKOV ~ MAJNOV): MAX_SOURCES (1) keeps a label of more sources on the
+    roster; None drops as first built."""
+    lines = {}; nsrc = {}
     for lab in set(roster.values()):
         p = os.path.join(G, "profiles", lab + ".md")
         try:
@@ -124,6 +129,7 @@ def roster_less_variants(roster, ratio=10, floor=20, attest=None):
         except OSError: continue
         m = re.search(r"\*\*(\d+) faktoj", head)
         if m: lines[lab] = int(m.group(1))
+        ms = re.search(r"el (\d+) fontoj?", head); nsrc[lab] = int(ms.group(1)) if ms else 1
     big = {compact(l): l for l, n in lines.items() if n >= floor}
     index = collections.defaultdict(set)
     for k in big:
@@ -134,6 +140,7 @@ def roster_less_variants(roster, ratio=10, floor=20, attest=None):
         k = compact(lab)
         if len(k) < 6 or k in big and lines[lab] >= floor: continue
         if attest and k in attest: continue
+        if max_sources is not None and nsrc.get(lab, 1) > max_sources: continue
         cands = set(index.get(k, ()))
         for i in range(len(k)): cands |= index.get(k[:i] + k[i + 1:], set())
         for K in cands:
@@ -180,6 +187,25 @@ def implausible(head):
         for run in re.findall(r"[^aeiouy]{4,}", w):
             flemish = w.endswith(run) and run.endswith("kx")   # Coninckx, Hendrickx
             if not flemish and not set(run) & set("hsvw") and run[-2:] not in ONSETS: return "four consonants"
+    return ""
+
+SHAPE_REASONS = ("X after", "X before", "four consonants", "no vowel", "a letter three")
+def spared_garble(head, why, attest):
+    """A head implausible() calls garbled by its shape only, that is a real surname, so the measure's class «garbled» and
+    the profile's mark «Suspektita misa legaĵo» pass it by (DR2 (f), 2026-12-19, Garak; the editor's ruling of 2026-12-08,
+    the dress runbook 10e; ARNTZ 336
+    lines, MARX, MCCLELLAN, ARNDT). The WHOLE name, four letters or more, a Wikidata surname (a part would spare «FONT
+    PERXES» by FONT); or, for «four consonants», every such run «-rntz», «-rndt» or a «Mc-» opening. Never a digit or a
+    stray sign. implausible() itself is unchanged: it also gates the roster and the fold targets. Measured over the suspect
+    tables of 2026-10-28: 20 names, 46 rows, 170 places (scratchpad dr2f_measure.py)."""
+    if not why.startswith(SHAPE_REASONS): return ""
+    whole = compact(re.sub(r"\s*\(.*?\)", "", head))
+    if attest is not None and len(whole) >= 4 and whole in attest: return "a surname in Wikidata"
+    if why == "four consonants":
+        ws = [w for w in re.split(r"[\s\-'’.]+", fold(re.sub(r"\s*\(.*?\)", "", head))) if w]
+        runs = [(w, r) for w in ws for r in re.findall(r"[^aeiouy]{4,}", w)]
+        if runs and all(re.search(r"rntz|rndt", r) or (w.startswith("mc") and w.startswith(r)) for w, r in runs):
+            return "a cluster (-rntz, -rndt, Mc-)"
     return ""
 
 def variants(k):
@@ -1129,9 +1155,102 @@ def backlog_vision(a):
         open(rq, "a", encoding="utf-8").write("".join(x + "\n" for x in new))
     print(f"{len(new)} requests {'appended to ocr/VISION-REQUESTS.tsv' if a.write else '(review: nothing written)'}")
 
-def main():
+# THE REASSESSMENT WHEN PEOPLE ARE ADDED (DR2 (d), 2026-12-19, Garak; the editor, 2026-10-27, the dress runbook 10e: «a mode
+# that takes each «legita» row's form as read and every unfolded head, measures them against the new roster, and lists every
+# fold whose target would change and every head that now has one, for review, after each harvest that adds profiles»; the
+# editor 13:5x). The measure's own classification, run twice in this process: against the roster
+# before (--since, by default the one before the latest) and against the latest. The form as read of each «legita» row is
+# measured as a head of its source's file (its lines: those carrying ⟦nomo legita: OLD → …⟧), never as a target. Writes
+# only the review: dowse/NAME-UNGARBLE-REASSESS-<tag>.md and .tsv (create-only); no rename row is changed.
+_EXTRA_HEADS, _COLLECT = {}, None
+
+def _legita_rows(facts):
+    """{facts file: [(OLD, qual, NEW, qual, lines carrying the note)]} from each source's facts-config.json."""
+    import json
+    out = {}
+    for fp in facts:
+        src = re.sub(r"-dowse\.md$", "", os.path.basename(fp))
+        cp = os.path.join(G, "dowse", src, "facts-config.json")
+        try: cfg = json.load(open(cp, encoding="utf-8"))
+        except (OSError, ValueError): continue
+        rs = [r for r in cfg.get("rename", []) if len(r) > 4 and r[4] == "legita"]
+        if not rs: continue
+        txt = open(fp, encoding="utf-8").read()
+        out[fp] = [(r[0], r[1], r[2], r[3], txt.count(f"⟦nomo legita: {r[0]} →")) for r in rs]
+    return out
+
+def reassess(a):
+    global _EXTRA_HEADS, _COLLECT
+    rosters = sorted(glob.glob(os.path.join(G, "dowse", "ROSTER-FULL-CROSS-ARC-*.txt")))
+    new_r = a.roster or rosters[-1]
+    old_r = a.since or next((r for r in reversed(rosters) if r < new_r), None)
+    if not old_r: sys.exit("reassess: no earlier roster (--since)")
+    md = os.path.join(G, "dowse", f"NAME-UNGARBLE-REASSESS-{a.tag}.md"); tsv = md[:-3] + ".tsv"
+    if os.path.exists(md) or os.path.exists(tsv): sys.exit("refusing to overwrite: " + md)
+    leg = _legita_rows(a.facts)
+    _EXTRA_HEADS = {fp: collections.Counter({r[0]: max(r[4], 1) for r in rs}) for fp, rs in leg.items()}
+    base = ["measure", *a.facts, "--collect"] + (["--variants-on-roster"] if a.variants_on_roster else []) \
+        + (["--variants-all-sources"] if a.variants_all_sources else []) + (["--ido", a.ido] if a.ido else [])
+    res = {}
+    for which, rp in (("before", old_r), ("now", new_r)):
+        _COLLECT = {}
+        print(f"reassess: measuring against {os.path.basename(rp)} ({which})")
+        main(base + ["--roster", rp]); res[which] = _COLLECT
+    _COLLECT = None
+    same = lambda x, y: compact(re.sub(r"\s*\(.*", "", x or "")) == compact(re.sub(r"\s*\(.*", "", y or ""))
+    def state(cls, h):
+        c, t = cls.get(h, ("absent", ""))
+        return c, t, (target_head(t) if c in FOLD else "")
+    out, nfold, by_hand = [], 0, collections.Counter()
+    # 1. each «legita» row: is the fold still the one the measure would make?
+    for fp, rs in sorted(leg.items()):
+        src = re.sub(r"-dowse\.md$", "", os.path.basename(fp))
+        for old, _q, new, _nq, n in rs:
+            b = state(res["before"], (src, old)); w = state(res["now"], (src, old))
+            ok_b, ok_w = bool(b[2]) and same(b[2], new), bool(w[2]) and same(w[2], new)
+            if ok_w: continue
+            # the register files it to the same form: no contradiction (161 of the first run's 660)
+            if w[0] == "known variant" and same(w[1], new): continue
+            # a fold a reader or the editor made (the backlog's SAMA, a hand row) that the measure cannot make itself: no
+            # contradiction either, only counted (the first run, 2026-12-19: 118)
+            if w[0] in ("unknown", "garbled", "absent"): by_hand[w[0]] += 1; continue
+            kind = ("target changed" if w[2] else "OLD form now on the roster" if w[0] == "on the roster" else
+                    "the register files it elsewhere" if w[0] == "known variant" else f"no fold now ({w[0]})")
+            out.append(("legita", src, old, new, n, "since the earlier roster" if ok_b else "before too", kind, w[2], w[1]))
+    # 2. every head of the files: a fold now that was not one before, or a fold whose target changed
+    olds = {(re.sub(r"-dowse\.md$", "", os.path.basename(fp)), r[0]) for fp, rs in leg.items() for r in rs}
+    for key, (c, t) in sorted(res["now"].items()):
+        if key in olds or c not in FOLD: continue
+        b = state(res["before"], key); tg = target_head(t)
+        if b[0] in FOLD and same(b[2], tg): continue
+        nfold += 1
+        out.append(("head", key[0], key[1], "", "", b[0] + (f" → {b[2]}" if b[2] else ""),
+                    "a fold now" if b[0] not in FOLD else "target changed", tg, t))
+    hdr = ["kind", "source", "as read", "legita target", "lines", "before", "now", "target now", "measure now"]
+    with open(tsv, "x", encoding="utf-8") as fh:
+        fh.write("\t".join(hdr) + "\n")
+        for r in out: fh.write("\t".join(str(x) for x in r) + "\n")
+    L = [r for r in out if r[0] == "legita"]; H = [r for r in out if r[0] == "head"]
+    with open(md, "x", encoding="utf-8") as fh:
+        fh.write(f"# The folds reassessed against a new roster ({a.tag})\n\n`[GENERATED by tools/name-ungarble.py reassess. Do not "
+                 f"hand-edit — re-run it.]`\n\nThe roster before: `{os.path.basename(old_r)}`; now: `{os.path.basename(new_r)}`. "
+                 f"{sum(len(v) for v in leg.values())} «legita» rows in {len(leg)} sources measured as heads. **For review: nothing "
+                 f"is changed.** A row to undo is taken out of its source's `facts-config.json` «rename» list; a new fold goes by "
+                 f"`score` and `apply-scored` (or by hand as a «legita» row); then the source is reassembled. Left out as no contradiction: "
+                 f"the rows the register files to the same form, and {sum(by_hand.values())} folds a reader or the editor made that the "
+                 f"measure cannot make itself ({', '.join(f'{k} {v}' for k, v in by_hand.most_common()) or 'none'}).\n\n")
+        for title, rows_ in (("«Legita» rows the measure would no longer make as they stand", L), ("Heads with a fold now, or another target", H)):
+            fh.write(f"## {title} ({len(rows_)})\n\n| source | as read | legita → | lines | before | now | target now |\n|---|---|---|---|---|---|---|\n")
+            for r in sorted(rows_, key=lambda r: (r[5] != "since the earlier roster", r[1], r[2])):
+                fh.write(f"| {r[1]} | {r[2]} | {r[3]} | {r[4]} | {r[5]} | {r[6]} | {r[7]} |\n")
+            fh.write("\n")
+    ch = sum(1 for r in L if r[5] == "since the earlier roster")
+    print(f"reassess: {len(L)} «legita» rows the measure now contradicts ({ch} since the earlier roster; {sum(by_hand.values())} reader's or hand folds left out); "
+          f"{len(H)} heads with a fold now or another target → {os.path.relpath(md, ROOT)}")
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["measure", "apply", "score", "compare", "reweigh", "apply-scored", "backlog", "backlog-apply", "backlog-vision"]); ap.add_argument("facts", nargs="*")
+    ap.add_argument("mode", choices=["measure", "apply", "score", "compare", "reweigh", "apply-scored", "backlog", "backlog-apply", "backlog-vision", "reassess"]); ap.add_argument("facts", nargs="*")
     ap.add_argument("--lo", type=float, default=0, help="backlog: the lowest score taken (the band from --lo to below --min)")
     ap.add_argument("--pieces", type=int, default=4, help="backlog: the number of briefs")
     ap.add_argument("--min", type=float, default=1, help="apply-scored: the bar (the editor's +1)")
@@ -1141,8 +1260,12 @@ def main():
     ap.add_argument("--weights", help="score: a TSV «feature<TAB>points» overriding WEIGHTS (the editor's points, to try out)")
     ap.add_argument("--variants-off-roster", action="store_true",
                     help="r23: a roster label one letter off a label with ten times its lines counts for nothing (not attested in "
-                         "Wikidata, not a gender pair); 1,403 labels on the roster of 2026-12-02, mostly garbles but some real names "
-                         "Wikidata lacks (AULARD ~ ALLARD): off until a measure with it has been read")
+                         "Wikidata, not a gender pair); THE DEFAULT since 2026-12-19 (DR2 (b), the editor): "
+                         "only a label whose profile stands in one source; the flag is kept for old command lines")
+    ap.add_argument("--variants-on-roster", action="store_true",
+                    help="DR2 (b): every roster label counts, the variants included (the rule off, as before 2026-12-19)")
+    ap.add_argument("--variants-all-sources", action="store_true",
+                    help="DR2 (b): the rule as first built, a variant label dropped whatever the number of its sources")
     ap.add_argument("--roster", help="a dowse/ROSTER-FULL-CROSS-ARC-*.txt other than the latest")
     ap.add_argument("--ido"); ap.add_argument("--tag", default=datetime.date.today().isoformat()); ap.add_argument("--write", action="store_true")
     ap.add_argument("--review", action="store_true", help="apply: the review document only, no config touched")
@@ -1155,7 +1278,10 @@ def main():
                     "three of its lines (the editor, 2026-10-28 18:0x)")
     ap.add_argument("--strict", action="store_true", help="heads: a roster name counts only if it heads lines in two sources "
                     "or more, or three lines or more (every head has a profile of its own; implied by --suspects)")
-    a = ap.parse_args()
+    ap.add_argument("--since", help="reassess: the earlier roster (default: the one before the latest, or before --roster)")
+    ap.add_argument("--collect", action="store_true", help=argparse.SUPPRESS)   # reassess's own measure runs
+    a = ap.parse_args(argv)
+    if a.mode == "reassess": return reassess(a)
     if a.mode == "backlog": return backlog_brief(a.facts, a)
     if a.mode == "backlog-vision":
         if a.review == a.write: sys.exit("backlog-vision: --review or --write")
@@ -1195,7 +1321,9 @@ def main():
         for i in range(1, len(segs)):
             pre = compact("".join(segs[:i]))
             if len(pre) >= 4 and segs[i - 1] not in PARTICLES: roster.setdefault(pre, parts[0])
-    if a.variants_off_roster: roster = roster_less_variants(roster, attest=surnames() if SURNAMES else None)
+    if not a.variants_on_roster:   # DR2 (b): on by default, labels of one source (the editor, 2026-12-19 13:4x)
+        roster = roster_less_variants(roster, attest=surnames() if SURNAMES else None,
+                                      max_sources=None if a.variants_all_sources else 1)
     register = {}   # the names register's confirmed and proposed spellings: each form → the main form
     # its «OCR form» rows are folds too, and «keep apart» rows pairs never to fold (2026-12-08, the dress runbook l. 396, build debt
     # r22: the measure read «spelling» rows only, so a garble the backlog had already ruled was scored again, and a pair ruled
@@ -1230,6 +1358,10 @@ def main():
     per, rows = {}, collections.defaultdict(list)
     allheads = {fp: collections.Counter(m.group(1).strip() for l in open(fp, encoding="utf-8") for m in [re.match(r"- \$\$\$ (.+?) \$\$\$", l)] if m)
                 for fp in a.facts}
+    if a.collect and not a.lists:   # reassess (DR2 (d)): the «legita» rows' forms as read, measured as heads, never targets
+        for fp, extra in _EXTRA_HEADS.items():
+            if fp in allheads:
+                for h, n in extra.items(): allheads[fp].setdefault(h, n)
     total = collections.Counter()
     for heads in allheads.values(): total.update(heads)
     # A LESS RELIABLE READING IS NO TARGET (agreed by the editor 2026-11-16; tools/presence_only.py): a head seen only on the
@@ -1331,6 +1463,7 @@ def main():
                                 best = (h2, n2, "one letter" if d == 1 else "two letters")
                     if best: near = f"head: {best[0]} ({best[1]}), {best[2]}"
                 why = implausible(h)
+                if why and spared_garble(h, why, attest): why = ""   # a real surname's shape (DR2 (f), below)
                 c = "ungarblable" if t else "near a head" if near else "garbled" if why else "unknown"
                 # the riskier folds (a near head but for accents; R or C read as another letter) are left alone when
                 # the form is attested as a word of its own in the wikipedias (the editor, 2026-10-27 19:3x: a riskier
@@ -1382,7 +1515,9 @@ def main():
                     c, t = "kept apart by the register, not folded", f"{t}; a «keep apart» row of the names register"
             cnt[c] += 1; lines[c] += n
             if c != "on the roster": rows[c].append((src, h, n, t))
+            if _COLLECT is not None: _COLLECT[(src, h)] = (c, t)
         per[src] = (cnt, lines)
+    if a.collect: return   # reassess's run: the classes only
     if a.mode == "score":
         W = dict(WEIGHTS)
         if a.weights:

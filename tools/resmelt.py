@@ -161,6 +161,13 @@ def remap(text, m):
     """Every «L‹n›» of an old text to the new number; a line not UNCHANGED has none, so a text citing it is never kept."""
     return re.sub(r"\bL(\d+)\b", lambda x: f"L{m[int(x.group(1))]}" if int(x.group(1)) in m else x.group(0), text)
 
+def remap_touched(text, m2, gone):
+    """A sentence to rewrite: each «L‹n›» to its new number (unchanged or reworded), a line gone as «L‹n›: forigita»."""
+    def f(x):
+        n = int(x.group(1))
+        return f"L{m2[n]}" if n in m2 else (f"⟨malnova L{n}: forigita⟩" if n in gone else x.group(0))
+    return re.sub(r"\bL(\d+)\b", f, text)
+
 def kept_episodes(old, new, stem):
     """[(new id, old id, the old episode line with its items out and its L in the new numbers, the new L set)]"""
     d = os.path.join(G, "smelt", stem); m = lmap(old, new, stem)
@@ -310,7 +317,10 @@ AFTER_BIO = {"Nomoj", "Samnomuloj", "Kie troviĝas la fontoj", "La malfermitaj k
 def kept_sentences(old, new, stem):
     """[(section, paragraph, the sentence with its L in the new numbers, KEPT?, why)] for the old biography's own sections."""
     d = os.path.join(G, "smelt", stem); m = lmap(old, new, stem)
-    st = {r["id"]: (r["state"], r["why_or_where"]) for r in sort_rows(old, new, stem) if r["what"] == "sentence"}
+    sr = sort_rows(old, new, stem)
+    m2 = {**m, **{int(r["id"][1:]): int(Ls(r["why_or_where"])[0]) for r in sr if r["what"] == "line" and r["state"] == "REWORDED" and Ls(r["why_or_where"])}}
+    gone = {int(r["id"][1:]) for r in sr if r["what"] == "line" and r["state"] == "GONE"}
+    st = {r["id"]: (r["state"], r["why_or_where"]) for r in sr if r["what"] == "sentence"}
     out = []
     for s in rows(os.path.join(d, f"SENTENCES-{old}.tsv")):
         # the biography's own sections only: in the return's part 1, not the abstract, not the sections after the biography
@@ -320,15 +330,37 @@ def kept_sentences(old, new, stem):
             continue
         state, why = st.get(f"{s['section']} {s['paragraph']}.{s['sentence']}", ("TOUCHED", "not sorted"))
         if not Ls(s["L"]) and state == "KEPT": state, why = "TOUCHED", "cites no line"
-        out.append((s["section"], int(s["paragraph"]), remap(s["text"], m), state == "KEPT", why))
+        # A SENTENCE TO REWRITE IN THE NEW NUMBERS (S5 of 2026-12-14s b1, Emeric's and Mac Kenzie's writers: «the ⟦R⟧ sentences cite
+        # partly the old L numbers»): a reworded line takes its new number too, and a line gone is marked so, never left as an old
+        # number that names another line in the new profile
+        out.append((s["section"], int(s["paragraph"]), remap(s["text"], m) if state == "KEPT" else remap_touched(s["text"], m2, gone), state == "KEPT", why))
     return out
 
 def paragraphs(old, new, stem):
     """The old biography's sentences, numbered S1 … in order, each with its old paragraph for context: [(Sn, section, text,
     KEPT?, why, the L it cites, the paragraph's number)]. Kept by the sentence, not the paragraph: on Beauchemin's
     2026-11-09s text a whole-paragraph rule kept 6 of 102 paragraphs (5% of the text), the sentence rule 97 of 296 (38%)."""
+    # A SENTENCE CITING NO LINE JOINS ITS NEIGHBOUR (S5 of 2026-12-14s b1, Emeric's writer: ⟦K-S23⟧, ⟦K-S35⟧ «missing in S4-KEPT»,
+    # ⟦R-S24⟧ «given only as a fragment»): the ledger cut «… Voluntary Boarder no. | 303* …» at the abbreviation, and a bracketed
+    # translation «[Mi timas …]» cites nothing; such a unit reached no writer, since a part takes sentences by their lines. Now a
+    # unit with no line joins, within its paragraph, the one before it (a bracket or a lower-case start) or else the one after
+    units = [list(u) for u in kept_sentences(old, new, stem)]
+    i = 0
+    while i < len(units):
+        sec, par, text, k, why = units[i]
+        if not Ls(text):
+            prev_ok = i > 0 and units[i - 1][:2] == [sec, par]
+            next_ok = i + 1 < len(units) and units[i + 1][:2] == [sec, par]
+            back = prev_ok and (re.match(r"\s*[\[(a-zĉĝĥĵŝŭ0-9]", text) or not next_ok)
+            if back:
+                u = units[i - 1]; u[2] = u[2] + " " + text; u[3] = u[3] and k; units.pop(i); continue
+            if next_ok:
+                u = units[i + 1]; u[2] = text + " " + u[2]; u[3] = u[3] and k; units.pop(i); continue
+        if i > 0 and units[i - 1][:2] == [sec, par] and re.match(r"\s*[a-zĉĝĥĵŝŭ0-9]", text) and not re.search(r"[.!?»)\]]\s*(?:\[L[^\]]*\])?\s*$", units[i - 1][2]):
+            u = units[i - 1]; u[2] = u[2] + " " + text; u[3] = u[3] and k; units.pop(i); continue     # a cut mid-sentence (… no. | 303* …)
+        i += 1
     res, last, pn = [], None, 0
-    for i, (sec, par, text, k, why) in enumerate(kept_sentences(old, new, stem), 1):
+    for i, (sec, par, text, k, why) in enumerate(units, 1):
         if (sec, par) != last: pn += 1; last = (sec, par)
         res.append((f"S{i}", sec, text, k, why, set(Ls(text)), pn))
     return res
@@ -377,6 +409,12 @@ def s4_one(old, new, stem):
         sel = [p for p in paras if p[0] not in assigned and p[5] and
                ((by_year(p) if (sp and re.search(r"\((\d{4})", p[1])) else len(p[5] & mine) * 2 >= len(p[5]))
                 or (not sp and len(p[5] & mine) * 2 >= len(p[5])))]   # a dated section by its year first (the trial: p1 got sentences of 1906–2026)
+        # a unit citing no line still (a paragraph of one such sentence) goes with the sentence before it, or to the only writer
+        ids = {p[0] for p in sel}
+        for j, p in enumerate(paras):
+            if not p[5] and p[0] not in assigned and p[0] not in ids and (len(briefs) == 1 or (j > 0 and paras[j - 1][0] in ids)):
+                sel.append(p); ids.add(p[0])
+        sel.sort(key=lambda p: int(p[0][1:]))
         assigned |= {p[0] for p in sel}
         touched_L = set().union(*[p[5] for p in sel if not p[3]]) if any(not p[3] for p in sel) else set()
         kept_L = set().union(*[p[5] for p in sel if p[3]]) if any(p[3] for p in sel) else set()

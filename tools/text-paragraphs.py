@@ -3,6 +3,7 @@
 read a numbered copy kept only in that session's scratchpad, so the global redowse had no text to cite by ¶).
 
     tools/text-paragraphs.py <text> <out> [--check <dowse facts file> --item <locator key>]
+    tools/text-paragraphs.py --many <list of items> <out dir>     (many(): each sources/born-digital-text/<item>.txt)
 
 A paragraph is a run of non-empty lines; ¶ N is the N-th, marked «=== ¶ N ===» on a line of its own before it (the
 Jossinet text: 47 paragraphs, one line each, «47 alineoj» as its brief says). <out> is written create-only. With
@@ -21,7 +22,26 @@ def paragraphs(text):
 
 def norm(s): return " ".join(re.sub(r"⟨fino⟩|…|\.\.\.", " ", s).lower().split())
 
+def many(lst, outdir):
+    """MANY TEXTS IN ONE CALL (Ezri, 2026-12-09, cupel 29's born-digital batch: 660 unpaged texts, and the stage allows
+    no loop): `--many LIST OUTDIR`, LIST a file of item names, one a line, each read from sources/born-digital-text/
+    <item>.txt and written create-only to OUTDIR/<item>.numbered.txt; an output that exists already is skipped and
+    named, never rewritten, so the call resumes."""
+    bd = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "published", "heterophony-resources", "geniza", "sources", "born-digital-text")
+    done = skipped = 0
+    for item in (l.strip() for l in open(lst, encoding="utf-8")):
+        if not item or item.startswith("#"): continue
+        src, out = os.path.join(bd, item + ".txt"), os.path.join(outdir, item + ".numbered.txt")
+        if not os.path.exists(src): sys.exit(f"no text for {item}: {src}")
+        if os.path.exists(out): skipped += 1; print(f"  exists, kept: {out}"); continue
+        ps = paragraphs(open(src, encoding="utf-8").read())
+        with open(out, "x", encoding="utf-8") as f:
+            f.write("\n\n".join(f"=== ¶ {i} ===\n{p}" for i, p in enumerate(ps, 1)) + "\n")
+        done += 1
+    print(f"{done} numbered copies written to {outdir}; {skipped} there already, kept")
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--many": return many(sys.argv[2], sys.argv[3])
     ap = argparse.ArgumentParser()
     ap.add_argument("text"); ap.add_argument("out")
     ap.add_argument("--check", default=""); ap.add_argument("--item", default="")

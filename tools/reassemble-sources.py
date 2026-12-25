@@ -37,6 +37,11 @@ def one(source):
     # THE LINE COUNT BEFORE AND AFTER (2026-11-17; the lesson of 2026-11-14, a key that was a locator piece took 1,012 lines
     # at one reassembly): a fall or rise beyond 2% (and 5 lines) is flagged «CHECK-COUNT»
     cnt = f"lines {before} -> {after}" + (" CHECK-COUNT" if before is not None and after is not None and abs(after - before) > max(5, before * 0.02) else "")
+    # THE HELD LINES (build debt DR3 (b), 2026-12-19, Garak): the assembler's held-back count, and «HELD-GONE» where a held
+    # line was in the facts file (the assembler then refuses to write: the source fails, its lines named in its output)
+    held = sum("HELD BACK, THE CHECK REFUSES IT" in l for l in out.split("\n"))
+    gone = sum("LEFT THE FACTS FILE, HELD BACK" in l for l in out.split("\n"))
+    if held: cnt += f"; held back {held}" + (f" HELD-GONE {gone}" if gone else "")
     return source, r.returncode, time.time() - t, f"{cnt}; {head.strip()[:110]}", unmatched, out if r.returncode else ""
 
 def main():
@@ -61,7 +66,10 @@ def main():
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
         for source, code, secs, head, unm, err in ex.map(one, srcs):
             print(f"{source}: rc {code}, {secs:.0f}s, {head}; rulings matching no line {unm}", flush=True)
-            if code: bad.append(source); print("   ", err.strip().split("\n")[-1][:300], flush=True)
+            if code:
+                bad.append(source); print("   ", err.strip().split("\n")[-1][:300], flush=True)
+                for l in err.split("\n"):
+                    if "LEFT THE FACTS FILE, HELD BACK" in l: print("   ", l.strip()[:300], flush=True)
     print(f"done in {time.time() - t0:.0f}s; failed: {bad or 'none'}")
     return 1 if bad else 0
 

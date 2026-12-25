@@ -28,6 +28,9 @@ READS ONLY. WRITE-SET: the --out TSV alone, refused if it exists.
 import os, re, sys, csv, argparse, importlib.util, collections
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ocr_second_scripts as SS   # the Japanese, Georgian and Armenian blocks of a page (CU20, 2026-12-17)
+R_ROOT = os.path.join(HERE, "..", "published", "heterophony-resources", "geniza", "sources", "ocr-rendersearch")
 SCRIPT_OF = {"russian": "cyrillic", "ukrainian": "cyrillic", "belarusian": "cyrillic", "serbian-or-macedonian": "cyrillic",
              "bulgarian": "cyrillic", "russian-cited": "cyrillic", "cyrillic-cited": "cyrillic", "serbian-cited": "cyrillic",
              "cyrillic": "cyrillic", "cyrillic-unspecified": "cyrillic", "greek": "greek", "greek-polytonic": "greek",
@@ -1067,6 +1070,446 @@ _C26B_DECL = {
 }
 DECLARED.update(_C26B_DECL)
 DECLARED_EXACT |= set(_C26B_DECL)
+# cupel29, 2026-12-10 (the editor, on sources/cupel-batch-29/C5-PROPOSAL.md): 27 Esperanto (the eleven LK
+# yearbooks among them), seven English, two French, *Laboro* Ido with Spanish; full-stem keys, all in DECLARED_EXACT
+_C29 = "cupel29, C5.1a 2026-12-10 (the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-10-cupel29.md, -cupel29-b.md, -cupel29b.md: {}); {}; the editor 2026-12-10 10:4x: sources/cupel-batch-29/C5-PROPOSAL.md, approved"
+_C29_DECL = {
+    'waringhien-1887-kaj-la-sekvo': (('esperanto',), _C29.format('esperanto 299 (of 299)', 'as measured')),
+    'kolker-vojagxo-en-esperantolando': (('esperanto',), _C29.format('esperanto 286, occidental 1 (of 287)', 'as measured')),
+    'litova-stelo-2008-2': (('esperanto',), _C29.format('esperanto 34 (of 34)', 'as measured')),
+    'litova-stelo-2008-3': (('esperanto',), _C29.format('esperanto 34 (of 34)', 'as measured')),
+    'litova-stelo-2008-4': (('esperanto',), _C29.format('esperanto 35 (of 35)', 'as measured')),
+    'degenkamp-esperanto-60-jara-1947': (('esperanto',), _C29.format('esperanto 46, catalan 1, english 1 (of 48)', 'as measured')),
+    'geoghegan-aleut-language-1944': (('english',), _C29.format('english 166, esperanto 5 (of 171)', 'English; its Aleut forms have no word list and license nothing')),
+    "Albert Saint-Martin _ militant d'avant-garde (1865-1947) _ -- Larivière, Claude , 1948- -- Collection Luttes ouvrières, Laval, Québec, tirage de -- isbn13 9782890350069 -- 103add48bf38fb9783171df34582675b -- Anna’s Archive": (('french',), _C29.format('french 273, esperanto 6, english 1 (of 280)', 'as measured')),
+    'privat-rolland-bon-voisinage-1977': (('french',), _C29.format('french 216, esperanto 13, german 1, portuguese 1 (of 231)', 'French (stem renamed from «Bon voisinage _ [correspondance] _ …», RENAMES-2026-12-10.tsv); the Esperanto pages front matter and noise')),
+    'Deligny_-_Mia_esperantista_vivo,_1943': (('esperanto',), _C29.format('esperanto 35 (of 35)', 'as measured')),
+    'Edmond Privat A Forgotten Friend Of India -- P_ C_ Roy Chaudhury -- 1976 -- Navajivan Publishing House -- 514d0b4a94bacd9d080f411f7ff967f6 -- Anna’s Archive': (('english',), _C29.format('english 104, esperanto 4, portuguese 2, dutch 1 (of 111)', 'as measured')),
+    'Esperanto-UEA_1917_n205-206_sep5-okt5': (('esperanto',), _C29.format('esperanto 20 (of 20)', 'as measured')),
+    'Esperanto-UEA_1917_n207_nov5': (('esperanto',), _C29.format('esperanto 12 (of 12)', 'as measured')),
+    'Esperanto-UEA_1918_n214_jun': (('esperanto',), _C29.format('esperanto 12 (of 12)', 'as measured')),
+    'Esperanto-UEA_1918_n217-218_sep-okt': (('esperanto',), _C29.format('esperanto 20 (of 20)', 'as measured')),
+    'Esperanto-UEA_1920_n236_apr': (('esperanto',), _C29.format('esperanto 20 (of 20)', 'as measured')),
+    'LaGazeto_1987_n11_jun': (('esperanto',), _C29.format('esperanto 31 (of 31)', 'as measured')),
+    'LiteraturaMondo_1923_n10_okt': (('esperanto',), _C29.format('esperanto 24 (of 24)', 'as measured')),
+    'LiteraturaMondo_1931_n06_jun': (('esperanto',), _C29.format('esperanto 32 (of 32)', 'as measured')),
+    'LiteraturaMondo_1932_n06_jun': (('esperanto',), _C29.format('esperanto 20 (of 20)', 'as measured')),
+    'Marvels _ the life of Clarence Bicknell _ botanist, -- Lester, Valerie Browne, 1939- author -- Kibworth Beauchamp, 2018 -- Kibworth Beauchamp _ -- isbn13 9781789014945 -- 21f28c3726d18b653721c8d8cfabc416 -- Anna’s Archive': (('english',), _C29.format('english 222, esperanto 36 (of 258)', 'English; the Esperanto pages covers, plates, front matter and noise')),
+    'Reign of terror _ the Budapest memoirs of Valdemar Langlet -- Langlet, Valdemar, 1872-1960; Translation of_ Langlet, -- Open Road Integrated Media, -- isbn13 9781620878095 -- 2110962e1a254eda1f54ffaeb69f224c -- Anna’s Archive': (('english',), _C29.format('english 207, esperanto 14 (of 221)', 'English; the Esperanto pages covers, plates, front matter and noise')),
+    'The Clash of Loyalties -- Edmond Privat -- 1949 -- a3a755cef0ea7c822d0e172a30d5c0f5 -- Anna’s Archive': (('english',), _C29.format('english 91, esperanto 7, dutch 1 (of 99)', 'English; the Esperanto pages covers, plates, front matter and noise')),
+    'fragmentsofautob00mosciala': (('english',), _C29.format('english 372, esperanto 11, italian 3 (of 386)', 'as measured')),
+    'inbohemiawithdum00moscrich': (('english',), _C29.format('english 122, esperanto 22, french 2 (of 146)', 'English; the Esperanto pages covers, plates, front matter and noise')),
+    '370128062-Laboro16': (('ido', 'spanish'), _C29.format('ido 14, spanish 5 (of 19)', 'Ido and Spanish in parallel columns: an Ido paper')),
+    '370129393-Laboro19': (('ido', 'spanish'), _C29.format('ido 21, esperanto 3, spanish 2 (of 26)', 'Ido and Spanish in parallel columns: an Ido paper')),
+    '1303708A_1-30': (('esperanto',), _C29.format('esperanto 20 (of 20)', 'as measured')),
+    'ANNO_e4f_19260005': (('esperanto',), _C29.format('esperanto 30 (of 30)', 'as measured')),
+    'ANNO_e4f_19270005': (('esperanto',), _C29.format('esperanto 31, portuguese 1 (of 32)', 'as measured')),
+    'ANNO_e4f_19280005': (('esperanto',), _C29.format('esperanto 31, french 1 (of 32)', 'as measured')),
+    'ANNO_e4f_19290005': (('esperanto',), _C29.format('esperanto 31 (of 31)', 'as measured')),
+    'ANNO_e4f_19300005': (('esperanto',), _C29.format('esperanto 31 (of 31)', 'as measured')),
+    'ANNO_e4f_19310005': (('esperanto',), _C29.format('esperanto 31 (of 31)', 'as measured')),
+    'ANNO_e4f_19320005': (('esperanto',), _C29.format('esperanto 31 (of 31)', 'as measured')),
+    'ANNO_e4f_19340005': (('esperanto',), _C29.format('esperanto 30 (of 30)', 'as measured')),
+    'ANNO_e4f_19350005': (('esperanto',), _C29.format('esperanto 37, german 2, portuguese 1 (of 40)', 'as measured')),
+    'ANNO_e4f_19380005': (('esperanto',), _C29.format('esperanto 43 (of 43)', 'as measured')),
+}
+DECLARED.update(_C29_DECL)
+DECLARED_EXACT |= set(_C29_DECL)
+# cupel30, 2026-12-10 (the editor, on sources/cupel-batch-30/C5-PROPOSAL.md): Literatura Foiro, 92 issues 1971-2025,
+# all Esperanto; Russian cited in n-ro 251 (Żelazny's «голус», quoted titles); full-stem keys, all in DECLARED_EXACT
+_C30 = "cupel30, C5.1a 2026-12-10 (the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-10-cupel30.md: {}); {}; the editor 2026-12-10 22:1x: sources/cupel-batch-30/C5-PROPOSAL.md, approved"
+_C30_DECL = {
+    'LF_1971_n006_apr': (('esperanto',), _C30.format('esperanto 19 (of 19)', 'as measured')),
+    'LF_1971_n007-008_jun-aug': (('esperanto',), _C30.format('esperanto 30 (of 30)', 'as measured')),
+    'LF_1976_n036_apr': (('esperanto',), _C30.format('esperanto 15 (of 15)', 'as measured')),
+    'LF_1976_n037-038_jun-aug': (('esperanto',), _C30.format('esperanto 23 (of 23)', 'as measured')),
+    'LF_1976_n040_dec': (('esperanto',), _C30.format('esperanto 15 (of 15)', 'as measured')),
+    'LF_1977_n041_feb': (('esperanto',), _C30.format('esperanto 15 (of 15)', 'as measured')),
+    'LF_1977_n043-044_jun-aug': (('esperanto',), _C30.format('esperanto 24 (of 24)', 'as measured')),
+    'LF_1977_n046_dec': (('esperanto',), _C30.format('esperanto 19 (of 19)', 'as measured')),
+    'LF_1978_n047_feb': (('esperanto',), _C30.format('esperanto 19 (of 19)', 'as measured')),
+    'LF_1979_n054_apr': (('esperanto',), _C30.format('esperanto 27 (of 27)', 'as measured')),
+    'LF_1979_n058_dec': (('esperanto',), _C30.format('esperanto 20 (of 20)', 'as measured')),
+    'LF_1980_n059_feb': (('esperanto',), _C30.format('esperanto 27 (of 27)', 'as measured')),
+    'LF_1980_n060_apr': (('esperanto',), _C30.format('esperanto 27 (of 27)', 'as measured')),
+    'LF_1980_n062_aug': (('esperanto',), _C30.format('esperanto 25, italian 1 (of 26)', 'as measured')),
+    'LF_1980_n064_dec': (('esperanto',), _C30.format('esperanto 27 (of 27)', 'as measured')),
+    'LF_1982_n073_jun': (('esperanto',), _C30.format('esperanto 28 (of 28)', 'as measured')),
+    'LF_1983_n077_feb': (('esperanto',), _C30.format('esperanto 27 (of 27)', 'as measured')),
+    'LF_1986_n095_feb': (('esperanto',), _C30.format('esperanto 32 (of 32)', 'as measured')),
+    'LF_1986_n097_jun': (('esperanto',), _C30.format('esperanto 32 (of 32)', 'as measured')),
+    'LF_1988_n112_apr': (('esperanto',), _C30.format('esperanto 51 (of 51)', 'as measured')),
+    'LF_1989_n121_okt': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_1990_n124_apr': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_1990_n125_jun': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_1993_n144_aug': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_1993_n146_dec': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_1994_n151_okt': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_1995_n153_feb': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_1996_n160_apr': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_1997_n166_apr': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_1998_n171_feb': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_1998_n175_okt': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_1999_n177_feb': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_1999_n179_jun': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_1999_n180_aug': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_2000_n183_feb': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2001_n190_apr': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_2002_n195_feb': (('esperanto',), _C30.format('esperanto 54, english 1 (of 55)', 'as measured')),
+    'LF_2003_n203_jun': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2004_n208_apr': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_2004_n210_aug': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2005_n213_feb': (('esperanto',), _C30.format('esperanto 53 (of 53)', 'as measured')),
+    'LF_2005_n214_apr': (('esperanto',), _C30.format('esperanto 54, portuguese 1 (of 55)', 'as measured')),
+    'LF_2006_n223_okt': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2007_n225_feb': (('esperanto',), _C30.format('esperanto 54, french 1 (of 55)', 'as measured')),
+    'LF_2007_n226_apr': (('esperanto',), _C30.format('esperanto 55, french 1 (of 56)', 'as measured')),
+    'LF_2007_n227_jun': (('esperanto',), _C30.format('esperanto 55, french 1 (of 56)', 'as measured')),
+    'LF_2007_n228_aug': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_2007_n229_okt': (('esperanto',), _C30.format('esperanto 55, french 1 (of 56)', 'as measured')),
+    'LF_2007_n230_dec': (('esperanto',), _C30.format('esperanto 56 (of 56)', 'as measured')),
+    'LF_2008_n231_feb': (('esperanto',), _C30.format('esperanto 55, ido 1 (of 56)', 'as measured')),
+    'LF_2008_n233_jun': (('esperanto',), _C30.format('esperanto 54, spanish 1 (of 55)', 'as measured')),
+    'LF_2009_n238_apr': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2009_n239_jun': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2009_n240_aug': (('esperanto',), _C30.format('esperanto 55, spanish 1 (of 56)', 'as measured')),
+    'LF_2010_n245_jun': (('esperanto',), _C30.format('esperanto 55, latino-sine-flexione 1 (of 56)', 'as measured')),
+    'LF_2010_n248_dec': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2011_n251_jun': (('esperanto', 'russian-cited'), _C30.format('esperanto 54 (of 54)', 'Russian quoted (titles and terms, p. 122), cited only')),
+    'LF_2011_n252_aug': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2011_n254_dec': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2012_n255_feb': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2012_n257_jun': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2012_n258_aug': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2012_n260_dec': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2013_n265_okt': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2013_n266_dec': (('esperanto',), _C30.format('esperanto 53 (of 53)', 'as measured')),
+    'LF_2014_n269_jun': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2015_n273_feb': (('esperanto',), _C30.format('esperanto 52, portuguese 2 (of 54)', 'as measured')),
+    'LF_2015_n274_apr': (('esperanto',), _C30.format('esperanto 53, english 1 (of 54)', 'as measured')),
+    'LF_2015_n276_aug': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2015_n277_okt': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2016_n279_feb': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2016_n283_okt': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2016_n284_dec': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2017_n286_apr': (('esperanto',), _C30.format('esperanto 53 (of 53)', 'as measured')),
+    'LF_2017_n287_jun': (('esperanto',), _C30.format('esperanto 55 (of 55)', 'as measured')),
+    'LF_2017_n288_aug': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2017_n290_dec': (('esperanto',), _C30.format('esperanto 54 (of 54)', 'as measured')),
+    'LF_2018_n291_feb': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2018_n292_apr': (('esperanto',), _C30.format('esperanto 61 (of 61)', 'as measured')),
+    'LF_2018_n293_jun': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2018_n294_aug': (('esperanto',), _C30.format('esperanto 61, ido 1 (of 62)', 'as measured')),
+    'LF_2019_n299_jun': (('esperanto',), _C30.format('esperanto 63 (of 63)', 'as measured')),
+    'LF_2019_n300_aug': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2020_n304_apr': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2020_n306_aug': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2021_n309_feb': (('esperanto',), _C30.format('esperanto 63 (of 63)', 'as measured')),
+    'LF_2021_n311_jun': (('esperanto',), _C30.format('esperanto 62, portuguese 1 (of 63)', 'as measured')),
+    'LF_2021_n314_dec': (('esperanto',), _C30.format('esperanto 63 (of 63)', 'as measured')),
+    'LF_2022_n318_aug': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2024_n328_apr': (('esperanto',), _C30.format('esperanto 63 (of 63)', 'as measured')),
+    'LF_2024_n331_okt': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+    'LF_2025_n336_aug': (('esperanto',), _C30.format('esperanto 62 (of 62)', 'as measured')),
+}
+DECLARED.update(_C30_DECL)
+DECLARED_EXACT |= set(_C30_DECL)
+# cupel31, 2026-12-12 (the editor 09:3x, on sources/cupel-batch-31/C5-PROPOSAL.md): the Hachette clippings of the
+# ÖNB, 471 items, each JPG its own item (onb-hachette-<object>-<NNNN>). French by default, the exceptions below as read.
+# C4 read every clipping with the Esperanto model, so the page count leaned towards Esperanto: the 26 Esperanto and Ido
+# winners and the 13 Spanish and Portuguese winners were read by text readers (c5-look/RETURN-1.md, RETURN-2.md), and
+# the one unreadable clipping (131AC8B2-0007, pasted aslant) by Ezri from its image. Full-stem keys, all in DECLARED_EXACT.
+_C31 = ("cupel31, C5.1a 2026-12-12 (ocr/runs/OCR-PAGE-LANGUAGES-2026-12-12-cupel31.md) and the two text looks "
+        "(sources/cupel-batch-31/c5-look/RETURN-1.md, RETURN-2.md): {}; the editor 2026-12-12 09:3x: "
+        "sources/cupel-batch-31/C5-PROPOSAL.md, approved")
+_C31_OBJECTS = {   # <object>: its clippings' numbers (sources/cupel-batch-31/ITEMS.txt)
+    '117E3089': '0030 0032 0034 0035 0114', '117E30F7': '0145', '117E3881': '0027',
+    '117E4174': '0016 0061 0094 0098 0099 0100 0109 0111 0112', '117E5942': '0148 0149', '11877BE3': '0055',
+    '11877C4D': '0002 0033 0041 0048 0049 0051 0052 0053 0054 0059 0060 0061 0065 0067 0069 0070 0071 0072 0074 0078 '
+                '0087 0097 0118 0145 0147 0148 0161 0186 0203 0216 0223',
+    '11878210': '0109', '11878298': '0065 0066 0152',
+    '11878625': '0005 0008 0009 0012 0019 0020 0025 0027 0029 0035 0056 0062 0066 0068 0127 0128 0183',
+    '11878669': '0051', '11878E66': '0018 0083 0135 0154 0200', '11878F8B': '0090 0092',
+    '118792BA': '0104 0118 0121 0124 0126 0128', '118793A4': '0029 0030',
+    '13162BEF': '0011 0030 0032 0035 0037 0056 0097 0102 0107 0108 0109 0110 0112 0129 0130 0134 0141 0153 0161 0162 '
+                '0194 0198 0201 0213 0217 0222',
+    '13162D2D': '0045 0162', '131866F5': '0030 0032 0064 0079 0085 0088 0096', '13192704': '0028 0072 0076 0080',
+    '131A4186': '0012 0049 0051 0130', '131A98CC': '0156 0189', '131A98EB': '0035 0188', '131AA535': '0042 0044',
+    '131AA536': '0015 0032 0047 0049 0050 0053 0058 0061 0062 0066 0067 0072 0074 0078 0096 0115 0121 0147 0154 0155 '
+                '0174 0177 0179 0181 0182 0188 0189 0191 0210 0215',
+    '131AA537': '0013 0033 0058 0102 0166', '131ABBA7': '0004', '131ABBA9': '0060 0090',
+    '131ABD0B': '0015 0032 0039 0044 0046 0047 0048 0050 0053 0054 0061 0062 0077 0087 0088 0096 0110 0111 0125 0138 '
+                '0142 0144 0149 0162 0170 0176 0194 0202 0203',
+    '131ABD84': '0054', '131ABE4A': '0003 0021 0049 0096',
+    '131ABEB2': '0012 0058 0087 0105 0109 0111 0116 0124 0142 0144 0147 0149 0151 0166 0170 0179 0183 0184 0186 0187 '
+                '0196 0221 0223 0240 0254 0258',
+    '131AC87B': '0013 0132 0175 0180 0197', '131AC87C': '0018',
+    '131AC87D': '0003 0005 0012 0020 0024 0035 0038 0051 0053 0055 0057 0069 0085 0099 0102 0105',
+    '131AC8AF': '0035 0044 0054 0094 0158', '131AC8B0': '0100 0105 0145 0155 0156 0159 0252',
+    '131AC8B1': '0017 0027 0038 0054 0103 0136 0175 0176 0180 0219 0225 0250 0254',
+    '131AC8B2': '0007 0019 0022 0023 0029 0099 0100 0103 0128 0129 0131 0174 0182 0188 0206 0215 0230 0238 0246',
+    '131ACA07': '0015 0050 0069 0084 0086 0093 0104 0140',
+    '131ACACC': '0009 0012 0016 0039 0043 0044 0048 0056 0058 0070 0073 0078 0079 0087 0105 0107 0153 0161 0167',
+    '131AD005': '0048 0100 0107 0200 0201 0202 0214 0215 0217 0224', '131AD45C': '0170',
+    '131ADE8C': '0004 0013 0016 0119 0128 0142', '131ADE8D': '0003 0139 0147 0161 0162 0164 0176 0186 0199',
+    '131ADE8E': '0097 0098 0103', '131ADE8F': '0110', '131ADE93': '0220', '131B0EAD': '0029',
+    '131B169C': '0081 0089 0127', '131B16B6': '0131', '131B16B7': '0010', '131B1A2F': '0086',
+    '131B2E99': '0022 0030 0037', '131B2EB6': '0020', '131B2EB7': '0004 0008', '131B2F41': '0079 0134',
+    '131B2F4E': '0006 0008 0017 0055 0056',
+    '131B300C': '0038 0039 0040 0046 0053 0067 0077 0080 0083 0085 0094 0096 0101 0107 0126 0161 0180 0189 0192',
+    '131B300D': '0038', '131B3676': '0113 0117 0122 0125', '131B7F10': '0024', '131BA06A': '0095 0118',
+    '131BAB0D': '0043 0083', '131BAB0E': '0018 0030 0037 0096 0101', '131BC749': '0002', '131BC943': '0094',
+    '131BCBA3': '0043 0076 0105', '131BF3DC': '0004 0012 0024 0027 0030 0049 0052 0057 0082', '131BF48F': '0097',
+    '131BF4B8': '0033 0037 0169 0170', '131C0457': '0038 0055 0058 0059 0092 0094 0153', '131C0459': '0073 0095',
+    '131C4497': '0010', '131C544E': '0146', '131C544F': '0155', '131C6E70': '0004 0026', '131C6E71': '0045',
+    '131C6E72': '0011 0016 0076', '131C90E0': '0144 0146 0174', '131C9E84': '0031 0120',
+    '131CC8F4': '0018 0020 0022 0025 0038 0049 0059', '131CC8F6': '0141', '131CC8F8': '0028',
+    '131CD1FE': '0114 0120 0122 0130', '131CD1FF': '0059', '131CD200': '0021', '131CD202': '0067 0129',
+}
+_C31_OTHER = [   # (languages, why, clippings <object>-<NNNN>): every clipping not here is French
+    (('german',), 'German as read; Fraktur in the Swiss papers of 11877C4D (for C7a)',
+     '117E3089-0114 11877C4D-0002 11877C4D-0041 11877C4D-0048 11877C4D-0049 11877C4D-0051 11877C4D-0052 11877C4D-0053 '
+     '11877C4D-0054 11877C4D-0059 11877C4D-0060 11877C4D-0061 11877C4D-0065 11877C4D-0069 11877C4D-0071 11877C4D-0118 '
+     '11878210-0109 11878625-0009 11878625-0025 131866F5-0030 131866F5-0032'),
+    (('english',), 'English as read',
+     '117E4174-0094 117E4174-0098 117E4174-0099 117E4174-0100 117E4174-0109 117E4174-0111 117E4174-0112 131866F5-0064 '
+     '131ADE93-0220 131C544E-0146 131C90E0-0144 131C90E0-0146 131C90E0-0174 131CD1FE-0114 131CD1FE-0120 131CD1FE-0122'),
+    (('english', 'esperanto'), "English, quoting Bourlet's letter on the Chinese Republic's language problem whole in "
+     'Esperanto (28 February 1913)', '13162D2D-0162'),
+    (('spanish',), 'Spanish as read',
+     '118792BA-0104 118792BA-0118 118792BA-0121 118792BA-0124 118792BA-0126 118792BA-0128 131866F5-0085 131866F5-0096 '
+     '11878298-0152'),
+    (('portuguese',), 'Portuguese as read (also in PORTUGUESE_TITLES of ocr-accept.py)',
+     '13162D2D-0045 13192704-0028 13192704-0072 13192704-0076'),
+    (('portuguese', 'french'), 'Portuguese, with a long French quotation (also in PORTUGUESE_TITLES of ocr-accept.py)',
+     '13192704-0080'),
+    (('catalan',), 'Catalan as read (the Berne congress, 1913)', '131866F5-0088'),
+    (('esperanto',), "Esperanto throughout (Bourlet's death, the Marseille group's outing, 1913)", '131C0459-0073'),
+    (('esperanto', 'french'), "Méray's obituary and Boirac's speech in Esperanto, then a full French translation (1911)",
+     '131B16B6-0131'),
+]
+_C31_DECL = {f'onb-hachette-{o}-{n}': (('french',), _C31.format('French, as the page winner or as read'))
+             for o, ns in _C31_OBJECTS.items() for n in ns.split()}
+for _langs, _why, _stems in _C31_OTHER:
+    for _s in _stems.split():
+        if f'onb-hachette-{_s}' not in _C31_DECL:
+            raise SystemExit(f'cupel31 declaration: {_s} is not a clipping of the batch')
+        _C31_DECL[f'onb-hachette-{_s}'] = (_langs, _C31.format(_why))
+if len(_C31_DECL) != 471:
+    raise SystemExit(f'cupel31 declaration: {len(_C31_DECL)} clippings, not 471')
+DECLARED.update(_C31_DECL)
+DECLARED_EXACT |= set(_C31_DECL)
+# cupel32, 2026-12-14 (the editor 10:4x, on sources/cupel-batch-32/C5-PROPOSAL.md): the Jarlibroj of UEA 1920-1936
+# and 1938 and of IEL 1937, 1939, 1945 and 1946-i (Lublin KUL copies); two prefixes, each matching the batch's items only.
+_C32 = ("cupel32, C1 look 2026-12-13 (the UEA and IEL yearbooks); the page languages "
+        "ocr/runs/OCR-PAGE-LANGUAGES-2026-12-14-cupel32.md: Esperanto, at least 95% of each item's pages ({}); "
+        "the editor 2026-12-14 10:4x: sources/cupel-batch-32/C5-PROPOSAL.md, approved")
+DECLARED.update({
+    'UEA-Jarlibro-': (('esperanto',), _C32.format("18 items, UEA 1920-1936 and 1938")),
+    'iel-jarlibro-': (('esperanto',), _C32.format("4 items, IEL 1937, 1939, 1945, 1946-i")),
+})
+
+# cupel33a, 2026-12-15 (the editor 13:3x, on sources/cupel-batch-33a/C5-PROPOSAL.md): UEA's Jarlibro part I,
+# 1947-1952 and 1954-1964, and 1953 whole (Lublin KUL copies). Full-stem keys, also in DECLARED_EXACT, so that cupel 32's
+# prefix `UEA-Jarlibro-` (and its provenance) does not declare them.
+_C33A = ("cupel33a, C1 look 2026-12-15 (UEA's Jarlibro part I 1947-1964); the page languages "
+         "ocr/runs/OCR-PAGE-LANGUAGES-2026-12-15-cupel33a.md: Esperanto, at least 95% of each item's pages; "
+         "the editor 2026-12-15 13:3x: sources/cupel-batch-33a/C5-PROPOSAL.md, approved")
+_C33A_STEMS = [f'UEA-Jarlibro-{y}-I' for y in (1947, 1948, 1949, 1950, 1951, 1952, 1954, 1955, 1956, 1957, 1958,
+                                               1959, 1960, 1961, 1962, 1963, 1964)] + ['UEA-Jarlibro-1953']
+DECLARED.update({s: (('esperanto',), _C33A) for s in _C33A_STEMS})
+DECLARED_EXACT |= set(_C33A_STEMS)
+
+# cupel33b, 2026-12-20 (the editor 14:38, on sources/cupel-batch-33b/C5-PROPOSAL.md): UEA's Jarlibro
+# part II 1946-1964 and parts I and II 1965-1974 (Lublin KUL copies). Full-stem keys, also in DECLARED_EXACT, as for 33a.
+_C33B = ("cupel33b, C1 look 2026-12-19 (UEA's Jarlibro, part II 1946-1964, parts I and II 1965-1974); the page languages "
+         "ocr/runs/OCR-PAGE-LANGUAGES-2026-12-19-cupel33b.md: {}; "
+         "the editor 2026-12-20 14:38: sources/cupel-batch-33b/C5-PROPOSAL.md, approved the C5 proposal of cupel batch 33b on 2026-12-20 and had its languages declared")
+_C33B_STEMS = ([f'UEA-Jarlibro-{y}-II' for y in (1946, 1947, 1948, 1949, 1951, 1952, 1954, 1955, 1956, 1957, 1960, 1961,
+                                                1962, 1964)]
+               + [f'UEA-Jarlibro-{y}-{p}' for y in range(1965, 1975) for p in ('I', 'II')])
+_C33B_DECL = {s: (('esperanto',), _C33B.format("Esperanto, no other language on 5% of the pages")) for s in _C33B_STEMS}
+_C33B_DECL.update({
+    'UEA-Jarlibro-1950-II': (('esperanto', 'english', 'french', 'german', 'spanish'),
+                             _C33B.format("Esperanto; a nautical glossary in five languages, reading pages 30-38")),
+    'UEA-Jarlibro-1958-II': (('esperanto', 'english', 'czech', 'french'),
+                             _C33B.format("Esperanto; a cookery glossary in four languages, reading pages 107-164")),
+    'UEA-Jarlibro-1959-II': (('esperanto', 'english', 'french', 'german'),
+                             _C33B.format("Esperanto; a glossary of roads and bridges in four languages, reading pages 139-250")),
+})
+if len(_C33B_DECL) != 37:
+    raise SystemExit(f'cupel33b declaration: {len(_C33B_DECL)} items, not 37')
+DECLARED.update(_C33B_DECL)
+DECLARED_EXACT |= set(_C33B_DECL)
+# cupel34a, 2026-12-23 (the editor 18:26, on sources/cupel-batch-34/C5-PROPOSAL.md): the scans of 23 December,
+# Norvega Esperantisto, the Franca Esperantisto covers and the web's parts. Full-stem keys, also in DECLARED_EXACT.
+_C34A = ("cupel34a, C1 look 2026-12-23; the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-23-cupel34a.md; "
+         "the editor 2026-12-23 18:26: sources/cupel-batch-34/C5-PROPOSAL.md, approved the languages in the C5 proposal of cupel batch 34 on 2026-12-23")
+_C34A_DECL = {s: (('esperanto',), _C34A) for s in (
+    'stevenson-steele-galerio-de-esperantistoj-en-australio-2022',
+    'ross-esperanto-en-australio-1985',
+    'norvega-esperantisto-1910-v2-n1',
+    'norvega-esperantisto-1910-v2-n2',
+    'norvega-esperantisto-1910-v2-n3',
+    'norvega-esperantisto-1910-v2-n4',
+    'norvega-esperantisto-1910-v2-n5',
+    'norvega-esperantisto-1911-v3-n1',
+    'norvega-esperantisto-1911-v3-n2',
+    'norvega-esperantisto-1911-v3-n3-4',
+    'norvega-esperantisto-1912-v4-n1',
+    'norvega-esperantisto-1912-v4-n2',
+    'norvega-esperantisto-1912-v4-n3',
+    'norvega-esperantisto-1912-v4-n4',
+    'norvega-esperantisto-1912-v4-n5',
+    'norvega-esperantisto-1912-v4-n6',
+    'norvega-esperantisto-1913-v5-n1',
+    'norvega-esperantisto-1913-v5-n2',
+    'norvega-esperantisto-1913-v5-n3',
+    'norvega-esperantisto-1913-v5-n4',
+    'norvega-esperantisto-1913-v5-n5-6',
+    'norvega-esperantisto-1914-v6-n1',
+    'norvega-esperantisto-1914-v6-n2',
+    'norvega-esperantisto-1914-v6-n3',
+    'norvega-esperantisto-1914-v6-n4',
+    'norvega-esperantisto-1914-v6-n5-6',
+    'norvega-esperantisto-1924-n1-2.part',
+    'norvega-esperantisto-1933-n1.part',
+    'norvega-esperantisto-1935-n10.part',
+    'norvega-esperantisto-1936-n1.part',
+    'norvega-esperantisto-1936-n10.part',
+    'norvega-esperantisto-1936-n4.part',
+    'norvega-esperantisto-1941-n1.part',
+    'norvega-esperantisto-1941-n3.part',
+    'norvega-esperantisto-1941-n6.part',
+    'norvega-esperantisto-1942-n2.part',
+    'norvega-esperantisto-1947-n3.part',
+    'norvega-esperantisto-1951-n1.part',
+    'norvega-esperantisto-1952-n10.part',
+    'norvega-esperantisto-1952-n6.part',
+    'norvega-esperantisto-1953-n6.part',
+    'norvega-esperantisto-1953-n7.part',
+    'norvega-esperantisto-1955-n7.part',
+    'norvega-esperantisto-1955-n8.part',
+    'norvega-esperantisto-1956-n7.part',
+    'norvega-esperantisto-1958-n6.part',
+    'norvega-esperantisto-1961-n1.part',
+    'norvega-esperantisto-1961-n7.part',
+    'norvega-esperantisto-1961-n8.part',
+    'norvega-esperantisto-1961-n9-10.part',
+    'norvega-esperantisto-1962-n5-6.part',
+    'norvega-esperantisto-1962-n7.part',
+    'norvega-esperantisto-1962-n8.part',
+    'norvega-esperantisto-1963-n5-6.part',
+    'norvega-esperantisto-1967-n7.part',
+    'norvega-esperantisto-1968-n5-6.part',
+    'norvega-esperantisto-1969-n1.part',
+    'norvega-esperantisto-1969-n2.part',
+    'norvega-esperantisto-1970-n3.part',
+    'norvega-esperantisto-1981-n1.part',
+    'norvega-esperantisto-1984-n4.part',
+    'norvega-esperantisto-1991-n2.part',
+    'norvega-esperantisto-1991-n3.part',
+    'norvega-esperantisto-1996-n1.part',
+    'norvega-esperantisto-1996-n2.part',
+    'norvega-esperantisto-2008-n3.part',
+    'norvega-esperantisto-2011-n1.part',
+    'norvega-esperantisto-2014-n1.part',
+    'norvega-esperantisto-2014-n2.part',
+    'norvega-esperantisto-2014-n3.part',
+    'norvega-esperantisto-2014-n4.part',
+    'norvega-esperantisto-2015-n1.part',
+    'norvega-esperantisto-2015-n4.part',
+    'norvega-esperantisto-2015-n5.part',
+    'norvega-esperantisto-2017-n3.part',
+    'norvega-esperantisto-2023-n3.part',
+    'norvega-esperantisto-2024-n1.part',
+    'norvega-esperantisto-2025-n4.part',
+)}
+_C34A_DECL.update({
+    'englert-hodler-pacisma-sinteno-2020': (('esperanto', 'french'), _C34A),
+    'FrancaEsperantisto_1908_bpt6k1178873g.part': (('french', 'esperanto'), _C34A),
+    'FrancaEsperantisto_1910_bpt6k1178874w.part': (('french', 'esperanto'), _C34A),
+    'annales-societe-academique-nantes-1905-1906.part': (('french',), _C34A),
+    'richardson-shamrocks-on-the-tanana-2009': (('english',), _C34A),
+    'lloyd-esperanto-language-practically-considered-1904': (('english',), _C34A),
+    'talmey-auxiliary-language-question-1938': (('english',), _C34A),
+    'revista-de-ciencias-lima-1903-1904.part': (('spanish', 'esperanto'), _C34A),
+    'revista-instituto-estudios-alicantinos-32-1981.part': (('spanish',), _C34A),
+    'personalidad-obra-federico-villarreal.part': (('spanish',), _C34A),
+    'wallon-esperanto-stenographie-1928': (('german',), _C34A),
+    'hoen-1939-dertig-jaren-katholieke-esperanto-beweging-nederland': (('dutch',), _C34A),
+    'genealogysk-jierboek-1957.part': (('dutch',), _C34A),
+    'teosoficheskoe-obozrenie-1907-1908.part': (('russian', 'esperanto'), _C34A + '; Esperanto added on the word of the editor, to the question of 18:37: its Esperanto course (PDF 43-58, 68-82)'),
+    'tolnamegyei-kozlony-1903-02-19-p3': (('hungarian',), _C34A),
+})
+if len(_C34A_DECL) != 93:
+    raise SystemExit(f'cupel34a declaration: {len(_C34A_DECL)} items, not 93')
+DECLARED.update(_C34A_DECL)
+DECLARED_EXACT |= set(_C34A_DECL)
+# two older texts let into cupel34a's gate (off OCR-NOT-CORPUS.tsv 2026-12-23; the dowse ruled in 2026-12-22)
+_C34A2 = "cupel34a, 2026-12-23; the editor, to Miles's question of 18:36 ({})"
+DECLARED.update({
+    'hung': (('hungarian', 'ido'), _C34A2.format("the Hungarian-Ido dictionary of Csatkai and a co-author, 1932")),
+    'Lo-328demo': (('esperanto',), _C34A2.format("La Ondo de Esperanto 328, a demo issue, 2026")),
+})
+DECLARED_EXACT |= {'hung', 'Lo-328demo'}
+# cupel35, 2026-12-24: the twelve books of JEI and UEA scanned by the editor that day (the editor 14:32: the twelve in Esperanto, but
+# Langlet in Swedish and Cart in French and Esperanto), and the four texts of JEI's CD (all Esperanto by the page languages).
+_C35 = ("cupel35, C1 look 2026-12-24; the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-24-cupel35b.md; "
+        "the editor 2026-12-24 14:32: ten in Esperanto, Langlet in Swedish, Cart in French and Esperanto")
+_C35CD = "cupel35, C1 look 2026-12-24; the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-24-cupel35cd.md: 837 of 837 pages Esperanto"
+_C35_DECL = {s: (('esperanto',), _C35) for s in (
+    'ludovikito-la-franca-periodo',
+    'ludovikito-leteroj-de-sebert',
+    'ludovikito-kial-ludoviko-abdikis',
+    'ludovikito-postrikolto-de-ludovikajhoj',
+    'novobilsky-francisko-valdomiro-lorenz-2017',
+    'banet-fornalowa-antoni-grabowski',
+    'chippindale-pado-al-paradizo-2018',
+    'hoen-emile-peltier',
+    'glueck-el-la-klasika-periodo-1937',
+    'szilagyi-paulo-lengyel-1988.part',
+)}
+_C35_DECL.update({
+    'antoine-theophile-cart-1998': (('esperanto', 'french'), _C35),
+    'emanuelsson-valdemar-langlet-1999': (('swedish',), _C35),
+})
+_C35_DECL.update({s: (('esperanto',), _C35CD) for s in (
+    'ludovikito-1917-forpasis-nia-majstro',
+    'ludovikito-carlo-bourlet-kaj-la-revuo',
+    'ludovikito-dummilitaj-esperoj',
+    'ludovikito-preparado-de-la-bulonja-kongreso',
+)})
+if len(_C35_DECL) != 16:
+    raise SystemExit(f'cupel35 declaration: {len(_C35_DECL)} items, not 16')
+DECLARED.update(_C35_DECL)
+DECLARED_EXACT |= set(_C35_DECL)
+# cupel36, 2026-12-25: five journals of 1907-1914 (the editor 2026-12-25 03:04: Miles settles the languages from the pages
+# himself, all five Esperanto unless the pages say otherwise, telling him of anything odd). The pages say otherwise of two:
+# La Stelo de l' Oriento 1908 prints English beside its Esperanto, Normanda Stelo is half in French. Prefix keys: whole runs.
+_C36 = ("cupel36, C1 look 2026-12-25 and the page languages ocr/runs/OCR-PAGE-LANGUAGES-2026-12-25-cupel36.md ({}); "
+        "the editor 2026-12-25 03:04: the languages settled from the pages by Miles")
+DECLARED.update({
+    "ANNO_e2w_": (("esperanto",), _C36.format("Kuracisto: Esperanto 389 of 389")),
+    "ANNO_e3x_": (("esperanto",), _C36.format("Nova Sento: Esperanto on every page but one of 1912")),
+    "ANNO_e3y_": (("esperanto",), _C36.format("Revuo de Esperanta Psikistaro: Esperanto 52 of 54")),
+    "ANNO_e2y_": (("esperanto", "english"), _C36.format("La Stelo de l' Oriento: Esperanto 8 of 10, English 2; PDF 1-2 of 1908 in two columns, English and Esperanto")),
+    "NormandaStelo_": (("esperanto", "french"), _C36.format("Normanda Stelo: Esperanto and French each on about half the pages, both as running text")),
+})
+# cupel37, 2026-12-25: Monnerot-Dumaine, Bortz, Forster, Gutiérrez Galván, Ionesov and four numbers of Cosmoglotta. Full-stem keys,
+# also in DECLARED_EXACT.
+_C37 = ("cupel37, C1 look 2026-12-25 ({}); the editor 2026-12-25 18:12: the languages confirmed as put to him, text by text")
+_C37_DECL = {
+    "monnerot-dumaine-precis-interlinguistique-1960": (("french",), _C37.format("French on 186 of 201 pages")),
+    "bortz-revolution-within-the-revolution-2008": (("english",), _C37.format("English on 67 of 80 pages")),
+    "content-hull_10060a": (("english",), _C37.format("Forster's thesis, a typescript in English")),
+    "unam-tezo-TES01000027096": (("spanish",), _C37.format("Gutiérrez Galván's thesis, a typescript in Spanish")),
+    "ionesov_esperanto_movado_centrazia_2025": (("russian", "esperanto"), _C37.format("Russian, with Esperanto names, titles and quotations")),
+    **{f"cosmoglotta-ru-cg{n}-cg{n}": (("occidental",), _C37.format("Cosmoglotta, in Occidental")) for n in (291, 294, 295, 296)},
+}
+DECLARED.update(_C37_DECL)
+DECLARED_EXACT |= set(_C37_DECL)
+
 
 
 def declared_key(item):
@@ -1139,6 +1582,11 @@ RULED.update({k: (("esperanto",), None, "the editor 2026-10-31 13:2x: Nuva adres
               for k in ("13037E5E_iiif_1-14", "13038337_iiif_1-14", "130387FE_iiif_1-14", "130388DF_iiif_1-14")})
 RULED["progres"] = (("esperanto",), None, "the editor 2026-10-31 13:2x: Progres is Idiom Neutral; the gate's «Esperanto» is the Idiom Neutral read as Esperanto")
 RULED_EXACT = {"progres"}   # as DECLARED_EXACT: not progreso1 … progreso25
+# cupel29 C5.3 (2026-12-10, the editor): the two Russian Volapük items of cupel 26b (stems garbled on disk, kept so)
+RULED['Ð\x91Ð¸Ðº_Ð\x9eÑ\x82Ð·Ñ\x8bÐ²Ñ\x8b_Ñ\x80ÐµÑ\x84ÐµÑ\x80Ð°Ñ\x82'] = (("esperanto",), None, "the declaration holds over the gate, whose «esperanto» is read on the Latin-script OCR of a Russian text (the newer gate, OCR-GATE-2026-12-03-cupel26b-2, holding cupel 26b's items; their C1 note: «the Latin-script count reads the Cyrillic misread»); cupel29 C5.3, 2026-12-10: the editor 10:5x, to keeping Jespersen's order and striking the gate's Esperanto from these two")
+RULED_EXACT.add('Ð\x91Ð¸Ðº_Ð\x9eÑ\x82Ð·Ñ\x8bÐ²Ñ\x8b_Ñ\x80ÐµÑ\x84ÐµÑ\x80Ð°Ñ\x82')
+RULED['Ð\x9cÐµÐ¶Ð´Ñ\x83Ð½Ð°Ñ\x80Ð¾Ð´Ð½Ð°Ñ\x8f_Ð¼Ð¸Ñ\x81Ñ\x81Ð¸Ñ\x8f_Ð²Ð¾Ð»Ð°Ð¿Ñ\x8eÐºÐ°_1891'] = (("esperanto",), None, "the declaration holds over the gate, whose «esperanto» is read on the Latin-script OCR of a Russian text (the newer gate, OCR-GATE-2026-12-03-cupel26b-2, holding cupel 26b's items; their C1 note: «the Latin-script count reads the Cyrillic misread»); cupel29 C5.3, 2026-12-10: the editor 10:5x, to keeping Jespersen's order and striking the gate's Esperanto from these two")
+RULED_EXACT.add('Ð\x9cÐµÐ¶Ð´Ñ\x83Ð½Ð°Ñ\x80Ð¾Ð´Ð½Ð°Ñ\x8f_Ð¼Ð¸Ñ\x81Ñ\x81Ð¸Ñ\x8f_Ð²Ð¾Ð»Ð°Ð¿Ñ\x8eÐºÐ°_1891')
 NOT_A_LANGUAGE = re.compile(r"-(names|addresses|romanised|lacinka|show-through)$|^(not-stated|not-verifiable|latin-only|"
                             r"latin-unspecified|examples-several-languages|auxlang-.*|ipa|languages_seen)$")
 ALIAS = {"occidental-interlingue": "occidental", "russian-name": None}
@@ -1228,6 +1676,19 @@ def main():
             for x in DECLARED[hit][0]:
                 add(x, f"declared:{DECLARED[hit][1]}")
         doubt, notes = [], []
+        # A LATIN SECOND LANGUAGE FROM ANOTHER SCRIPT'S MISREADING (2026-12-17, CU20; the cupel runbook's «Before C0» step 3,
+        # «Not built yet», the editor 2026-11-21: such a row refused at the stop until a guard is built). The gate scores
+        # the item's Latin-script text, which on a page with Japanese, Georgian or Armenian blocks holds the Esperanto
+        # model's reading of those blocks as Latin junk (Japana Esperantisto 1915.01: «polish», density 2.07). On an item
+        # with such blocks (tools/ocr_second_scripts.py), a Latin-script second language whose only evidence is the gate
+        # is not credited; a look, a declaration or a ruling still credits it. The main language is not touched.
+        blk = sorted(set().union(*SS.pages(os.path.join(R_ROOT, item)).values())) if os.path.isdir(os.path.join(R_ROOT, item)) else []
+        if blk:
+            for lang in [x for x in L if x != r["primary"] and SCRIPT_OF.get(x.rstrip("?"), "latin") == "latin"
+                         and all(e == "gate" for e in L[x])]:
+                L.pop(lang)
+                notes.append(f"«{lang}» from the gate alone not credited: the item has {', '.join(blk)} blocks, whose "
+                             f"Latin misreading the gate scores (CU20)")
         cyr, lex = n(r, "auth_cyrillic"), n(r, "rus_lex_pages")
         cw, rw, bg, uk = (n(r, k) for k in ("auth_cyr_words", "auth_ru_letter_words", "auth_bg_words", "auth_uk_words"))
         cited = cw < CITED   # a few Cyrillic names or titles in an otherwise Latin text

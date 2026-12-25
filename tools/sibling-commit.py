@@ -209,7 +209,9 @@ def main():
             sha = git("hash-object", "-w", "--stdin", inp=text).strip()
             mode = (git("ls-files", "-s", "--", p).split() or ["100644"])[0]
             git("update-index", "--add", "--cacheinfo", f"{mode},{sha},{p}")
-        staged = set(git("diff", "--cached", "--name-only", "-z").split("\0")) - {""}
+        # --no-renames (Ezri, 2026-12-09 23:2x): a «gone» file beside a new one of like text (a list superseded by its
+        # r2) was reported as a rename, its old name hidden, and the check refused the commit as «missing» the deletion
+        staged = set(git("diff", "--cached", "--name-only", "--no-renames", "-z").split("\0")) - {""}
         if staged != want:
             raise RuntimeError(f"staged set differs: not wanted {sorted(staged - want)[:5]}, missing {sorted(want - staged)[:5]}")
     except (subprocess.CalledProcessError, RuntimeError) as e:

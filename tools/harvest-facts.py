@@ -36,6 +36,13 @@ tested against BEFORE six agents produce six files in the wrong shape.
 """
 import os, re, sys, glob, csv, json, subprocess, unicodedata, hashlib, pickle, difflib
 from collections import defaultdict, Counter
+# --help STARTED A REAL HARVEST (2026-12-23, Ezri at 16:30; the editor 16:3x): no option was refused, so an unknown one
+# ran the whole tool. Now it prints the usage and the options and stops here, before anything is read, locked or written
+if __name__ == "__main__" and {"--help", "-h", "help"} & set(sys.argv[1:]):
+    print(__doc__.split("THE CONTRACT")[0].strip())
+    print("\nOptions named in the code (no option at all = A REAL HARVEST):\n  " + "\n  ".join(sorted(set(re.findall(
+        r"[\"'](--[a-z][a-z0-9-]+)[\"']", open(os.path.abspath(__file__), encoding="utf-8").read())) - {"--help"})))
+    sys.exit(0)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import date_vocab                # the date field's vocabulary and its EDTF (2026-10-12)
 import factline as FL           # a fact line's fields; triggers kept out of the source's words (2026-10-28)
@@ -714,13 +721,215 @@ REASSIGN["BOROVKO"] = [
     ("CHAJKOVSKAJA", r"A\. Ju\. (?:Ĉajkovskaja|Borovko)\b|^S-ino Borovko estas la estinta fraŭlino"
                      r"|^En «La Esperantisto» aperis la rakonto de Antonina Ĉajkovskaja|^Antonina Ĉajkovskaja naskis al Nikolao Borovko"
                      r"|^Post la morto de Nikolao Borovko Antonina restis")]
+# THE CARD'S DAVIDOV AND BERTHELOT CLEAR OF THEIR NAMESAKES (2026-12-15 14:1x, Ezri; the editor 14:0x: confirmed the
+# standing policy that people with biographies get clean profiles, and that persons who could be confused with them
+# are moved to separate profiles): round 3's split rows
+# (dowse/fold_round3_2026_12_15.py) mark the namesakes' lines by qualifier; by qualifier only, as MUDIE's kin, they move to
+# profiles of their own, every bare line staying the card's man's. DAVIDOV: the card's man is Jonko of Silistra (later
+# Varna); Georgo K. Davidov of Saratov, the Armenian bibliographer (b. 1879 Armavir), with his family's firm «(Fratoj)»,
+# goes to GEORGO DAVIDOV. BERTHELOT: the card's man is Paul; Marcelin the chemist, his son Daniel the physicist, R. of the
+# Belgian Academy, Jules of Paris go to their own. Copies follow (COPY_REASSIGN)
+# WIDENED 2026-12-21 14:1x (Ezri; the editor 14:09): the qualifier rule above left 240 of
+# Georgo's bare lines («G. Davidov», the library, the catalogue, Saratov, the Budapest booklets) and other namesakes in the
+# card's profile, and Jonko's re-smelt of 2026-12-21s wrote both men into one biography. Now a line STAYS DAVIDOV only
+# where its own words place it with Jonko (his forenames and their misprints, J. or I. Davidov, Silistra, Bulgaria, the
+# Bucharest league, the billiard game, Rondiranto, his translations); the named namesakes go to their own heads; Georgo's
+# words send a line to GEORGO DAVIDOV; every other bare line goes to DAVIDOV-NECERTA (no brackets: a bracket in a head reads as a qualifier), to be read, never to the card's
+# man by default. Tested on profiles/davidov.md (566 lines): 222 stay, 268 Georgo, 61 uncertain, 15 to six namesakes
+# (scratchpad owed-tools/davidov-rules.py).
+REASSIGN["DAVIDOV"] = [
+    # the series line (esperanto-bulgarien PDF 170, l. 9692): Georg the subject, Ionko's pamphlet its object; first, since
+    # «Ionko» and «Silistra» would keep it with Jonko (the editor 2026-12-21 15:48: ruled that it be frozen for now
+    # and that the move be scheduled for after the smelt; written 17:2x, after Jonko's smelt 2026-12-21t closed)
+    ('GEORGO DAVIDOV', '^(?:\\*\\*\\([^)]*\\)\\*\\* )?Georg Davidov eldonis la serion Esperanta Biblioteko'),
+    ('V. DAVIDOV', '\\bV\\. Davidov|Vladimir Savvi'),
+    ('F-INO M. DAVIDOV', 'Fraŭlino M\\. Davidov'),
+    ('M. DAVIDOV', '\\bM\\. Davidov estas agento'),
+    ('P. DAVIDOV', '\\bP\\. Davidov'),
+    ('G. A. DAVIDOV', '\\bG\\. A\\. Davidov'),
+    ('A. DAVIDOV', '\\bA\\. Davidov'),
+    ('DRAGAN DAVIDOFF', 'Dragan Davidoff'),
+    ('DAVIDOV-MOSKVA-INSTRUISTO', '^\\*\\*\\(Moskvo, instruisto\\)\\*\\*'),
+    ('GEORGO DAVIDOV', '^\\*\\*\\((?:Georgo|Georg|G\\. K\\.|Fratoj)\\b'),
+    ('GEORGO DAVIDOV', '^(?!.*(?:Jonko|JONK|Ionko|Йонко|Ĵonko|Ĵoŝko|Ĵoko|Konko|Jonco|Tonĉo Davidof|Janko Davidof|Silistr|Силистр|\\b[JI]\\. ?Davido(?:ff|v)\\b|[Bb]ulgar|Bukare[sŝ]t|Bukure[sŝ]t|Rondiranto|Ore[sŝ]kov|bilard|Atanasov|Komerca Esperantista Ligo|Balkana [Dd]uoninsulo|Kontenta homo|Nuntempaj pensoj|Kuntempaj pensoj)).*(?:\\bGeorg|Георги|\\bG\\. ?K\\.|\\bG\\. Davido[vw]|\\bDavidov,? G\\.|\\bĜ\\. Davidov|\\bDavidow\\b|[Bb]ibliotek|[Kk]atalog|[Cc]atalog|[Ll]ibrary|Saratov|Саратов|Armavir|Wolfenbüttel|Guelpherbyt|Volga Stelo|[Tt]itolar|statistik|bibliograf|kolekt|arĥiv|Pulo|«Sago»|Okultismo|glumark|[Ss]igelmark|Siegelmark|kaŭkaz|esperantan presaĵon|nomaro de esperantaj gazetoj|liston de la nun aperantaj|Davidov, ruso|rusa Esperanto-literaturo|rusan traduk|Jukagir|Persaj [Ss]kizoj|Ĉerkes|Cerkes|Ajcatur|Universala Biblioteko|Fratoj|fratoj Davidov)'),
+    ('DAVIDOV-NECERTA', '^(?!.*(?:Jonko|JONK|Ionko|Йонко|Ĵonko|Ĵoŝko|Ĵoko|Konko|Jonco|Tonĉo Davidof|Janko Davidof|Silistr|Силистр|\\b[JI]\\. ?Davido(?:ff|v)\\b|[Bb]ulgar|Bukare[sŝ]t|Bukure[sŝ]t|Rondiranto|Ore[sŝ]kov|bilard|Atanasov|Komerca Esperantista Ligo|Balkana [Dd]uoninsulo|Kontenta homo|Nuntempaj pensoj|Kuntempaj pensoj))'),
+]
+REASSIGN["BERTHELOT"] = [
+    ("MARCELIN BERTHELOT", r"^\*\*\((?:Marcelin|Marcellin)\b"),
+    ("DANIEL BERTHELOT", r"^\*\*\(Daniel\b"),
+    ("R. BERTHELOT", r"^\*\*\(R\., Bruselo\)"),
+    ("JULES BERTHELOT", r"^\*\*\(Jules\b")]
+# JULES GROSJEAN OF TOURS OUT OF GROSJEAN-MAUPIN (2026-12-18 14:4x, Ezri; the editor 14:4x: agreed, and added that
+# every fold of the name Grosjean must therefore be limited in scope): Jules (J. J.) Grosjean, librarian of Tours and president of its group, has his
+# own profile (GROSJEAN, ~150 lines); four lines filed under GROSJEAN-MAUPIN with the qualifier «S-ro Grosjean, Amboise /
+# Tours» (the 1907 Amboise lecture, the 1914 Loire excursion from his Tours address) are his. By that qualifier only.
+# Tested on every GROSJEAN-MAUPIN line of by-source (scratch q_grosjean_test.py): 4 move, 2,213 stay
+REASSIGN["GROSJEAN-MAUPIN"] = [("GROSJEAN", r"^\*\*\(S-ro Grosjean, (?:Amboise|Tours)\)\*\*")]
+# ONE MISPRINT, ONE OCR FORM, ONE FATHER (2026-12-20, Ezri, b4's landing; the rulings A245, A273 and D1068 asked for filing
+# keys, narrowed to the lines themselves because the names have other bearers): «Fr. Baren» in Dana Esperantisto's contents
+# list is Frédéric Baruel (BAREN is also Krišjānis of Mitau and Evald of Moscow); «Dr Maŭro Rues» is Seynaeve (RUES is also
+# a merchant of Agen); Eugène Montrosier, art critic and gérant of Tra la Mondo, is the father of Auguste Capé, whose pen
+# name the bare MONTROSIER is. Lines that call him a father stay with the son. Tested on every line of by-source (scratch
+# reassign_test.py): 1 of 25, 1 of 6 and 29 of 1,864 move
+REASSIGN["BAREN"] = [("BARUEL", r"^Fr\. Baren faris memoran paroladon pri Frederik de Skeel-Giörling\b")]
+# THE TWO MORAVIANS OUT OF POLJANSKIJ (2026-12-20, Ezri, B338): Sergej Poljanskij of Ĥabarovsk and Petrozavodsk is also written
+# Polanski(j); Eugen René de Polanski (Valašské Meziříčí, Prostějov) and Frantiŝek Polanskij, student of Brno, are not he.
+# Tested on every line of by-source (scratch polj_land.py): 6 and 5 move
+# (2026-12-21, tier B's after-harvest sort, the editor: the copy of OTTO's line from the 1914 Paris congress's table by
+# country, the Austrian Empire, is Dr E. R. Polanski's of Prostějov; POLJANSKIJ joins COPY_REASSIGN for it)
+REASSIGN["POLJANSKIJ"] = [("EUGEN RENÉ DE POLANSKI", r"\b(?:Eug[eè]ne?|Eugen) Ren[eé] de Polanski\b|\bE\. R\. Polanski\b"
+                                                     r"|^La laŭlanda tabelo de la kongresanoj daŭrigas sub la Aŭstria Imperio\b"),
+                          ("FRANTIŜEK POLANSKIJ", r"Frantiŝek\)? Polanskij\b|^Polanskij decidis (?:por ĉiam forlasi Idon|okupi sin nur per Esperanto)"),
+                          # (2026-12-21 20:1x, the editor: N. M. Poljanskij of Rjazan gubernio, at the Vegetarian
+                          # congress in Moscow 1913, a copy from NIŜĈENKOV, is not Sergej F.)
+                          ("N. M. POLJANSKIJ", r"\bN\. M\. Poljanskij\b")]
+REASSIGN["RUES"] = [("SEYNAEVE", r"\bDr Maŭro Rues\b")]
+REASSIGN["CAPÉ"] = [("EUGÈNE MONTROSIER", r"^(?!.*\bpatro\b)(?:\*\*\(Eug[eèé]ne\)\*\* (?:Eug[eèé]ne )?|Eug[eèé]n(?:e|io) )Montrosier\b")]
+# TIER B'S AFTER-HARVEST SORTS (2026-12-21, Ezri; the editor): Math. Nötzli, publisher of the Esperanto- and Ido-Verlag,
+# Langstrasse 211, and Marie Noetzli of Oerlikon, out of Albert's NOETZLI (a line of Albert's that only names Math. as his
+# publisher stays his); Izoro Jozefo Polgár (Izoro, «I. Polgar», «J. Polgar» of the Centra Presejo after Viktor's death in 1932)
+# out of Viktoro's POLGÁR (a line naming both brothers stays). Tested on every line of the three profiles (scratch
+# sort-after-harvest-test.py): 17 and 5 of 1,923 move; 25 of 705
+REASSIGN["NOETZLI"] = [("MATH. NOETZLI", r"^(?:\*\*\([^)]*\)\*\* )?(?:Math?|Marx|Mara|Maru|Mars)\. (?i:N(?:ö|o|oe|œ|e|ü)?tzli)\b"
+                                         r"|^(?:la|La) (?:eldonejo|Esperanto-Verlag) de Math\. N"),
+                       ("MARIE NOETZLI", r"^(?:\*\*\([^)]*\)\*\* )?Marie No|^(?!.*\bAlbert\b).*\bMarie No[eë]?tzli\b")]
+REASSIGN["POLGÁR"] = [("IZORO JOZEFO POLGÁR", r"^(?!.*\bVi[ck]tor)(?:\*\*\([^)]*\)\*\* )?.*?(?:\bIzoro\b|\b[IJ]\. ?Polg)|^La frato de Izoro Polg")]
+# THE NAMESAKES OF THE BIOS REVIEW (2026-12-21 20:4x, Ezri; smelt runbook step 3c, the editor 20:3x; the
+# quoted words from Miles 20:43; the hand lines in profiles/by-source/namesakes-bios-review-2026-12-21.md). GUILLAUME: the card's
+# man is Charles-Édouard of Sèvres. Édouard (1881–1959) of Bern, his cousin, has the Esperantido lines (the Fundamento of 1919,
+# the Brussels congress of 1920 in Lingvo Internacia «1914» no. 7, the Akademio, the Bern group; the editor 20:3x stated that Charles
+# had not been in Bern); a line qualified for Charles-Édouard never moves (his father was also Édouard). F-ino Anna Guilliaume of
+# Brussels goes to GUILLIAUME; the Lyon observatory's Guillaume to his own head; Progreso's 1913 Idist list to GUILLAUME-NECERTA,
+# to be read. SCHRÖDER: Harald of Læsø (1903–1905) out of Johann's. Tested on today's profiles (scratch
+# owed-tools/namesake-rules-test.py): GUILLAUME 1 + 15 + 7 + 1 of 1,471 move; SCHRÖDER 6 of 2,003
+REASSIGN["GUILLAUME"] = [
+    ("GUILLAUME-NECERTA", r"^(?:\*\*\([^)]*\)\*\* )?(?:Guillaume, Blaise, Jamin, D-ro Neuens|F-ino Guillaume estas sekretario de la nove fondita Ido-grupo en Bourges)"),   # (20:59, Miles: Bourges, nothing ties it to Brussels)
+    ("ÉDOUARD GUILLAUME", r"^(?!\*\*\((?:Ch\.|Charles))(?:\*\*\((?:Édouard|Edouard|Eduard|Esperantido)\b[^)]*\)\*\*|.*Esperantid"
+                          r"|.*(?<![\w-])(?<!Charles )(?<!Ch\. )(?:Édouard|Edouard|Eduard) Guillaume\b)"),
+    ("GUILLIAUME", r"^\*\*\((?:A\.|Anna)\)\*\*|\bAnna Guil|Guilliaume|\bF-ino A\. Guil|\bA\. Guillaume\b.*\b(?:Pioniro|Brusel)"
+                   r"|\bf-ino Guillaume kaj multaj aliaj belgaj pioniroj de Ido\b"),   # (20:59, Miles: her biography names her among them, 1954)
+    ("GUILLAUME-LYON", r"^\*\*\(Lyon\)\*\*|Observatorio de Lyon")]
+REASSIGN["SCHRÖDER"] = [("HARALD SCHRÖDER", r"^\*\*\(Harald\)\*\*|\bHarald Schr")]
+# RENARD: «M. Renard» (Monsieur) who sent S. Ségny's name to the Adresaro of 1893 (series 16, France, Reims) is not the card's
+# Théodore of Geneva, 16 then (Miles 20:57, the editor 21:1x): to RENARD-NECERTA, to be read
+REASSIGN["RENARD"] = [("RENARD-NECERTA", r"^(?:\*\*\([^)]*\)\*\* )?M\. Renard sendis al la Adresaro de Zamenhof la nomon de S\. Ségny\b")]
+# ELVIN (2026-12-22 09:0x, the editor, to Ezri's 04:05 reading of Garak's p33a): the head stays Herbert
+# Lionel Elvin (1905–2005; the Irving translation 1924, UEA's Honorary Patrons' Committee 1963–1964). H. H. Elvin, general
+# secretary of the National Union of Clerks, London, and his union's journey of 1912, to H. H. ELVIN; «I. Elvin» (И. Эльвин),
+# the Soviet worker-correspondent of 1929–1930, to I. ELVIN. The Southend line of 1922 («S-o Elvin») stays, not tied to
+# either. The hand lines: profiles/by-source/namesakes-elvin-2026-12-22.md
+REASSIGN["ELVIN"] = [("H. H. ELVIN", r"^(?:\*\*\([^)]*\)\*\* )?(?:.*\bH\. ?H\. Elvin\b|.*\bNational Union of Clerks\b"
+                                    r"|S-ro Elvin aranĝas por sia sindikato\b)"),
+                     ("I. ELVIN", r"\bI\. Elvin\b|Против халтуры|Эльвин")]
+# SCHAFER (2026-12-22 10:3x; the editor asked Miles that every card profile be sifted for namesakes, the split rules Ezri's;
+# Miles's sift profiles/sift/schafer-sift-return-2026-12-22-a.md and -b.md, 10:34): the head stays Louisa Frederica Adela
+# Schafer of London (1865–1952). Out: A. (or H.) Schäfer, teacher in Grünwald, president of «Izermontaro» in Gablonz
+# (1909–1910); Bishop D. Schäfer, apostolic vicar (Dresden congress, 1908); Otto Schäfer, baker, UEA vice-delegate in
+# Schaiba (1932–1933); P. (Paul) Schäfer of Dresden-Löbtau and Briesnitz (1910–1915); Margarete Schäfer of Dresden (puzzles,
+# 1912–1913); Karl Schäfer of Schönlinde (1913); Käthe Schäfer of Königsberg (the group's board 1910 ◊? the same «S-ino»,
+# Bern 1913); the «fraŭlino» of Königsberg in Paris (1911); S-ro Schäfer of Eckernförde (1913–1914); Kurt Schäfer, soldier
+# (1915–1916); E. Schäfer of Danzig, soldier (1914); Johanna Schäfer of Dresden (1910); the Volapükists of Kausch's list
+# (1901). L547, «S-ino Schäfer» in Paris beside Devjatnin (1912-05), stays with Adela, uncertain (Miles 10:36: fine).
+# Tested on today's profile against the sift (scratch owed-tools/schafer-rule-test.py)
+REASSIGN["SCHAFER"] = [
+    ("A. SCHÄFER", r"^\*\*\(A\.(?:, Grünwald)?\)\*\*|Grünwald|Izermontaro"),
+    ("D. SCHÄFER", r"^\*\*\(episkopo\)\*\*|\b[Ee]piskopo\b.*Sch[äa]fer|Sch[äa]fer.*\bapostola vikar"),
+    ("OTTO SCHÄFER", r"\bOtto Sch[äa]fer\b"),
+    ("P. SCHÄFER", r"^\*\*\((?:P\.|Paul)\)\*\*|\bP\. Sch[äa]fer\b|\bPaul Sch[äa]fer\b"),
+    ("MARGARETE SCHÄFER", r"^\*\*\(Margarete\)\*\*|\bMargareth?e Sch[äa]fer\b"),
+    ("KARL SCHÄFER", r"^\*\*\(Karl\)\*\*|\bKarlo? Sch[äa]fer\b|\bK\. Sch[äa]fer\b.*premi"),
+    ("KÄTHE SCHÄFER", r"\bKäthe Sch[äa]fer\b|^\*\*\(S-ino\)\*\* .*Königsberg"),
+    ("SCHÄFER-KÖNIGSBERG", r"^Fraŭlino Schafer.*Königsberg"),
+    ("SCHÄFER-ECKERNFÖRDE", r"^\*\*\(Eckernförde\)\*\*|Eckernförde"),
+    ("KURT SCHÄFER", r"^\*\*\(Kurt\)\*\*|\bKurt Sch[äa]fer\b"),
+    ("E. SCHÄFER", r"^\*\*\(E\.\)\*\* .*Danzig"),
+    ("JOHANNA SCHÄFER", r"^\*\*\(Johanna\)\*\*|\bJohanna Sch[äa]fer\b"),
+    ("SCHÄFER-VOLAPUKISTOJ", r"listo de volapukistoj de Kausch")]
+# ZAKRZEWSKI, WIDENED (2026-12-22, Ezri, on Miles's smelt/zakrzewski/ALEKSANDRO-REKEY-2026-12-22.tsv and
+# ALEKSANDRO-SMOLENSK-2026-12-22.md): the lines that print only «Zakrzewski», «A.» or «Al.», or Künzli's mistaken «Adam»,
+# but tell what Lingvo Internacia signs «Aleksandro Zakrĵevski, Smolensk»: Smolensk and Arĥangelsk 1896-1901, the
+# photographers' booklet and the recipes of 1904, the letters on Tygodnik, on the propaganda booklet and on the agents, the
+# prose translations; Ekaterinodar 1909 and Stavropol 1913 (Aleksandro-Antono, excise officer; Oficiala Jarlibro 1914).
+# Each by its own wording, not by a place alone. Künzli's years for «Alexander» (1856-1921) are Adam's, and stay with him
+REASSIGN["ZAKRZEWSKI"] += [("ZAKRJEVSKI",
+    r"\bAl\. Zakrzewski\b|\bA\. K\. Zakrzewski\b|\bA\. Z\. verkis la priskribon de la urbo Smolensk"
+    r"|\bAlexander Zakrzewski estis (?:la estro de la esperanta movado de Smolensko|polo)\b"
+    r"|Zakrzewski (?:kun kelkaj samideanoj fondis la Smolenskan|forvojaĝis al Arĥangelsk|daŭrigis sian esperantan agadon en Arĥangelsk"
+    r"|revenis al Smolensko|loĝis en Smolensko|foriris el Arĥangelsk|estis la pola prezidanto de la Arĥangelska"
+    r"|intencis eldoni Esperanto-gazeton|estas sekretario de la Esperanta Grupo de Ekaterinodar)"
+    r"|Zakrzewski, loĝanta en Arĥangelsk|Antonio Zakrzewski mortis en Smolensk|^A\. Zakrĵevskij en Ekaterinodar"
+    r"|en la nordo de Rusujo|por la komencantaj fotografistoj|fotografaj receptoj|Receptoj fotografaj|amatoroj de fotografio"
+    r"|\bTygodnik\b.*(?:profanacio|ne konas Esperanton)|baldaŭ eldonos propagandan broŝuron|mankas al li mono por eldoni la broŝuron"
+    r"|al la agentoj de la lingvo|pri la agentoj de Esperanto|rifuzas esti estro de la agentoj|«Pola literaturo en Svedujo»")]
+# Antonio Zakrjevski, Aleksandro's cousin and helping agent, died in Smolensk in November 1897 (Miles, 2026-12-22 15:08): his
+# lines stood under ZAKRJEVSKI with the qualifier «(Antonio)», which Aleksandro-Antono's own lines of 1909 and 1913 bear too
+REASSIGN["ZAKRJEVSKI"] += [("ANTONIO ZAKRJEVSKI", r"^\*\*\(Antonio\)\*\* .*(?:\bkuzo\b|mortintan Antonio Zakrjevski)")]
 # THE COPIES FOLLOW THE SPLIT, FOR THESE THREE ONLY (the same harvest: another person's line naming «kun: BLANJEAN» was
 # copied to the bare head, and no longer met the moved original at its place, so the copy came in beside it: 299 copies in
 # blanjean.md, 443 in rousseau.md, 718 in de-menil.md). The copy's own qualifier and fact are read by the same rows. The
 # older keys (ZAKRZEWSKI, KELLERMAN, SCHNEEBERGER) are left as they were: their copies stay under the head they name
-COPY_REASSIGN = {"BLANJEAN", "ROUSSEAU", "DE MÉNIL", "DE MENIL", "MUDIE"}   # MUDIE 2026-12-07, his kin's copies
+COPY_REASSIGN = {"BLANJEAN", "ROUSSEAU", "DE MÉNIL", "DE MENIL", "MUDIE",   # MUDIE 2026-12-07, his kin's copies
+                 "DAVIDOV", "BERTHELOT",                                    # 2026-12-15, round 3's splits
+                 "NOETZLI", "POLGÁR", "POLJANSKIJ",                         # 2026-12-21, tier B's after-harvest sorts
+                 "GUILLAUME", "SCHRÖDER",                                   # 2026-12-21, the bios review's namesakes
+                 "ELVIN",                                                   # 2026-12-22, I. Elvin's copy from KALAŜNIKOV
+                 "SCHAFER",                                                 # 2026-12-22, the card sift's first
+                 "ZAKRZEWSKI"}                                              # 2026-12-22, Aleksandro's copies from the 1912 lists
 REASSIGNED = []
-# THE FACT KEYS' NEW SOURCES (2026-11-13; the editor: he asked, hoping the answer was yes, whether later occurrences of the same OCR error are checked as they arrive in case they are other people, the editor said yes, go ahead): a «fact key» row of the names register refiles every line of its NAME in any
+# THE CARD PERSONS' NAMESAKES, LINE BY LINE (2026-12-22, Ezri; the editor: every card profile sifted for namesakes): the table
+# profiles/NAMESAKE-LINES.tsv, made by tools/namesake-lines.py from Miles's lists (profiles/sift/), names a line by its head, its
+# by-source file, its locator and its claim, and gives the bearer it belongs to. It acts where no REASSIGN rule does, on the lines
+# read and on the copies; a line reworded since is left unmatched, never wrongly matched, and counted at the end
+# (2026-12-24, Ezri: beside it profiles/NAMESAKE-LINES-HAND.tsv, lines read against the page by hand; it outranks a rule that only
+# says «uncertain» («…-NECERTA»): by_eye(). And a row whose «l. K» has moved with a renewed page text is found by file, page and claim)
+def _namesake_table():
+    t = {}
+    for n in ("NAMESAKE-LINES.tsv", "NAMESAKE-LINES-HAND.tsv"):
+        p = os.path.join(REPO, "published", "heterophony-resources", "geniza", "profiles", n)
+        if not os.path.exists(p): continue
+        for l in open(p, encoding="utf-8"):
+            c = l.rstrip("\n").split("\t")
+            if len(c) >= 5 and not l.startswith("#") and c[0] != "head": t[(slug(c[0]), c[2], c[3], _nl_claim(c[4]))] = c[1]
+    return t
+def _nl_noline(src): return re.sub(r", l\. ?\d+(?:[-–]\d+)?$", "", src.strip())
+def _nl_claim(x): return re.sub(r"\W+", " ", re.sub(r"^\*\*\([^)]*\)\*\*\s*", "", x)).strip().lower()
+def _nl_bare(fact):
+    """The claim without its anchor: a fact as parsed ends with the quotation («…»), which the profile prints as a field."""
+    f = fact.rstrip(); d = 0
+    if not f.endswith("»"): return f
+    for i in range(len(f) - 1, -1, -1):
+        d += (f[i] == "»") - (f[i] == "«")
+        if d == 0: return f[:i].rstrip() or f
+    return f
+NAMESAKE_LINES, NAMESAKE_USED = None, set()
+def namesake_targets(head):
+    """The bearers the table gives lines of this head."""
+    global NAMESAKE_LINES, _NL_BY
+    if NAMESAKE_LINES is None: NAMESAKE_LINES = _namesake_table()
+    if _NL_BY is None:
+        _NL_BY = defaultdict(set)
+        for (h, *_), t in NAMESAKE_LINES.items(): _NL_BY[h].add(t)
+    return _NL_BY.get(slug(head), ())
+_NL_BY = None
+def namesake_of(who, frm, src, fact):
+    """The bearer the table gives a line filed under «who», or None."""
+    global NAMESAKE_LINES, _NL_LOOSE
+    if NAMESAKE_LINES is None: NAMESAKE_LINES = _namesake_table()
+    if _NL_LOOSE is None:
+        _NL_LOOSE = defaultdict(list)
+        for x in NAMESAKE_LINES: _NL_LOOSE[(x[0], x[1], _nl_noline(x[2]), x[3])].append(x)
+    k = (slug(who), frm, src, _nl_claim(_nl_bare(fact))); t = NAMESAKE_LINES.get(k)
+    if not t:          # its line number moved: the same file, page and claim, if they name one bearer only
+        ks = _NL_LOOSE.get((k[0], frm, _nl_noline(src), k[3]), [])
+        if len({NAMESAKE_LINES[x] for x in ks}) == 1: k = ks[0]; t = NAMESAKE_LINES[k]
+    if t: NAMESAKE_USED.add(k)
+    return t
+_NL_LOOSE = None
+def by_eye(target, who, frm, src, fact):
+    """The bearer a rule names; where the rule only says «uncertain», the table's, if a line was read by hand."""
+    return (namesake_of(who, frm, src, fact) or target) if target.endswith("-NECERTA") else target
+# THE FACT KEYS' NEW SOURCES (2026-11-13; the editor: asked whether later instances of the same OCR error are checked,
+# as they arrive, in case they are other people, approved): a «fact key» row of the names register refiles every line of its NAME in any
 # file, silently; each refiling is kept here, (NAME as written, NAME filed under, file), and a file a NAME was not refiled
 # from before is listed for a look (fact_key_report), the same garble perhaps another person
 FACT_KEY_USES = set()
@@ -843,8 +1052,27 @@ def canon(who):
     """Canonical display name. Explicit table only — no fuzzy joining, ever."""
     return ALIASES.get(who.strip().upper(), who.strip())
 
+# A NAME IN CYRILLIC (the empty-slug fault, 2026-12-19, Garak; the editor 13:4x): the slug keeps a-z
+# and 0-9 only, so every NAME written wholly in Cyrillic slugged to «», and all of them (26 NAMEs, 81 lines: КЛЕМ,
+# ПЕРЕЛЬШТЕЙН, the «Л. Л.» of La Sago …) were merged into one profile, profiles/.md, which `--check` then refused. Its
+# letters are now spelt as the movement spelt Russian names in Esperanto (as tools/jarlibro-members.py translit(), the
+# Tutmonda's «Ŝirjaev», «Evstifejev»), so КЛЕМ is filed with KLEM, ПЕРЕЛЬШТЕЙН with PERELŜTEJN, as the merge of
+# spellings by slug does. No NAME mixed Cyrillic and Latin when built, so no other slug changed.
+_CYR_EO = dict(zip("абвгдезиклмнопрстуфцыэ", "abvgdeziklmnoprstufcie"), ж="ĵ", й="j", х="ĥ", ч="ĉ", ш="ŝ", щ="ŝĉ", ъ="",
+               ь="", ё="jo", ю="ju", я="ja", і="i", ѣ="e", ѳ="f", ѵ="i", є="je", ї="ji", ґ="g", ў="ŭ")
+_CYRX = re.compile(r"[Ѐ-ӿ]")
+def _cyr_eo(s):
+    out = []
+    for i, ch in enumerate(s):
+        lo = ch.lower(); t = _CYR_EO.get(lo, ch)
+        if lo == "е" and i and s[i - 1].lower() in "аеиоуыэюяё": t = "je"       # «Евстифеев» Evstifejev
+        if lo == "ь" and i + 1 < len(s) and s[i + 1].lower() in "еи": t = "j"    # «Васильевич» Vasiljeviĉ
+        out.append(t)
+    return "".join(out)
+
 def slug(who):
-    """Filename stem: diacritics folded, so SÉBERT and SEBERT cannot land in two files."""
+    """Filename stem: diacritics folded, so SÉBERT and SEBERT cannot land in two files; Cyrillic transliterated."""
+    if _CYRX.search(who): who = _cyr_eo(who)
     flat = "".join(c for c in unicodedata.normalize("NFD", who.lower())
                    if unicodedata.category(c) != "Mn")
     s = re.sub(r"[^a-z0-9]+", "-", flat).strip("-")
@@ -961,7 +1189,10 @@ def form_repair(line):
     if m0:
         line = line[:m0.start(1)] + "[?]" + line[m0.end(1):]
         line = line[:-1] + f"; {m0.group(1)})" if line.rstrip().endswith(")") else line.rstrip() + f" ({m0.group(1)})"
-    m = re.search(r" · ((?:\[[^\]]*\])+) · ([✅📣📄])", line)
+    # no field break inside the bracket (build debt, Ezri's of 2026-12-19, taken by Garak: a claim opening with the OCR's «[»,
+    # «[pA HORNUNG estas vicdelegito …», was matched from its «[» to the themes' «]», and claim, anchor and locator became
+    # one note in the voice: 182 return lines held back)
+    m = re.search(r" · ((?:\[(?:(?! · )[^\]])*\])+) · ([✅📣📄])", line)
     if m:
         tags = re.findall(r"\[([^\]]*)\]", m.group(1))
         notes = [t for t in tags if not re.fullmatch(r"\?|[A-Z][A-Z0-9]{0,5}", t.strip())]
@@ -973,7 +1204,7 @@ def form_repair(line):
     # FIELDS RUN TOGETHER OR DOUBLED (the 30 issues, 2026-10-17): the themes and the voice in one field («[?] 📣»);
     # an empty field more than the form has («fact ·  · anchor»: eight fields with one empty; an empty anchor in seven
     # is a missing anchor, left for the check); «(sen presa numero)» for «(prese sen numero)»
-    line = re.sub(r" · ((?:\[[^\]]*\])+) ([✅📣📄⚠❓])", r" · \1 · \2", line, count=1)
+    line = re.sub(r" · ((?:\[(?:(?! · )[^\]])*\])+) ([✅📣📄⚠❓])", r" · \1 · \2", line, count=1)
     ps0 = line.split(" · ")
     if len(ps0) == 8 and sum(1 for p in ps0[1:-1] if not p.strip()) == 1:
         line = " · ".join(p for i, p in enumerate(ps0) if i == 0 or i == len(ps0) - 1 or p.strip())
@@ -1052,6 +1283,24 @@ def date_in_words(d):
     """(the vocabulary's form, [notes]) for a date written in words, or (None, []) to leave it."""
     mo = "(" + "|".join(MONTHS) + ")"
     yr = r"(\[)?(1[6-9]\d\d|20\d\d)\]?"
+    # «19-A DE OKTOBRO 1900» (2026-12-24, Ezri, cupel 34a's Hodler: 107 dates outside the vocabulary): the ordinal day is read as
+    # the plain one, «19 oktobro 1900»; a date in words after «ĝis», «post», «antaŭ», «ekde» is turned with its word before it, and
+    # «A ĝis B» in words or years, which the reader wrote as lasting, into «de A ĝis B» (A's year from B where A has none)
+    mn = "(?:" + "|".join(MONTHS) + ")"
+    tail = "☞" if d.endswith("☞") else ""
+    e = re.sub(rf"\b(\d{{1,2}})-?an? (?:de )?(?={mn}\b)", r"\1 ", d[:len(d) - len(tail)].strip()); e0 = d[:len(d) - len(tail)].strip()
+    if e != e0 or re.match(r"(?:ĝis|post|antaŭ|ekde) |.+ ĝis ", e):
+        pt = rf"(?:(?:\d{{1,2}} )?{mn} )?(?:1[6-9]\d\d|20\d\d)"
+        one = lambda x: x if re.fullmatch(r"\d{4}", x) else date_in_words(x)[0]
+        m = re.fullmatch(rf"(ĝis|post|antaŭ|ekde) ({pt})", e)
+        if m and one(m.group(2)) and f"{m.group(1)} {one(m.group(2))}" != e0: return f"{m.group(1)} {one(m.group(2))}{tail}", []
+        m = re.fullmatch(rf"(?:de )?((?:(?:\d{{1,2}} )?{mn})|{pt}) ĝis ({pt})", e)
+        if m:
+            x, y = m.group(1), m.group(2)
+            if not re.search(r"\d{4}$", x): x += " " + y[-4:]
+            x, y = one(x), one(y)
+            if x and y and x < y and f"de {x} ĝis {y}" != e0: return f"de {x} ĝis {y}{tail}", []
+        if e != e0 and re.fullmatch(pt, e) and one(e): return one(e) + tail, []
     notes = []
     def year(br, y):
         if br: notes.append("⟦la jaro laŭ la numero⟧")
@@ -1236,6 +1485,21 @@ ISSUE_MONTH = re.compile(r"(?i)\b(?:(januar|februar|mart|april|maj|may|juni|juli
 # dating changes; «junio», «julio», «agosto», «mayo» and «marzo» are already read (the Esperanto and Italian groups).
 ISSUE_MONTH_ES = re.compile(ISSUE_MONTH.pattern[:-len(r")\b")] + r"|(enero|febrero|abril|setiembre|septiembre|octubre|noviembre|diciembre))\b")
 ES_MONTH = {"enero": 1, "febrero": 2, "abril": 4, "setiembre": 9, "septiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12}
+# THE GERMAN MONTHS, OPT-IN (DO12, 2026-12-19, Garak; the editor 13:3x): a config's
+# «dating»/«journal» «german_months» reads «Nr. 3, März 1910», «Dezember 1910» (Germana-Aŭstria Esperantisto's masthead,
+# whose pages its ANNO names already date). Only the words no group reads: «Mai», «April», «August», «September»,
+# «November» are the French and English groups'. As the Spanish, so that no other source's dating changes; the French
+# months need no setting, being read everywhere (La Lumo, 2026-10-22). Swedish dropped: no masthead carries one.
+DE_MONTH = {"januar": 1, "februar": 2, "märz": 3, "marz": 3, "maerz": 3, "juni": 6, "juli": 7, "oktober": 10, "dezember": 12}
+_ISSUE_MONTH_X = {(False, False): ISSUE_MONTH, (True, False): ISSUE_MONTH_ES}
+def issue_month(es=False, de=False):
+    """The month pattern with the opt-in groups: 7 the Spanish months (a group that never matches without them, so the
+    German are always 8)."""
+    if (es, de) not in _ISSUE_MONTH_X:
+        _ISSUE_MONTH_X[(es, de)] = re.compile(ISSUE_MONTH.pattern[:-len(r")\b")]
+            + (r"|(enero|febrero|abril|setiembre|septiembre|octubre|noviembre|diciembre)" if es else r"|((?!)x)")
+            + (r"|(januar|februar|m[äa]e?rz|juni|juli|oktober|dezember)" if de else "") + r")\b")
+    return _ISSUE_MONTH_X[(es, de)]
 IT_MONTH ={"gennaio": 1, "febbraio": 2, "marzo": 3, "aprile": 4, "maggio": 5, "giugno": 6, "luglio": 7, "settembre": 9,
             "ottobre": 10, "dicembre": 12}   # «agosto» and «novembre» are already the Esperanto «agost» and the French «novembre»
 # the Volapük months (2026-11-03, the runbook's «Not built yet» of 2026-11-02): «balul» … «balsetelul», the counting
@@ -1251,14 +1515,16 @@ FR_MONTH = {"jan": 1, "fév": 2, "fev": 2, "mar": 3, "avr": 4, "mai": 5, "jui": 
             "oct": 10, "nov": 11, "déc": 12, "dec": 12}
 _MASTHEADS = None
 
-def masthead_parse(s, es=False):
-    """(year, first month, last month, day or None) from a masthead's text, or None. ES: the Spanish months too."""
-    mo = list((ISSUE_MONTH_ES if es else ISSUE_MONTH).finditer(s))
+def masthead_parse(s, es=False, de=False):
+    """(year, first month, last month, day or None) from a masthead's text, or None. ES: the Spanish months too; DE: the
+    German (DO12)."""
+    mo = list(issue_month(es, de).finditer(s))
     if not mo: return None
     my = re.search(r"\b(1[89]\d\d|20[0-2]\d)(?!\d)", s[mo[0].end():])          # «Novembro 1902a» (La Lumo); 20xx for Posta Mundi's mastheads, «Numero 41, Junio 2023» (Miles 2026-11-16 12:2x)
     if not my: return None
     ms_ = [m for m in mo if m.start() < mo[0].end() + my.start()]     # the months before the year: one, or a double number's two
     def m_(m):
+        if m.re.groups >= 8 and m.group(8): return DE_MONTH.get(m.group(8).lower())
         if m.re.groups >= 7 and m.group(7): return ES_MONTH.get(m.group(7).lower())
         if m.group(6): return IT_MONTH.get(m.group(6).lower())
         if m.group(4):   # (the umlaut the OCR dropped: «malul», «jolul», «zulul»)
@@ -1419,8 +1685,8 @@ def _mastheads_compute():
                     # «masthead_lines» (default 2: the masthead's line and the next): a cover that sets the number and the
                     # month apart, blank lines between («No. 12.» … «Oktobro, 1904.», The Esperantist, 2026-10-23)
                     ml = int(j.get("masthead_lines", 2))
-                    es = bool(j.get("spanish_months")); MI = ISSUE_MONTH_ES if es else ISSUE_MONTH
-                    got = (masthead_parse(ls[h][rx.search(ls[h]).end():] + "".join(" " + x for x in ls[h + 1:h + ml]), es) for h in hs)
+                    es = bool(j.get("spanish_months")); de = bool(j.get("german_months")); MI = issue_month(es, de)
+                    got = (masthead_parse(ls[h][rx.search(ls[h]).end():] + "".join(" " + x for x in ls[h + 1:h + ml]), es, de) for h in hs)
                     # «year_tolerance» (default 1): 0 for a file of one issue, whose name carries the issue's year (a
                     # later page's «August, 1909» in September 1908's file is not its masthead)
                     tol = int(j.get("year_tolerance", 1))
@@ -1446,7 +1712,7 @@ def _mastheads_compute():
                             # (a second month only beside the first, a double number's «Julio-Aŭgusto»; not a month word
                             # further on in the OCR's noise)
                             if len(mw) > 1 and mw[1].start() - mw[0].end() > 3: mw = mw[:1]
-                            a = masthead_parse(f"{mw[0].group(0)} {fy}", es); b = masthead_parse(f"{mw[-1].group(0)} {fy}", es)
+                            a = masthead_parse(f"{mw[0].group(0)} {fy}", es, de); b = masthead_parse(f"{mw[-1].group(0)} {fy}", es, de)
                             if a and b and a[1] <= b[1] and b[1] - a[1] <= 1: cur = (fy, a[1], b[1], None)
                     # («per_month» 0: a year whose numbers are not its months, 1899's from July, «N:o 1 (87) la 25:an de julio»)
                     pm = int(nmj.get("per_month", {}).get(str(fy), 1)) if nmj else 0
@@ -1734,12 +2000,23 @@ def relative_date(d, line):
         y2 = full[5] if len(full) > 5 and full[5] else (iss[0] + 1 if iss[1] and iss[2] and iss[2] < iss[1] else None)
         if y2: return f"inter {iss[0] + off} kaj {y2 + off}", [f"⟦kalkulite el la numero: «{words}»⟧"]
         return str(iss[0] + off), [f"⟦kalkulite el la numero: «{words}»⟧"]
+    # A SEASON OR A PAST MONTH OVER AN ISSUE DATED BY A SPAN, BOTH ENDS (DO12, 2026-12-19, Garak; the editor 13:3x: asked for it to be
+    # built as a precaution, for future use; the dowse runbook's «Not built yet»: «still counted from its first month»), as the
+    # relative year above: counted from the issue's first month and from its last (the span's last year where it crosses
+    # one), «inter» the two where they differ. «la lastan someron» in Mondo's issue of January to December 1916 is «inter
+    # 1915-06 kaj 1916-08»; 6 lines of the corpus when built
+    def _last_year():
+        if len(full) > 5 and full[5]: return full[5]
+        return iss[0] + 1 if iss[1] and iss[2] and iss[2] < iss[1] else iss[0]
     m = re.fullmatch(r"(?:dum |en )?(?:la )?(?:pasinta|lasta)n? (somero|printempo|aŭtuno)n?", low)
     if m:
         a, b = SEASONS[m.group(1)]
         if hint: y, how = hint, said
         elif iss[1]: y, how = (iss[0] if iss[1] > int(b) else iss[0] - 1), f"⟦kalkulite el la numero: «{words}»⟧"
         else: return None, []
+        if not hint and iss[2] and (iss[2], _last_year()) != (iss[1], iss[0]):
+            y2 = _last_year() if iss[2] > int(b) else _last_year() - 1
+            if y2 != y: return f"inter {y}-{a} kaj {y2}-{b}", [f"⟦la sezono: {m.group(1)}⟧", how]
         return f"inter {y}-{a} kaj {y}-{b}", [f"⟦la sezono: {m.group(1)}⟧", how]
     m = re.fullmatch(r"(antaŭ|post|ekde|ĝis) (?:la )?(\d{1,2})(?:-?a)? (?:de )?([a-zĉĝĥĵŝŭ]+\.?)(?: (1[6-9]\d\d))?", low) \
         or re.fullmatch(r"(antaŭ|post|ekde|ĝis) ()([a-zĉĝĥĵŝŭ]+\.?)(?: (1[6-9]\d\d))?", low)
@@ -1752,6 +2029,9 @@ def relative_date(d, line):
     m = re.fullmatch(r"(?:en |dum )?(?:la )?pasinta(?:n)? ([a-zĉĝĥĵŝŭ]+?)n?", low)
     if m and mon(m.group(1)) and iss and iss[1]:
         mo_n = mon(m.group(1)); y = iss[0] if mo_n < iss[1] else iss[0] - 1
+        if iss[2] and (iss[2], _last_year()) != (iss[1], iss[0]):   # over a span, both ends (DO12, above)
+            y2 = _last_year() if mo_n < iss[2] else _last_year() - 1
+            if y2 != y: return f"inter {y}-{mo_n:02d} kaj {y2}-{mo_n:02d}", [f"⟦kalkulite el la numero: «{words}»⟧"]
         return f"{y}-{mo_n:02d}", [f"⟦kalkulite el la numero: «{words}»⟧"]
     m = re.fullmatch(r"(?:en |dum )?([a-zĉĝĥĵŝŭ]+?)n?", low)
     if m and mon(m.group(1)) and len(m.group(1)) >= 4:
@@ -1805,6 +2085,15 @@ def range_ends(d):
         y1 = m.group(3) or m.group(6)
         a, b = f"{y1}-{two(mon(m.group(2)))}-{two(m.group(1))}", f"{m.group(6)}-{two(mon(m.group(5)))}-{two(m.group(4))}"
         if b > a: return a, b, False
+    # two full dates joined by a bare dash («1954-01-01–1954-01-07»), and months in words or a year at either end («julio 1921 –
+    # aprilo 1927», «1932 – junio 1933») (2026-12-24, Ezri, cupel 34a's Ross: 110 lines)
+    m = re.fullmatch(r"(\d{4}-\d\d-\d\d)[–-](\d{4}-\d\d-\d\d)", d)
+    if m and m.group(2) > m.group(1): return m.group(1), m.group(2), False
+    pt = rf"(?:(?:\d{{1,2}} )?(?:{'|'.join(MONTHS)}) )?{Y[1:-1]}"
+    m = re.fullmatch(rf"({pt})\s+[–-]\s+({pt})", d)
+    if m:
+        e = [x if re.fullmatch(r"\d{4}", x) else date_in_words(x)[0] for x in m.groups()]
+        if all(e) and e[0] < e[1]: return e[0], e[1], False
     return None
 
 def span_by_kind(line):
@@ -1944,13 +2233,17 @@ def copy_doer(kind, nm, me, who):
     names no doer (the caller adds «far: me»); (kind, False) where it names another doer (kept, none added); (kind, True)
     where the doer is nm: his own act, his «far:» or trailing «de» gone, «pri: me» added unless who is named already."""
     segs = kind.split(";")
-    fars = [i for i, s in enumerate(segs) if s.strip().startswith("far:")]
+    # the doer named by «far: X» or by «juĝas X» (the readers' «{juĝo: …; juĝas X}», X the judge: 2026-12-17, b3's
+    # build debt (i), p21: BALKASHIN's «juĝo: lia vorto «senco» …; juĝas BEAUCHEMIN» reached Beauchemin with «far:
+    # BALKASHIN» added, though Beauchemin judges); a «juĝas» segment naming the person copied to is kept as it stands
+    fars = [i for i, s in enumerate(segs) if s.strip().startswith("far:") or s.strip().startswith("juĝas ")]
     own, rxn = False, _name_rx(nm, True)
     if fars:
         mine = [i for i in fars if rxn.search(segs[i])]
         if not mine: return kind, False
         own = True
-        segs = [s for i, s in enumerate(segs) if not (i in mine and not rxn.sub("", s.strip()[4:]).strip())]
+        segs = [s for i, s in enumerate(segs)
+                if not (i in mine and s.strip().startswith("far:") and not rxn.sub("", s.strip()[4:]).strip())]
     else:
         m = re.search(r",\s*de " + rxn.pattern + r"\s*$", segs[0])
         if not m: return None
@@ -2093,7 +2386,10 @@ def hostile_labels(now, refs, every):
             # the piece's year: the item's own (the item table, else a year in its name); in a collection, the year of the
             # piece the line cites («derivita ↤ … 1905»), and none without it. An item of unknown year: no label (a book
             # of 2018 citing a document of 1889 is not an 1889 witness: the witness is the document, whose side it is not)
-            iy = year.get(item) or next((int(x) for x in re.findall(r"(1[89]\d\d|20[0-2]\d)", item)), None)
+            # THE YEAR OF THE PAGE'S OWN ISSUE (2026-12-24, Garak; Ezri's yes, 18:08): an issue of a run takes the year its
+            # page's masthead or the issue-date register gives (issue_year_dated), not the file's: belgasonorilo-1908 binds
+            # issues of 1909, and lines of those pages were labelled «Ido 1908»
+            iy = issue_year_dated(mm.group(0)) or year.get(item) or next((int(x) for x in re.findall(r"(1[89]\d\d|20[0-2]\d)", item)), None)
             py = (int(dy.group(1)) if dy else None) if COLLECTION.search(item) else iy
             if not py or py > WITNESS_UNTIL: continue
             p = pkey(k)
@@ -2229,10 +2525,11 @@ def copies(people, tocopy, now):
         if name in COPY_REASSIGN:
             probe = f"**({qual})** {bare}" if qual else bare
             for target, rx in REASSIGN[name]:
-                if re.search(rx, probe): return target
-        return name
+                if re.search(rx, probe): return by_eye(target, name, frm, src, bare)
+        return namesake_of(name, frm, src, bare) or name
     def bearer_holds(name, frm, src, fact):
-        return name in COPY_REASSIGN and any((frm, slug(t), src, anchor_of(fact)) in held for t, _ in REASSIGN[name])
+        return (name in COPY_REASSIGN and any((frm, slug(t), src, anchor_of(fact)) in held for t, _ in REASSIGN[name])
+                or any((frm, slug(t), src, anchor_of(fact)) in held for t in namesake_targets(name)))
     n = 0
     for fn, who, idx, kind, line in tocopy:
         date, fact, src, th, conf, frm = people[who][idx]
@@ -2248,7 +2545,9 @@ def copies(people, tocopy, now):
                 if name in COPY_REASSIGN:   # (2026-12-06: the copies follow the split of the three inflated surnames)
                     probe = f"**({qual})** {bare}" if qual else bare
                     for target, rx in REASSIGN[name]:
-                        if re.search(rx, probe): name = target; break
+                        if re.search(rx, probe): name = by_eye(target, name, frm, src, bare); break
+                if bearer_holds(name, frm, src, fact): skips["there"] += 1; continue   # the table's bearers (2026-12-22)
+                name = namesake_of(name, frm, src, bare) or name
                 if slug(name) == slug(who): continue
                 if slug(name) not in own:
                     skips["nolines"] += 1; skips["names"][name] += 1; continue
@@ -2649,6 +2948,9 @@ def item_pages(item, fid):
     (2026-11-03, the bi-script redowse; the editor): each page's words are followed by its every-reading text's,
     so that a quotation a legilo took from another reading of the page (given it in the brief, dowse-brief-fill.py
     --other-readings) is found on its page; the preferred text's words come first, unchanged."""
+    # «‹item›.numbered, ¶ N» (2026-12-23, Quark: 850 of 850 such quotations counted as not found): the numbered copy is the
+    # born-digital text itself with its paragraphs numbered, so the text is looked up under the item's own name
+    item = re.sub(r"\.numbered$", "", item)
     p = os.path.join(GEN, "sources", "ocr-preferred", item + ".txt")
     b = os.path.join(GEN, "sources", "born-digital-text", item + ".txt")
     a = os.path.join(GEN, "sources", "ocr-rendersearch-all", item + ".txt")
@@ -3279,13 +3581,31 @@ def propose_bearers(surname):
     # against both: its town where the candidate was within three years +3, the same town at another time +1; its date
     # more than five years outside the candidate's dated lines −2
     PLX = [re.compile(r"\{loĝado: ([^}+;]+?)\s*(?:[+;}])"), re.compile(r"\{ofico: [^}]*?, ([A-ZÀ-ÖØ-ÞĈĜĤĴŜŬ][^},;+]+?)\s*(?:[+;}])")]
-    def places_of(l): return {m.group(1).strip() for rx in PLX for m in rx.finditer(l) if len(m.group(1).strip()) >= 3}
+    # AN OFFICE'S OR A GROUP'S PLACE WHERE THE KIND DOES NOT PRINT IT (build debt DR7 (1), the editor 2026-12-19: chose the complete
+    # repair, option A; Garak): profiles/GROUP-PLACES.tsv (tools/group-places.py; the name's town by rule, the rest by readers)
+    # gives a group or body its town: «Berlina grupo» → Berlino, «Klub Esperantistů v Praze» → Prago; a land, no place or
+    # an unsure row adds nothing. The group's own name stays a place too, as before (the same group on both sides)
+    GP = {}
+    gpp = os.path.join(OUT, "GROUP-PLACES.tsv")
+    if os.path.exists(gpp):
+        for r_ in open(gpp, encoding="utf-8"):
+            f_ = r_.rstrip("\n").split("\t")
+            if len(f_) >= 3 and f_[2] == "town" and f_[1]: GP[f_[0]] = f_[1]
+    def places_of(l):
+        ps = {m.group(1).strip() for rx in PLX for m in rx.finditer(l) if len(m.group(1).strip()) >= 3}
+        return ps | {GP[p_] for p_ in ps if p_ in GP}
+    # THE PROFESSIONS BY YEAR (build debt DR7 (2), the editor 2026-12-19; Garak): a candidate's «{profesio: X}» words
+    # with their years, weighed as the places are but lighter, a profession being shared by many: the line's own
+    # profession where the candidate held it within three years +2, at another time +0.5
+    PRX = re.compile(r"\{profesio: ([^}+;]+)")
+    def profs_of(l): return {w for m in PRX.finditer(l) for w in re.findall(r"[a-zĉĝĥĵŝŭ]{5,}", m.group(1).lower())}
     SK, BIO_READ = {}, []
     for label, prefs, stem in cands:
-        pl = defaultdict(set); act = []
+        pl = defaultdict(set); act = []; pr = defaultdict(set)
         for l in lines_of(os.path.join(OUT, stem + ".md")):
             ys = yrs(l); act += ys
             for p_ in places_of(l): pl[p_].update(ys)
+            for w_ in profs_of(l): pr[w_].update(ys)
         # THE BIOGRAPHY READ TOO (build debt r16, 2026-12-08; the editor 2026-10-18): a
         # candidate with a biography (smelt/<stem>/S4-RETURN-<tag>.md, the latest) adds its sections' places by period, the
         # words of a heading «Inĝeniero kaj prezidanto en Vladivostok (1900–1906)» each with the heading's years; a line's
@@ -3297,7 +3617,7 @@ def propose_bearers(surname):
                 for w in re.findall(r"[A-ZÀ-ÖØ-ÞĈĜĤĴŜŬ][\wĉĝĥĵŝŭ'-]{3,}", h[0]):
                     pl[w].update(range(int(h[1]), int(h[2] or h[1]) + 1))
             BIO_READ.append(f"{label}: {os.path.basename(bios[-1])}")
-        SK[label] = (pl, (min(act), max(act)) if act else None)
+        SK[label] = (pl, (min(act), max(act)) if act else None, pr)
     out, props = [], Counter()
     QUAL = re.compile(r"· \*\*\(([^)]*)\)\*\* ")
     for l in lines_of(amb):
@@ -3335,7 +3655,7 @@ def propose_bearers(surname):
                     score[c] += 2; cue[c].append(f"{fp[c][1][run]} of the {tot_r} assigned lines of the run {run[4:]}")
             sp = fp[c][3]; ys = yrs(l)
             if sp and ys and (min(ys) > sp[1] + 1 or max(ys) < sp[0] + 15): score[c] -= 4; cue[c].append(f"date {ys[0]} outside his life {sp[0]}–{sp[1]}")
-            pl, act = SK[c]
+            pl, act, pr = SK[c]
             # (only where the line names none of them: a line's own forename outweighs where and when, the first run's
             # Jaume line, «names Jaume», left «leave» by Josep's Barcelono)
             if named: continue
@@ -3344,6 +3664,11 @@ def propose_bearers(surname):
                     near = bool(ys) and any(abs(y - yy) <= 3 for y in ys for yy in pl[p_])
                     score[c] += 3 if near else 1
                     cue[c].append(f"{p_} {'within three years of its lines there' if near else 'among its places'}")
+            for w_ in profs_of(l):
+                if w_ in pr:
+                    near = bool(ys) and any(abs(y - yy) <= 3 for y in ys for yy in pr[w_])
+                    score[c] += 2 if near else 0.5
+                    cue[c].append(f"{w_} {'within three years of its profession lines' if near else 'among its professions'}")
             if act and ys and (min(ys) > act[1] + 5 or max(ys) < act[0] - 5):
                 score[c] -= 2; cue[c].append(f"{ys[0]} outside its dated lines {act[0]}–{act[1]}")
         census = bool(re.search(r"exact name-hits|FIRST dated appearance", FL.ours(l)))   # our words only (audit 18)
@@ -4086,6 +4411,21 @@ def main():
     check = "--check" in sys.argv
     if "--quiet" in sys.argv: sys.stdout = _Quiet(sys.stdout)
     phase("start")
+    # THE FAILSAFE (2026-12-18, the editor: required a failsafe path by which all information reaches the profiles,
+    # files dowsed by hand included, and asked that it never happen again):
+    # every «$$$» fact line anywhere in the venture must stand in a by-source file, or be pending in a return a tool
+    # folds in, or be acknowledged in geniza/ORPHAN-FACTS-ACK.tsv on the editor's ruling. tools/orphan-facts.py finds
+    # the rest (UNROUTED); a harvest or --check refuses while any exist. --orphans-ok overrides, ONLY on the editor's
+    # word for that run, and is said in the run's report.
+    if "--only-source" not in sys.argv:
+        of = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "orphan-facts.py"),
+                             "--quiet"], capture_output=True, text=True)
+        if of.returncode:
+            msg = (of.stdout + of.stderr).strip()
+            if "--orphans-ok" not in sys.argv:
+                sys.exit(f"refusing: {msg}\n  run tools/orphan-facts.py for the list; move their lines into a by-source "
+                         f"file (a «-hand-lines-‹date›.md»), or record the editor's ruling in ORPHAN-FACTS-ACK.tsv")
+            print(f"WARNING (--orphans-ok, the editor's word): {msg}")
     files = sorted(glob.glob(os.path.join(SRC, "*.md")))
     # --only-source SOURCE (2026-11-24, the editor, Miles):
     # the scan limited to profiles/by-source/<SOURCE>-dowse.md, for the dress's undated list (d7), whose prep keeps only
@@ -4138,8 +4478,13 @@ def main():
                 FACT_KEY_USES.add((mr.group(1).strip(), who, os.path.basename(f)))
             # BY THE GIVEN NAME THE LINE PRINTS (REASSIGN): a line filed under one man's surname that names the other man
             # of the same surname by his given name goes to him
-            for target, rx in REASSIGN.get(who, ()):
-                if re.search(rx, rec[2]): who = target; REASSIGNED.append((os.path.basename(f), rec[0], target)); break
+            # (not the hand files of namesakes, profiles/by-source/namesakes-*.md, 2026-12-22, Ezri: their {samnomo: …}
+            # line stands under the head it warns and names the other man, so the rule took 15 of 21 off that profile)
+            for target, rx in () if os.path.basename(f).startswith("namesakes-") else REASSIGN.get(who, ()):
+                if re.search(rx, rec[2]): who = by_eye(target, who, os.path.basename(f), rec[3], rec[2]); REASSIGNED.append((os.path.basename(f), rec[0], who)); break
+            else:   # no rule took it: the card persons' namesakes, line by line (profiles/NAMESAKE-LINES.tsv)
+                t = None if os.path.basename(f).startswith("namesakes-") else namesake_of(who, os.path.basename(f), rec[3], rec[2])
+                if t: who = t; REASSIGNED.append((os.path.basename(f), rec[0], t))
             if strict_file: toverify.append((os.path.basename(f), n, rec))
             people[who].append(rest + (os.path.basename(f),))
             if strict_file:
@@ -4315,6 +4660,13 @@ def main():
     # 2026-09-12. The display name kept is the most frequent spelling; ALIASES still applies first.
     merged, names = defaultdict(list), defaultdict(Counter)
     for who, rows in people.items():
+        # NEVER A PROFILE WITH NO NAME (the empty-slug fault, 2026-12-19, Garak; the editor 13:4x):
+        # a NAME that slugs to nothing (no letter or digit a slug keeps: Greek, signs only) is left out of the profiles and
+        # listed, never written as profiles/.md; its lines stay in the facts files, to be mended there
+        if not slug(who):
+            print(f"  ⚠ EMPTY SLUG: «{who}», {len(rows)} line(s) left out of the profiles (mend the NAME in its facts file): "
+                  + "; ".join(sorted({os.path.basename(str(r[-1])) for r in rows}))[:300])
+            continue
         merged[slug(who)].extend(rows); names[slug(who)][who] += len(rows)
     people = {names[s].most_common(1)[0][0]: rows for s, rows in merged.items()}
     n_copy = merge_copies(people)
@@ -4600,6 +4952,11 @@ def main():
               f"({', '.join(f'{k} {v}' for k, v in Counter(ISSUE_DATED).most_common())}); "
               f"lines moved to the other man of their surname by the given name they print: {len(REASSIGNED)} "
               f"({', '.join(f'{a} → {b} {v}' for (a, b), v in Counter((x[1], x[2]) for x in REASSIGNED).most_common())})")
+        if NAMESAKE_LINES: print(f"namesake table: {len(NAMESAKE_USED)} of {len(NAMESAKE_LINES)} rows used; {len(NAMESAKE_LINES) - len(NAMESAKE_USED)} met no line (reworded, or a copy no longer made): profiles/build/NAMESAKE-UNMET-LATEST.tsv")
+        if NAMESAKE_LINES and "--only-source" not in sys.argv:   # (Miles, 2026-12-22 16:10: are any on the card?)
+            with open(os.path.join(BUILD, "NAMESAKE-UNMET-LATEST.tsv"), "w", encoding="utf-8") as fh:
+                fh.write("# rows of NAMESAKE-LINES.tsv that met no line at the last harvest or --check\nhead\ttarget\tfile\tlocator\tclaim\n")
+                for k in sorted(set(NAMESAKE_LINES) - NAMESAKE_USED): fh.write("\t".join((k[0], NAMESAKE_LINES[k], k[1], k[2], k[3])) + "\n")
         for x in LIFE_DROPS[:12]: print(f"    life: {x}")
         subphase("the undated list, names, scope, judgement and life checks")
         if not check: fact_key_report()
@@ -5212,5 +5569,8 @@ def sampled(path):
     atexit.register(dump)
 
 if __name__ == "__main__":
+    # the dowse side's corpus lock against an OCR chain's rebuild (2026-12-20, build debt DR1 (b)); the self-tests take none
+    if not any(a.startswith("--test-") for a in sys.argv):
+        import corpus_locks; corpus_locks.dowse_side()
     if os.environ.get("HARVEST_SAMPLE"): sampled(os.environ["HARVEST_SAMPLE"])
     sys.exit(main())

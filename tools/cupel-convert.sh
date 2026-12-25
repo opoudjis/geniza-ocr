@@ -26,6 +26,9 @@
 # reading page-NNNN.tl.txt, step 3b; skipped where a file is already converted); the out verdicts file and its batch file (each refused if it exists). Never the existing items. Run from the repo root.
 set -euo pipefail
 cd "$(dirname "$0")/.."   # to the repo root wherever it is called from (editor 2026-10-11 19:3x, sandbox model decision D)
+# the temp folder by its real path, for every tool started from here (2026-12-11): inside the sandbox TMPDIR is /tmp/claude-505,
+# and Leptonica rewrites paths beginning «/tmp», so Tesseract read nothing (cupel 29's C4, 2026-12-10). No caller need set it.
+export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
 export PATH="$PWD/tools/shims:$PATH"   # the core dial (tools/cupel_workers.py): tesseract and pdftoppm wait for a slot while geniza/ocr/CORE-DIAL exists
 NEW="${1:?new pdf list}"; BASE="${2:?base verdicts}"; OUT="${3:?out merged verdicts}"
 case "$OUT" in *-merged.json) ;; *) echo "out must end in -merged.json: $OUT"; exit 2;; esac

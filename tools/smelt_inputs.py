@@ -11,6 +11,8 @@ is left out.
   a single-line group), date, kind, fact, anchor, the fact label for the locator («LEsp 1901.3:191a»; a line with no
   label keeps its locator), voice and its labels; the head, the themes and the dowse file left out. A line without a
   kind (formats 2 and 3) stays whole.
+  Since 2026-12-24 its last field says who wrote the piece and whose research it reports, where known (tools/smelt_voices.py).
+- person_note(stem): what the editor has ruled about the person (smelt/BRIEF-NOTES.tsv), for the S3, S4 and gist briefs.
 - sources(nums, prof, label): proposal 4, the brief's sources line on the reader's own lines, by siglum with the
   register's entry, one a line, most lines first; it is also the legend of the short form's sigla.
 - for_reader(path): proposal 5, a file the Read tool returns whole: a file over CUT characters is written again for the
@@ -28,6 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import factline as FL
 import sigla
+import smelt_voices as VO   # who wrote the piece, and whose research it reports (2026-12-24)
 G = os.path.join(os.path.dirname(HERE), "published", "heterophony-resources", "geniza")
 REG = os.path.join(G, "profiles", "NAMES-REGISTER.tsv")
 EVID = os.path.join(G, "profiles", "NAMES-REGISTER-EVIDENCE.tsv")
@@ -41,6 +44,16 @@ VOICE_CODES = (("⟦la dato de la numero⟧", "zzzdn"), ("⟦la jaro laŭ la num
 VOICE_KEY = (" **La mallongigoj en la etikedoj de la voĉo:** «zzzsf» = sen fontindiko; «zzzdn» = ⟦la dato de la numero⟧ (la "
              "dato de la linio estas tiu de la numero de la gazeto, ne nepre tiu de la okazo); «zzzjn» = ⟦la jaro laŭ la numero⟧. "
              "Ne skribu ilin en via teksto")
+# WHO SPEAKS (2026-12-24, tools/smelt_voices.py; the editor, 2026-12-23: a judgement put on a journal instead of its author ruled that
+# attributing a judgement to a journal instead of its author is an error; 2026-12-24: ruled that the note on later research must be included, the editor explained that the point is to credit the researcher as the author of the finding): the note at the end of
+# a line, and how the biography uses it (the dress runbook, 10g, step 6)
+WHO_KEY = (" **Kiu parolas:** ĉe la fino de linio povas stari «aŭtoro de la peco: NOMO», kiu subskribis la artikolon, el kiu la linio "
+           "venas; «la gazeto citas: NOMO», la vortoj estas de tiu, ne de la gazeto; «la esploro: NOMO», kies estas la esploro, pri kiu la peco "
+           "raportas. Juĝon, karakterizon aŭ interpreton donu al tiu homo, neniam al la gazeto sola: «Laŭ Th. Cart, en *Lingvo "
+           "Internacia*, …»; kun «verŝajne» la dubo falas sur la nomon: «*Lingvo Internacia* (verŝajne Th. Cart) nomas lin …». Esploron donu "
+           "al la esploristo: «X trovis, ke …». Sen tia noto, kaj sen alia voĉo en la linio, parolas la gazeto mem. La aŭtoro de la peco ne "
+           "estas la aŭtoro de tio, kion la peco citas: kie la linio mem nomas parolanton («far: …»), tiu parolas. Simpla fakto ne "
+           "bezonas la nomon de la aŭtoro")
 SHORT_FORM = ("`L‹n› (U‹n›) · dato · {speco: objekto} · fakto · ankro · siglo · voĉo (etikedoj)`, la mallonga formo de la ilo "
               "(2026-10-30): **L‹n›** estas la numero de la linio en la tuta frosta profilo, per kiu vi citas ĝin; **(U‹n›)** staras "
               "nur ĉe linio, kiu estas unuopa grupo de la ilo; la **ankro** estas la vortoj de la fonto mem; la **siglo** "
@@ -49,14 +62,21 @@ SHORT_FORM = ("`L‹n› (U‹n›) · dato · {speco: objekto} · fakto · ankr
               "sian lokindikon. La nomo de la persono, la temoj kaj la dosiero de la dowse estas forlasitaj. En via teksto nomu "
               "fonton per ĝia titolo, ne per ĝia siglo. En la etikedoj, «la linio ‹n› de la dowse» estas la numero, kiun la "
               "legilo de la dowse donis al linio de sia propra returno: ĝi ne estas L-numero de ĉi tiu profilo, kaj vi ne "
-              "citu ĝin." + VOICE_KEY)
+              "citu ĝin." + VOICE_KEY + "." + WHO_KEY)
 # the same for a reader of the full frozen profile, where the labels keep the dowse's «L‹n›» as written (smelt-s2-prep.py s4_body)
 DOWSE_NOTE_FULL = (" En la etikedoj de la linioj (post la voĉo), «L‹n›» estas la numero, kiun la legilo de la dowse donis al linio "
                    "de sia propra returno, ne L-numero de la profilo: ne citu ĝin kiel linion de la profilo.")
 S4_FULL = "`- $$$ NOMO $$$ (kvalifiko) **dato** · {speco: objekto} · fakto · ankro · lokindiko · [temoj] · voĉo (etikedoj)`; pli malnovaj linioj sen la speca kampo."
 SHORT_S4 = SHORT_FORM + "; pli malnovaj linioj, sen la speca kampo, staras en sia plena formo."
 S3_FULL = "Novaj linioj: `- $$$ NOMO $$$ (kvalifiko) **dato** · {speco: objekto} · fakto · ankro · lokindiko · [temoj] · voĉo (etikedoj)`."
-SHORT_S3 = "Novaj linioj: " + SHORT_FORM + "."
+# T3, THE S3 LINE WITHOUT ITS ANCHOR (2026-12-17; the giants plan, smelt/GIANTS-PLAN-2026-12-15.md (ii), T3; the editor
+# 2026-12-16 11:5x ruled by the editor, and 2026-12-17 asked for Fable’s recommendations on the very large smelts to
+# be implemented): the S3 reader groups and dates, it does not quote; the anchor, 15.5% of
+# tier B's S3 excerpts (measured 2026-12-17), stays in the S4 writer's lines and in the frozen profile
+SHORT_FORM_S3 = (SHORT_FORM.replace("· fakto · ankro · siglo ·", "· fakto · siglo ·")
+                 .replace("la **ankro** estas la vortoj de la fonto mem; ", ""))
+assert SHORT_FORM_S3 != SHORT_FORM and "ankro" not in SHORT_FORM_S3.split("(2026-10-30)")[0]
+SHORT_S3 = "Novaj linioj: " + SHORT_FORM_S3 + " La vortoj de la fonto mem (la ankro) ne estas donitaj al vi: la fakto ilin resumas, kaj la verkanto de S4 havos ilin."
 
 def fold(s):
     s = unicodedata.normalize("NFD", s or "")
@@ -117,17 +137,56 @@ def kept(text):
             out.append(r)
     return out
 
+# THE STRICT CUT (2026-12-23, Ezri, before the final smelt; the editor: allowed experiments with resmelting for the
+# final round, to reduce the cost): the register had grown to 8,092 rows, and kept() takes a row whenever the person's MAIN form stands in the
+# text, though the odd form the row explains does not: 36 KB for Junck's first part on 16 December, 260 KB a week later. Now a row
+# stays only where its own form («name») stands in the text by its letters, with an Esperanto ending or a word between; of a row's
+# list («A; B; C») only the forms that stand; a closing scope in brackets is not looked for. Tested on six people's S4 lines: 1,008 KB
+# of rows to 297, no row dropped whose form stands (scratch regused.py).
+def variants(field):
+    """The forms of a name field: a list parted at «;» outside brackets."""
+    out, depth, cur = [], 0, ""
+    for ch in field or "":
+        depth += ch in "(["; depth -= ch in ")]"
+        if ch == ";" and depth <= 0: out.append(cur); cur = ""
+        else: cur += ch
+    return [v.strip() for v in out + [cur] if v.strip()]
+
+def _letters(s): return re.findall(r"[^\W_]+", unicodedata.normalize("NFC", s or "").lower().replace("\u0131", "i"))
+
+def stands_in(text):
+    """A test of one form against the text, the text's words indexed once."""
+    ws = _letters(text); line = " " + " ".join(ws) + " "
+    have = set(ws)
+    for w in ws:
+        for e in ("ojn", "ajn", "oj", "aj", "on", "an", "jn", "n", "j", "o", "a", "s"):
+            if len(w) > len(e) + 1 and w.endswith(e): have.add(w[:-len(e)])
+    def stands(form):
+        w = _letters(re.sub(r"\s*\([^()]*\)\s*$", "", form) or form)
+        if not w or any(x not in have for x in w): return False
+        if len(w) == 1: return True
+        return re.search(r" " + r"\w{0,3} (?:\w+ )?".join(map(re.escape, w)) + r"\w{0,3} ", line) is not None
+    return stands
+
+def strict(text):
+    """[the register's rows whose own form stands in the text, «name» cut to the forms that do]"""
+    stands, out = stands_in(text), []
+    for r in rows():
+        v = [x for x in variants(r.get("name")) if stands(x)]
+        if v: out.append({**r, "name": "; ".join(v), "_name": r.get("name", "")})
+    return out
+
 def register(text, out):
     """Proposal 1: the cut register for one reader, written to `out`; (path, rows kept, rows in all)."""
     ev = {(r.get("name", ""), r.get("same_as", "")) for r in csv.DictReader(open(EVID, encoding="utf-8"), delimiter="\t")}
-    rs, allr = kept(text), rows()
+    rs, allr = strict(text), rows()
     cols = ["name", "same_as", "main_form", "relation", "from", "to", "status"]
     body = [f"# La registro de nomoj, nur la vicoj pri la nomoj de via parto ({len(rs)} el {len(allr)})",
-            f"`[tools/smelt_inputs.py: the rows of profiles/NAMES-REGISTER.tsv whose names stand in this reader's lines; «source» "
+            f"`[tools/smelt_inputs.py: the rows of profiles/NAMES-REGISTER.tsv whose own form stands in this reader's lines (of a list, the forms that do); «source» "
             f"and «note» left out; «atestita»: «jes» where the corpus states the row (NAMES-REGISTER-EVIDENCE.tsv). The whole "
             f"register is on disk for Ezri, who checks every proposed row against it (smelt_inputs.py check-proposals).]`", "",
             "\t".join(cols + ["atestita"])]
-    body += ["\t".join([r.get(c, "") for c in cols] + ["jes" if (r.get("name", ""), r.get("same_as", "")) in ev else ""]) for r in rs]
+    body += ["\t".join([r.get(c, "") for c in cols] + ["jes" if (r.get("_name", ""), r.get("same_as", "")) in ev else ""]) for r in rs]
     # THE INDEX OF EVERY ROW'S NAMES, OUT (2026-11-10; the editor's to Fable's proposal 1, ocr/method/SMELT-OPTIMISE-
     # FABLE-2026-11-10.md: about 29,000 characters the same for every legilo, the mitigation of 2026-10-30): a proposed row
     # that exists already is found by check_proposals() on the returns instead
@@ -154,8 +213,8 @@ def dowse_refs(voice):
     return re.sub(r"\bL(\d+)\b", r"la linio \1 de la dowse", voice)
 
 
-def short(n, line, label=None, u=None):
-    """Proposal 2: the line in the short form, headed «L‹n› (U‹n›):»."""
+def short(n, line, label=None, u=None, anchor=True):
+    """Proposal 2: the line in the short form, headed «L‹n› (U‹n›):»; anchor=False leaves the anchor out (T3, the S3 reader)."""
     f = FL.fields(line)
     if f is None or not f["kind"]: return f"L{n}" + (f" (U{u})" if u else "") + f": {line}"
     loc = label if label and not label.endswith("?") else f["locator"]
@@ -163,7 +222,17 @@ def short(n, line, label=None, u=None):
     for full, code in VOICE_CODES: voice = voice.replace(full, code)
     voice = dowse_refs(voice)
     date = (f"({f['qual']}) " if f["qual"] else "") + (f["date"] or "—")
-    return f"L{n}" + (f" (U{u})" if u else "") + ": " + " · ".join([date, f["kind"], f["fact"], f["anchor"], loc] + ([voice] if voice else []))
+    who = VO.note(line)
+    return f"L{n}" + (f" (U{u})" if u else "") + ": " + " · ".join([date, f["kind"], f["fact"]] + ([f["anchor"]] if anchor else []) + [loc] + ([voice] if voice else []) + ([who] if who else []))
+
+# WHAT IS RULED ABOUT THE PERSON (2026-12-24): a ruling of the editor's that a reader cannot find in the lines, one row a person, told in
+# every brief about him; the QUEUE is not read by the readers (Emeric's stood only there, and missed two smelts)
+def person_note(stem):
+    p = os.path.join(G, "smelt", "BRIEF-NOTES.tsv")
+    if not os.path.exists(p): return ""
+    ls = [l for l in open(p, encoding="utf-8").read().split("\n") if l and not l.startswith("#")]
+    rs = [r for r in csv.DictReader(ls, delimiter="\t", quoting=csv.QUOTE_NONE) if r["stem"] == stem]
+    return "".join(f"\n\n**Jam decidita pri ĉi tiu persono** ({r['ruled']}): {r['note']}" for r in rs)
 
 _SIG = None
 def siglum_of(label):
@@ -195,11 +264,14 @@ def for_reader(path):
         if cur and sum(len(x) + 1 for x in cur) + len(l) + 1 > CUT - 400: parts.append(cur); cur = []
         cur.append(l)
     if cur: parts.append(cur)
-    stem = path[:-3]
+    stem = os.path.splitext(path)[0]     # a .tsv too (the writer's register, 2026-12-15)
     names = [f"{stem}-read-{i}.md" for i in range(1, len(parts) + 1)]
     for i, (p, ls_) in enumerate(zip(names, parts)):
         nxt = f" Daŭrigo: `{os.path.basename(names[i + 1])}`." if i + 1 < len(names) else " Ĉi tiu estas la lasta parto."
         head = f"`[tools/smelt_inputs.py: {os.path.basename(path)}, parto {i + 1} el {len(names)}, tranĉita ĉe linio, por ke unu Read redonu ĝin tutan.{nxt}]`\n\n"
+        # a table's later parts repeat its column row (the first line with a tab), so each part reads alone
+        th = next((l for l in ls if "\t" in l), None) if path.endswith(".tsv") else None
+        if th and i > 0: ls_ = [th] + ls_
         open(p, "w", encoding="utf-8").write(head + "\n".join(ls_) + "\n")
     return names
 

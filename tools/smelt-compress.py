@@ -119,7 +119,10 @@ def short_kind(kind_field, fact):
 # THE SIZES THAT CHOOSE THE BRANCHES, BY TOOL (2026-12-08, the smelt runbook's step 2, build debt m5; until now applied by hand):
 # S3 in parts above about 240 lines of the reader's share (tools/README.md); one S4 writer up to about 500 profile lines, the
 # periods route above (the editor 2026-11-21 22:2x, after batch 2)
-S3_PARTS_ABOVE, S4_SINGLE_UP_TO = 240, 500
+# THE GIANTS PLAN'S SIZE RULE (smelt/GIANTS-PLAN-2026-12-15.md (b)(i) and (d); built 2026-12-17, the editor asked for Fable’s
+# recommendations on the very large smelts to be implemented; the smelt runbook, on waves: no single S3
+# reader above 450 profile lines): S3 one reader only at a share up to 150 lines AND a profile up to 450 (was 240, no ceiling)
+S3_PARTS_ABOVE, S3_PROFILE_CEILING, S4_SINGLE_UP_TO = 150, 450, 500
 
 def item_ids(l):
     """A chronology line's items: its own («- **U2167** ·») and those merged into it («(ankaŭ **U2332**: …)», build debt m13)."""
@@ -129,7 +132,8 @@ def item_ids(l):
 
 def route_by_size(share, profile):
     """the branches the sizes choose, as a line to print; advice, the runbook decides"""
-    s3 = (f"S3 in parts (--s3-parts): the reader's share {share} lines, above about {S3_PARTS_ABOVE}" if share > S3_PARTS_ABOVE
+    s3 = (f"S3 in parts (--s3-parts): the profile {profile} lines, above {S3_PROFILE_CEILING}" if profile > S3_PROFILE_CEILING
+          else f"S3 in parts (--s3-parts): the reader's share {share} lines, above about {S3_PARTS_ABOVE}" if share > S3_PARTS_ABOVE
           else f"S3 one reader (--brief): the reader's share {share} lines, up to about {S3_PARTS_ABOVE}")
     s4 = (f"S4 by periods (--split-s4, smelt-periods.py --s4): {profile} profile lines, above about {S4_SINGLE_UP_TO}" if profile > S4_SINGLE_UP_TO
           else f"S4 one writer (smelt-s2-prep.py --biography): {profile} profile lines, up to about {S4_SINGLE_UP_TO}")
@@ -418,7 +422,7 @@ def excerpt(d, tag, prof, nums):
     """The share's lines in the short form, under the sigla they cite (Fable's proposals 2 and 4, tools/smelt_inputs.py)."""
     label = SI.labels(d, tag)
     return ("## La fontoj de ĉi tiuj linioj, laŭ siglo\n" + SI.sources(nums, lambda n: prof[n - 1], label) + "\n\n## La linioj\n\n"
-            + "\n".join(SI.short(n, prof[n - 1], label.get(n)) for n in nums))
+            + "\n".join(SI.short(n, prof[n - 1], label.get(n), anchor=False) for n in nums))   # T3: no anchor for S3 (2026-12-17)
 
 
 def short_brief(b, d, tag, text, regname):
@@ -519,6 +523,10 @@ def s3_parts(d, a):
         # boundary of «None» to 1903 and a piece with no years, IndexError)
         first = next((y for y in ys if y), None)
         ys = [y if y else first for y in ys]
+        # A PART OF ONE PERIOD YEAR (2026-12-22, Michaux's 1905, 1,395 lines; the editor):
+        # groups whose lines are dated later but told under that year («el ĝi: 1912–1905») made a year boundary, so the cut
+        # between months was refused; a part whose every period is the one year takes that year for every row
+        if all(q[0] == q[1] == ps[0][0] for q in ps): ys = [ps[0][0]] * len(ys)
         # the year boundary whose larger half is smallest (Bourlet, part 3: his death year, 1913, holds most of the
         # share, so the first boundary past half, 1914, gave 244 and 29 lines)
         pt = [ptr_of(l) for _, l in rows]
@@ -574,6 +582,19 @@ def s3_parts(d, a):
         news = [str(top + j) for j in range(1, len(hs))]
         for new in news:
             if os.path.exists(os.path.join(d, f"S3-RETURN-{a.tag}-reader-p{new}.md")): sys.exit(f"refusing: S3-RETURN-{a.tag}-reader-p{new}.md exists")
+        # A PART CUT ONCE IS NOT CUT AGAIN (2026-12-16 01:3x, Ezri): --resplit K always cuts the part K of the partition,
+        # never the half left on disk, so a second --resplit K wrote the same halves again, the second under a new number:
+        # six of tier A's people had one part read eight times (brzostowski, schafer, lloyd, radvan-ripinski, krikortz,
+        # beauchemin). Refused when any half to be written already stands on disk under another number.
+        later = [h for h in hs[1:]]
+        for f in os.listdir(d):
+            m = re.fullmatch(rf"S3-COMPRESSED-{re.escape(a.tag)}-p(\d+)\.md", f)
+            if not m or m.group(1) == a.resplit: continue
+            rows_on_disk = [l for l in open(os.path.join(d, f), encoding="utf-8").read().split("\n") if l.startswith("- ")]
+            for h in later:
+                if rows_on_disk and rows_on_disk == [l for l in h[2] if l.startswith("- ")]:
+                    sys.exit(f"refusing: part {a.resplit} was cut before (its later half stands as p{m.group(1)}); "
+                             f"--resplit cuts the partition's part, not the half on disk: re-run --s3-parts with a lower --s3-target")
         parts, keys = hs, [a.resplit] + news
         if mlabels: MONTHS.update(zip(keys, mlabels))
     names = lambda k: [f"S3-INPUT-{a.tag}-reader-p{k}.md", f"S3-COMPRESSED-{a.tag}-p{k}.md",

@@ -156,6 +156,15 @@ def place(key, rules, pdf=None):
     """The place a work's rules give a key (and, for a rule by PDF range, its PDF page): (text, joined), or None where
     the work has rules and none matches. A rule is (pattern, template) or (pattern, template, range)."""
     if not rules: return ("", False)
+    # A KEY'S «.numbered» TEXT COPY (2026-12-14, Ezri, the sigla of round 3): the place rows written one a key and ending
+    # in «$» (Cosmoglotta's 227, German Occidentalist's, BAnQ's) never matched the «‹key›.numbered» copies the dowse now
+    # reads, so 196 keys had no place; the key is tried again without that ending, no signed row changed
+    got = _place(key, rules, pdf)
+    if got is None and key.endswith(".numbered"):
+        got = _place(key[:-len(".numbered")], rules, pdf)
+    return got
+
+def _place(key, rules, pdf=None):
     for rule in rules:
         rx, t = rule[0], rule[1]
         rng = rule[2] if len(rule) > 2 else None
@@ -176,6 +185,25 @@ def place(key, rules, pdf=None):
 
 def head(key):
     key, pdf = split_key(key)
+    got = _head(key, pdf)
+    # the «.numbered» copy (2026-12-14, as in place()): a work's match ending in «$» («^reu-krasnikov_historio_de_seu_2008$»)
+    # never took the dowse's «‹key›.numbered», so the key is tried again without that ending where no row took it
+    if got[2] == "no siglum" and key.endswith(".numbered"):
+        got = _head(key[:-len(".numbered")], pdf)
+    # THE ITEM'S OWN FILE NAME (2026-12-14, Ezri, round 3's sigla): many signed matches were written for the file's name
+    # as filed («Deligny_-_Mia_esperantista_vivo», «The Clash of Loyalties -- Edmond Privat»), before the item table gave
+    # each item its permanent key («deligny-mia-esperantista-vivo-1943»), which the dowse now cites; where no row takes the
+    # key, the item table's «item» for it is tried, no signed row changed
+    if got[2] == "no siglum":
+        import unicodedata
+        bare = unicodedata.normalize("NFC", key[:-len(".numbered")] if key.endswith(".numbered") else key)
+        it = (table().get(bare) or {}).get("item", "").strip()
+        if it and it != bare:
+            alt = _head(it, pdf)
+            if alt[2] != "no siglum": got = alt
+    return got
+
+def _head(key, pdf):
     for rx, r, rules in load():
         if not rx.search(key): continue
         if r.get("status") != "signed": return None, r.get("entry", ""), f"siglum {r['siglum']} not signed"
@@ -210,6 +238,17 @@ def table():
             if r.get("key"): _T[unicodedata.normalize("NFC", r["key"].strip())] = r
     return _T
 
+# NO LINK TO A SHADOW LIBRARY (2026-12-24, Quark; the editor: ruled that no link is given for material found in shadow
+# libraries, among which he counts Scribd): an address on such a site is as if we had none, whatever register holds it.
+# The sites that put up whatever is uploaded to them (docplayer, dokumen.pub, vdoc.pub and their like) count with Scribd.
+SHADOW = re.compile(r"^https?://(?:[\w-]+\.)*(?:annas-archive|scribd|libgen|library\.lol|z-lib(?:rary)?|zlibrary|singlelogin|1lib|b-ok|sci-hub|"
+                    r"pdfdrive|dokumen\.pub|dokumen\.tips|vdoc\.pub|ebin\.pub|idoc\.pub|doku\.pub|silo\.pub|epdf|kupdf|qdoc|pdfcoffee|"
+                    r"docplayer|studylib|coek|twirpx|flibusta|vk)(?:\.[\w.-]+)?(?::\d+)?(?:/|$)", re.I)
+
+def allowed(u):
+    """U, or None where it is on a shadow library."""
+    return None if u and SHADOW.match(u) else u
+
 def href(u):
     """A URL as a link target: spaces, brackets and quotes percent-encoded, the rest kept (the editor, 2026-10-25, on
     Drezen 1931's temerov link; Markdown ends a link at a space or a bracket)."""
@@ -218,22 +257,40 @@ def href(u):
 
 _WD = None
 def web_downloads():
-    """file stem (NFC), and its key form (lower case, «_» and «.» as «-»), -> the first URL of its note in
+    """file stem (NFC), and its key form (lower case, «_» and «.» as «-»), -> the URL of its note in
     sources/_WEB-DOWNLOADS.tsv (a bare «domain/path» given https://)."""
     global _WD
     if _WD is None:
         import unicodedata
         _WD = {}
         url = re.compile(r"(?:https?://|\b(?=[a-z0-9.-]+\.[a-z]{2,}/))[^\s»«,;)>\]`]+")
+        notes = {}
         for l in open(os.path.join(G, "sources", "_WEB-DOWNLOADS.tsv"), encoding="utf-8"):
             f = l.rstrip("\n").split("\t")
-            if len(f) < 4 or f[0] == "path": continue
-            m = url.search(f[3])
-            if not m: continue
-            u = m.group(0).rstrip(".")
-            if not u.startswith("http"): u = "https://" + u
-            stem = unicodedata.normalize("NFC", os.path.splitext(os.path.basename(f[0]))[0])
-            for s in (stem, re.sub(r"[_.]", "-", stem.lower())): _WD.setdefault(s, u)
+            if len(f) < 4 or f[0] == "path" or l.startswith("#"): continue
+            notes.setdefault((f[0].split("/")[0], f[3]), []).append(f[0])
+        # A NOTE SHARED BY SEVERAL FILES (2026-12-23; the editor, on Krasovskaja 2005 linked to a volume of Tolstoj: pointed out that the
+        # address was not that of a Google Books snippet of the work and had nothing to do with it): its first URL went to every file of the note. Now a file takes the
+        # URL that carries its own name or number; a sole URL also where no other file of the note owns it (a page and its
+        # parts); else none, and the right one goes by hand to SIGLA-ONLINE.tsv. A pattern («<n», «{1..64}») is never a link.
+        name = lambda x: re.sub(r"[^a-z0-9]+", "-", os.path.splitext(x.rstrip("/").split("/")[-1])[0].lower()).strip("-")
+        for (_d, note), paths in notes.items():
+            us = list(dict.fromkeys(m.group(0).rstrip(".:") for m in url.finditer(note)))
+            if not us: continue
+            own = {}
+            if len(paths) > 1:
+                for q in paths:
+                    s = name(q); hit = [u for u in us if len(name(u)) >= 4 and (name(u) in s or s in name(u))]
+                    if len(hit) == 1: own[q] = hit[0]
+            for q in paths:
+                u = us[0] if len(paths) == 1 else own.get(q) or (us[0] if len(us) == 1 and not own else None)
+                ark = re.search(r"[_-]((?:bpt6k|bd6t|btv1b)[0-9a-z]+)$", os.path.splitext(os.path.basename(q))[0])
+                if ark and "gallica" in note.lower(): u = "https://gallica.bnf.fr/ark:/12148/" + ark.group(1)   # Gallica's number is in our file's name
+                if not u or re.search(r"[<{]", u): continue
+                if not u.startswith("http"): u = "https://" + u
+                stem = unicodedata.normalize("NFC", os.path.splitext(os.path.basename(q))[0])
+                for s in (stem, re.sub(r"[_.]", "-", stem.lower())): _WD.setdefault(s, u)
+        return _WD
     return _WD
 
 _FILES = None
@@ -263,28 +320,67 @@ def registers():
     if _LOC is None:
         import unicodedata
         p = os.path.join(G, "profiles", "ONLINE-LOCATIONS.tsv")
-        _LOC = {unicodedata.normalize("NFC", r["key"]): r["url"] for r in rows(p)} if os.path.exists(p) else {}
+        _LOC = {unicodedata.normalize("NFC", r["key"]): r["url"] for r in rows(p) if allowed(r["url"])} if os.path.exists(p) else {}
         _WORKS = {}
         p = os.path.join(G, "profiles", "SIGLA-ONLINE.tsv")
         for r in (rows(p) if os.path.exists(p) else []):
-            _WORKS.setdefault(r["siglum"], []).append((r.get("match", ""), r["url"], r.get("where", "")))
+            if allowed(r["url"]): _WORKS.setdefault(r["siglum"], []).append((r.get("match", ""), r["url"], r.get("where", "")))
     return _LOC, _WORKS
 
+_PLACES = None
+def place_online(label):
+    """The address of one cited place, from the hand table profiles/PLACE-LINKS.tsv (2026-12-25, Miles for Ezri: a place cited with no
+    item of ours had nowhere to have its address written), or None. LABEL is the siglum and the place as the references print them,
+    «SatObs 1907.8.31». For the caller to ask only where online() gives nothing: an item's own address comes first."""
+    global _PLACES
+    import unicodedata
+    if _PLACES is None:
+        p = os.path.join(G, "profiles", "PLACE-LINKS.tsv")
+        _PLACES = {unicodedata.normalize("NFC", f"{r['siglum']} {r['place']}"): r["address"]
+                   for r in (rows(p) if os.path.exists(p) else []) if allowed(r["address"])}
+    return _PLACES.get(unicodedata.normalize("NFC", label))
+
+def link_year(r):
+    """The year an ANNO link asks for. ANNO files an issue under its own year, which is not always the item's date (2026-12-23, Miles
+    and Quark: The Esperanto Monthly's index of 1916 stands under 1917, «ANNO_e0x_19170002»; Kosmoglott's typed list of about 1972 under
+    1922; Lingvo Internacia 1914.7, printed in 1920 by the editor's ruling, in the volume of 1914): ANNO's own code in the
+    item's name first, then the one year in the volume's name, then the item's date."""
+    item = r.get("item") or ""
+    m = re.match(r"(?:ANNO|ONB)_\w{3}_(\d{4})", item)
+    if m: return m.group(1)
+    ys = set(re.findall(r"(?<!\d)(1[89]\d\d|20[012]\d)(?!\d)", item))
+    return ys.pop() if len(ys) == 1 else r.get("year")
+
 def online(key, sig=None):
+    """The item's own online location, or None (_online_of); the «.numbered» copy the dowse reads takes the link of the text it copies,
+    where it has none of its own (2026-12-23, Quark: as head() does for the label; Korĵenkov's columns were listed bare)."""
+    u = allowed(_online_of(key, sig)); k = key.split("@pdf:")[0]
+    return allowed(_online_of(k[:-len(".numbered")], sig)) if u is None and k.endswith(".numbered") else u
+
+def _online_of(key, sig=None):
     """The item's own online location, or None: the generated register; a work row of SIGLA-ONLINE.tsv for the item
     (its pattern matching the key, or the whole work's row where it has a {year} to fill); the item table's origin.
     SIG, the item's siglum where the caller knows it."""
     import unicodedata
     loc, works = registers()
-    k = unicodedata.normalize("NFC", key)
+    # THE KEY WITHOUT ITS PDF QUALIFIER (2026-12-17 22:5x; the editor, of Evstifejev's AntaŭEsp issues listed bare: asked why there was
+    # no address on ANNO and noted that a great many addresses were missing): fact-labels.py qualifies a key whose work is placed by PDF range, «…-1904-anno-0051@pdf:10»
+    # (qual()), and asked for its link with the qualifier on, which no register holds: every such item went unlinked
+    k = unicodedata.normalize("NFC", key).split("@pdf:")[0]
     if k in loc: return loc[k]
     r = table().get(k)
     if sig is None: sig = next((row["siglum"] for rx, row, _ in load() if rx.search(k)), None)
+    # «neniu» in SIGLA-ONLINE.tsv: the text has no address a reader could open, and none is to be looked for in our notes (2026-12-25,
+    # Miles: CanAcad2013 took the address of the year-book named before it in the note of its download)
+    if any(m and u == "neniu" and re.search(m, k) for m, u, _w in works.get(sig, [])): return None
     own = [(m, u) for m, u, _w in works.get(sig, []) if u.startswith("http")]   # «vidu:X» is the page's cross-reference only
     for m, u in own:
-        if m and re.search(m, k): return u
+        if m and re.search(m, k):          # a row for some items only may ask for the year too (2026-12-24: 152 links printed «{year}»)
+            if "{year}" not in u: return u
+            if r and link_year(r): return u.replace("{year}", link_year(r))
+            return re.sub(r"[&?]datum=\{year\}", "", u)
     for m, u in own:
-        if not m and "{year}" in u and r and r.get("year"): return u.replace("{year}", r["year"])
+        if not m and "{year}" in u and r and link_year(r): return u.replace("{year}", link_year(r))
     for m, u in own:
         if not m and "{year}" not in u: return u   # the whole work's one location (a book, a site)
     if not r: return web_downloads().get(k) or saved_url(k)   # a saved page with no item row (the Beauchemin web sources)
@@ -292,9 +388,9 @@ def online(key, sig=None):
     m = re.search(r"https?://[^\s»«,;)]+", o)
     if m: return m.group(0).rstrip(".")
     m = re.search(r"ANNO, title code (\w+)", o)
-    if m: return f"https://anno.onb.ac.at/cgi-content/anno-plus?aid={m.group(1)}" + (f"&datum={r['year']}" if r.get("year") else "")
-    # A BORN-DIGITAL TEXT (2026-10-25; the editor
-    #): never the first URL inside the text, which is one of its references; its source page, from the
+    if m: return f"https://anno.onb.ac.at/cgi-content/anno-plus?aid={m.group(1)}" + (f"&datum={link_year(r)}" if link_year(r) else "")
+    # A BORN-DIGITAL TEXT (2026-10-25; the editor: reported as a systematic fault that the entry KorĵSez listed every
+    # website under the heading Rete): never the first URL inside the text, which is one of its references; its source page, from the
     # born-digital spec (ocr/method/born-digital-spec-*.tsv, the «source» column), and that page's own address: its
     # note in sources/_WEB-DOWNLOADS.tsv, else its <link rel="canonical"> or og:url
     if o.startswith("born-digital"): return born_digital_url(r["item"])
@@ -363,8 +459,17 @@ def work_online(rx, siglum=None):
             pre = re.sub(r"[^A-Za-z]*$", "", pre) or pre
             out.append(("archive.org", f"https://archive.org/search?query=identifier%3A{pre}%2A", len(us)) if len(pre) >= 4
                        else ("archive.org", us[0], len(us)))
-        elif len(us) > 1:
+        elif len(us) > 1 and FOLDER.match(os.path.commonprefix(us)):
             out.append((host, os.path.commonprefix(us).rsplit("/", 1)[0] + "/", len(us)))
-        else:
-            out.append((host, us[0], 1))
+        else:   # each address its own link, the second and later ones by number; a page viewer's book once, at its first page
+            one = {}
+            for u in us: one.setdefault(u.rsplit("/", 1)[0] if host == "viewer.onb.ac.at" else u, u)
+            out += [(host if i == 1 else str(i), u, 1) for i, u in enumerate(one.values(), 1)]
     return out
+
+# THE FOLDERS THAT OPEN FOR A READER (2026-12-24, Miles, each looked at): a work with several addresses there gets the folder as its one
+# link. Everywhere else the addresses' common beginning is no page (Gallica's ark:/12148/, dLibra's edition/, a bare «http://») or a
+# site's front page (books.google.com for the three volumes of RepPatDesTrade): 47 links of the sigla page led nowhere or astray.
+FOLDER = re.compile(r"https?://(tempa\.bitarkivo\.org/gazetoj/[^/]+/|[a-z-]+\.wikipedia\.org/wiki/|occidental-lang\.com/german-occidentalist/"
+                    r"|bulteno\.esperanto-usa\.org/a/|biblbut\.wordpress\.com/kio-estas-kie/|sezonoj\.ru/|pionirojdeesperanto\.wordpress\.com/"
+                    r"|cosmoglotta\.narod\.ru/|www\.cb\.uu\.se/esperanto/|www\.ipernity\.com/blog/32119/)")

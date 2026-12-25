@@ -32,7 +32,7 @@ our-documents pass (the runbook, S5, «A mixed profile»).
 
 --apply <tag> --round N --hand --held (2026-12-06): the hand lines an earlier --hand apply refused because their file had
 uncommitted changes, applied once git status shows the file clean; their rows of FIX-HAND-APPLIED rewritten in place."""
-import csv, importlib.util, json, os, re, sys
+import bisect, csv, functools, importlib.util, json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 S = os.path.join(G, "smelt")
@@ -135,14 +135,32 @@ def raw_lines(source):
         out += [(part, l) for l in cfg.get(part, []) if l.startswith("- $$$")]
     return out
 
+_JOIN = {}
+
+def lines_with(k, raws):
+    """[(return, line)] of the raw lines holding k, at most two (one line alone, or more), or all where all=True is not
+    needed: searched in the source's lines joined as one text (2026-12-22: the giants' 27,000 lines against each source,
+    line by line, ran past ten minutes; the same answers in seconds)."""
+    if id(raws) not in _JOIN:
+        at, n = [], 0
+        for _r, l in raws: at.append(n); n += len(l) + 1
+        _JOIN[id(raws)] = ("\n".join(l for _r, l in raws) + "\n", at, raws)
+    text, at, _keep = _JOIN[id(raws)]
+    if "\n" in k: return []
+    out, p = [], text.find(k)
+    while p >= 0:
+        i = bisect.bisect_right(at, p) - 1; out.append(raws[i])
+        p = text.find(k, at[i] + len(raws[i][1]) + 1)
+    return out
+
 def key_for(fact, anchor, raws):
     """The shortest piece of the fact (or of the anchor) that one raw line alone holds: (key, return) or (None, None)."""
     for text in (fact, anchor.replace("‹", "«").replace("›", "»"), anchor):
         for n in (60, 45, 30):
             k = text[:n].strip()
             if len(k) < 20: continue
-            hits = [(r, l) for r, l in raws if k in l]
             if re.match(r"^`?[A-Za-z0-9._-]+`?, (?:PDF|¶)", k): continue   # a locator piece, never a key
+            hits = lines_with(k, raws)
             if len(hits) == 1: return k, hits[0][0]
     return None, None
 
@@ -156,16 +174,17 @@ def chained_key(fact, anchor, source, raws):
     none (build debt m20, 2026-12-08)."""
     if source not in _ENTS:
         cfg = json.load(open(os.path.join(G, "dowse", source, "facts-config.json"), encoding="utf-8"))
-        _ENTS[source] = [e for e in cfg.get("replace_lines", []) if len(e) > 2 and isinstance(e[1], str)]
+        es = [e for e in cfg.get("replace_lines", []) if len(e) > 2 and isinstance(e[1], str)]
+        _ENTS[source] = [(e, l) for e in es for l in [e[1].replace("\n", " ")]]
     for text in (fact, anchor.replace("‹", "«").replace("›", "»"), anchor):
         for n in (60, 45, 30):
             k = text[:n].strip()
             if len(k) < 20 or re.match(r"^`?[A-Za-z0-9._-]+`?, (?:PDF|¶)", k): continue
-            hits = [e for e in _ENTS[source] if k in e[1]]
+            hits = [e for e, _l in lines_with(k, _ENTS[source])]
             if len(hits) > 1: break    # several entries hold it: this text decides nothing
             if len(hits) == 1:
                 e = hits[0]
-                if all(e[0] in l for r, l in raws if k in l): return e[0], e[2]
+                if all(e[0] in l for r, l in lines_with(k, raws)): return e[0], e[2]
                 break
     return None, None
 
@@ -181,8 +200,15 @@ def chain_warnings(cfg, written_entries):
     return out
 
 
+# THE FAULTS ON THE SAME LINES, TOGETHER (2026-12-22, the giants' S5): a triage row «same-lines», route «none», its fix
+# «‹fault›: ‹the words›», is a fault whose lines all stand in another's; its words go beneath that fault's in the brief,
+# so one reader judges the line once and no two verdicts meet on it
+GUESTS = {}
+
 def prep(tag):
     faults = load_faults(tag)
+    for r in csv.reader(open(os.path.join(S, f"FAULTS-TRIAGE-{lt(tag)}.tsv"), encoding="utf-8"), delimiter="\t"):
+        if len(r) == 6 and r[1] == "same-lines" and (m := re.match(r"⇒ (\S+): (.*)$", r[4])): GUESTS.setdefault(m.group(1), []).append(m.group(2))
     tri = [r for r in csv.reader(open(os.path.join(S, f"FAULTS-TRIAGE-{lt(tag)}.tsv"), encoding="utf-8"), delimiter="\t")
            if r and not r[0].startswith("#") and to_reader(r)]
     by_src, keys, unkeyed, rawc = {}, [], [], {}
@@ -197,7 +223,8 @@ def prep(tag):
             source = srcfile.replace("-dowse.md", "")
             if not os.path.exists(os.path.join(G, "dowse", source, "facts-config.json")):
                 unkeyed.append((fid, n, f"no settings for {srcfile} (an older file, fixed by hand)")); continue
-            raws = rawc.setdefault(source, raw_lines(source))
+            if source not in rawc: rawc[source] = raw_lines(source)   # read once (2026-12-22: setdefault read it at every line)
+            raws = rawc[source]
             # A LINE AN EARLIER ENTRY WROTE (build debt m20; batch 10's S5 (f), 2026-12-05: five fixes misfired, mended by
             # hand): where the line the reader saw is the output of a replace_lines entry, the key is that entry's own key
             # and return, so --apply rewrites that entry (its «an entry of this key and return written before» rule) in
@@ -258,7 +285,7 @@ def write_left(tag, unkeyed, faults):
 # FIX-BRIEF-<tag>-<source>--p01.md (page), --l01.md (line); returns FIX-RETURN-<tag>-<source>--p01.md and so on.
 LINE_ONLY = {"kind", "voice", "agent", "object", "group-ref", "general", "our-note"}
 PIECE_LINES, LINE_PIECE_LINES, PAGE_CAP = 60, 150, 7000
-_TEXTS = {}
+_TEXTS, _MARKS = {}, {}
 
 def item_text(item, cfg):
     """The text file of a locator's item: by the item table's keys, then the source's own texts; or None."""
@@ -295,8 +322,11 @@ def cut_page(path, kind, n):
         strip = (lambda x: re.sub(r"<[^>]*>", "", x)) if path.endswith(".html") else (lambda x: x)
         s = "\n".join(f"l. {i + 1}: {strip(ls[i]).strip()}" for i in range(max(0, n - 6), min(len(ls), n + 5)) if strip(ls[i]).strip())
         return s if len(s) <= PAGE_CAP else s[:PAGE_CAP] + " …⟦tranĉita⟧"
-    m = re.search(rf"=== (?:page|¶) {n} ===\s*(.*?)(?==== (?:page|¶) \d+ ===|\Z)", t, re.S)
-    if m: s = m.group(1)
+    if path not in _MARKS:   # each text's page marks found once (2026-12-22)
+        ms = list(re.finditer(r"=== (?:page|¶) (\d+) ===", t)); _MARKS[path] = {}
+        for i, x in enumerate(ms): _MARKS[path].setdefault(x.group(1), (x.end(), ms[i + 1].start() if i + 1 < len(ms) else len(t)))
+    m = _MARKS[path].get(str(n))
+    if m: s = t[m[0]:m[1]].lstrip()
     elif kind == "¶":
         blocks = [b for b in re.split(r"\n\s*\n", t) if b.strip()]
         s = blocks[n - 1] if 0 < n <= len(blocks) else None
@@ -323,6 +353,12 @@ def write_pieces(tag, by_src, unkeyed):
             fp = os.path.join(G, "profiles", "by-source", f"{source}.md" if HAND else f"{source}-dowse.md")
             srcl[source] = [x.rstrip("\n") for x in open(fp, encoding="utf-8") if x.startswith("- $$$")] if os.path.exists(fp) else []
         return srcl[source]
+    by_place = {}
+    def on_page(source, item, kind, n):   # the source's lines by their place, once a source (2026-12-22)
+        if source not in by_place:
+            by_place[source] = {}
+            for x in src_lines(source): by_place[source].setdefault(place(x), []).append(x)
+        return by_place[source].get((item, kind, n), [])
     tot = {"p": [0, 0, 0, 0], "l": [0, 0, 0, 0]}
     for mode in ("p", "l"):
         mine = [(s, fid, v) for s in sorted(by_src) for fid, v in by_src[s].items() if (v[0] in LINE_ONLY) == (mode == "l")]
@@ -361,6 +397,7 @@ def write_pieces(tag, by_src, unkeyed):
             body, pages, own = ["## La difektoj", ""], [], set()
             for s, fid, (pat, problem, fix, f, ls) in piece:
                 body += [f"### {fid} · {pat}", "", f"- **La fonto:** {s}", f"- **La problemo:** {problem}", f"- **La riparo proponita:** {fix}", f"- **La vortoj de la smelt-legilo:** {' '.join(f['text'])}"]
+                body += [f"- **Ankaŭ pri la samaj linioj, alia noto (riparu ambaŭ en unu verdikto):** {g}" for g in GUESTS.get(fid, [])]
                 for n, l, loc, copy in ls:
                     pl = place(loc); pk = (s,) + pl if pl else None
                     if mode == "p" and not pl: NOPLACE.append(f"{fid} L{n}: {(loc or '')[:70]}")   # no page given: said, not silent
@@ -378,7 +415,7 @@ def write_pieces(tag, by_src, unkeyed):
                     pg += [f"### Paĝo {q}: {item}, {kind} {n} ({s})", ""]
                     pg += ["```", txt, "```"] if txt else [f"⟦La paĝo ne troviĝis en la teksto{(': ' + chr(96) + path + chr(96)) if path else ''}; relegu ĝin tie, se vi povas, aŭ skribu SAMA kun noto.⟧"]
                     tot["p"][2] += 0 if txt else 1
-                    others = [x for x in src_lines(s) if place(x) == (item, kind, n) and fields(x)[0][:40] not in own]
+                    others = [x for x in on_page(s, item, kind, n) if fields(x)[0][:40] not in own]
                     if others:
                         # the other lines by their person and fact only (2026-11-13: in full they were 45% of the pieces;
                         # what a reader checks against is the fact, not the anchor or the locator, which the page above gives)
@@ -392,6 +429,7 @@ def write_pieces(tag, by_src, unkeyed):
     print(f"page pieces: {tot['p'][0]}, {tot['p'][1]} lines, {tot['p'][3]} chars, {tot['p'][2]} pages not found; line pieces: {tot['l'][0]}, {tot['l'][1]} lines, {tot['l'][3]} chars")
     if NOPLACE: print(f"lines in page pieces whose locator names no page ({len(NOPLACE)}), their readers given none: " + "; ".join(NOPLACE))
 
+@functools.lru_cache(maxsize=None)   # --apply asks for every return's lines once a source (2026-12-22: 286 sources × 5 s)
 def reader_form(l, keys=True):
     """A fix reader's line in the readers' form: the profile's date guess off («[sen dato; divene …]» → «[sen dato]»:
     the harvest makes the guess), the profile's own marks off (a trailing «⟦kontribuo: …⟧», which the harvest adds, and
@@ -436,7 +474,7 @@ KEY2ITEM, KEY_RE = {}, []
 # act's date and label; landed so, the facts line no longer ends its date in «☞» and the plan's line is lost. The act's
 # form is turned back into the facts line's: the date from the label, the label off. 7 lines of earlier batches mended
 # by the same rule (smelt/PLAN-FORM-MEND-2026-11-21.tsv).
-PLAN_LABEL = re.compile(r"la anonco de plano, ☞ ([^;·]*?☞)(?:;\s*|\s*(?=·|$))")
+PLAN_LABEL = re.compile(r"la (?:anonco|propono) de plano, ☞ ([^;·]*?☞)(?:;\s*|\s*(?=·|$))")
 def plan_form(l):
     """A reader's line in the act form of a plan pair turned into the facts line's plan form; any other line unchanged."""
     m = PLAN_LABEL.search(l)
@@ -480,7 +518,9 @@ def kin_qualifiers(lines):
 def apply(tag):
     tag0, tag = tag, ft(tag)   # this round's files; the triage stays the tag's own
     keys = {}
-    for r in csv.DictReader(open(os.path.join(S, f"FIX-KEYS-{tag}.tsv"), encoding="utf-8"), delimiter="\t"):
+    # QUOTE_NONE (2026-12-22): --prep writes this table with no quoting, and a key can open with a quotation mark; read as
+    # quoted, two such keys of 2026-12-14s-b5 took 1,313 rows with them. (The hand files' table is written quoted.)
+    for r in csv.DictReader(open(os.path.join(S, f"FIX-KEYS-{tag}.tsv"), encoding="utf-8"), delimiter="\t", quoting=csv.QUOTE_NONE):
         keys[(r["fault"], int(r["L"]))] = r
     by_src, applied_ids = {}, set()
     for (fid, n), r in keys.items(): by_src.setdefault(r["source"], []).append((fid, n, r))
@@ -495,7 +535,8 @@ def apply(tag):
         if source in skip: print(f"{source}: held (--skip)"); continue
         # the pooled pieces (2026-11-13): every piece's return filed, or nothing is applied; a source's lines are those its
         # keys name, from any piece (a fault id is one person's, a line one source's)
-        briefs = sorted(f for f in os.listdir(S) if f.startswith(f"FIX-BRIEF-{tag}--"))
+        briefs = sorted(f for f in os.listdir(S) if f.startswith(f"FIX-BRIEF-{tag}--")
+                         and not f.endswith(".untrimmed.md"))   # the page trim's kept originals, not pieces (2026-12-19)
         rps = [os.path.join(S, x.replace("FIX-BRIEF-", "FIX-RETURN-")) for x in briefs] or [os.path.join(S, f"FIX-RETURN-{tag}-{source}.md")]
         missing = [os.path.basename(p) for p in rps if not os.path.exists(p)]
         if missing: sys.exit(f"refusing: returns not filed: {', '.join(missing)}")
@@ -641,7 +682,8 @@ def apply_hand(tag):
     import subprocess
     tag0, tag = tag, ft(tag)
     keys = {(r["fault"], int(r["L"])): r for r in csv.DictReader(open(os.path.join(S, f"FIX-KEYS-{tag}.tsv"), encoding="utf-8"), delimiter="\t")}
-    briefs = sorted(f for f in os.listdir(S) if f.startswith(f"FIX-BRIEF-{tag}--"))
+    briefs = sorted(f for f in os.listdir(S) if f.startswith(f"FIX-BRIEF-{tag}--")
+                    and not f.endswith(".untrimmed.md"))   # the page trim's kept originals, not pieces (2026-12-19)
     rps = [os.path.join(S, x.replace("FIX-BRIEF-", "FIX-RETURN-")) for x in briefs]
     missing = [os.path.basename(p) for p in rps if not os.path.exists(p)]
     if missing: sys.exit(f"refusing: returns not filed: {', '.join(missing)}")

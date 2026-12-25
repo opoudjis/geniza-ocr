@@ -1,4 +1,7 @@
 #!/bin/bash
+# PROCEDURE (2026-12-11): run only from geniza/ocr/method/CUPEL-BATCH-RUNBOOK-2026-12-11.md (new batches) or
+# CUPEL-RERUN-RUNBOOK-2026-12-11.md (corpus items). «The run sheet» below is archived (ocr/method/archive/); never run from it.
+# Languages: the FIFTH argument (after the gate), never LANGS before the detached call. C7c is required for every batch.
 # cupel-c7c — the run sheet's C7b.2 (small capitals) and C7c (columns rounds 1 and 2, the blocks cut, the gutter cut (since
 # 2026-10-28), Fraktur, second readings, empty pages) for one batch, under rule 0, as ONE repo tool so that no step asks (the editor 2026-10-24: «cupel
 # fix to make it autopilot: approved»; the run sheet's command templates). Made general from cupel18a's driver of 2026-10-23.
@@ -16,6 +19,7 @@
 set -e
 cd "$(dirname "$0")/.."
 B=${1:?batch dir}; L=${2:?full list}; NEW=${3:?NEW list}; GATE=${4:?gate .md.json}
+export TMPDIR="$(cd "${TMPDIR:-/tmp}" && pwd -P)"   # the temp folder by its real path (2026-12-11; see tools/cupel-convert.sh)
 G=published/heterophony-resources/geniza; R=$G/sources/ocr-rendersearch
 T=tools/ocr-reocr-best.py; J=${J:-14}
 K="--progress $B/PROGRESS.txt --chunk 100 --jobs $J"

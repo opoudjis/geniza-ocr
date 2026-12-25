@@ -181,11 +181,12 @@ def entries(item):
         # instruktisto — 29 yari»; «Pierre. 15 Avenue des Eperons d'or — Ixelles Bruxelles — Imprimisto — 27 yari»)
         if ci is None and ai:
             for i in range(0, ai):
-                ch = [c.strip(" .") for c in re.split(r"[,.]\s+", f[i]) if c.strip(" .")]
+                ch = [c.strip(" .") for c in re.split(r"[,.]\s+|-\s+(?=(?i:" + KCORE + r")\b)", f[i]) if c.strip(" .")]   # (and «Madrid- Hispanio», 2026-12-08dc)
                 k = next((j for j, c in enumerate(ch) if KNOWNC.match(c)), None)
                 if k is not None:
                     e["country"] = KNOWNC.match(ch[k]).group(0)
-                    e["town"] = ch[k - 1] if k >= 1 else (f[i - 1] if i >= 1 else "")
+                    # (a province after «:» gives way to the field before, never the name's field: De Guesnet's «: St-Brieuc» is his town)
+                    e["town"] = (ch[k - 1] if k >= 1 and not (ch[k - 1].lstrip().startswith(":") and i >= 2) else (f[i - 1] if i >= 2 else "")).lstrip(": ")
                     ci = i; break
             if ci is None and ai >= 2:
                 e["town"] = f[ai - 2] if ai - 2 >= 1 else ""; ci = ai - 2
@@ -201,7 +202,10 @@ def entries(item):
             if rest_: e["occ"] = rest_
             elif ci is not None and ai and ci + 2 < ai: e["occ"] = f[ci + 2]
             else: e["occ"] = ""
-        if ai is not None and e["occ"] and (JM.town_anywhere(e["occ"]) or NR_fold(e["occ"]) == NR_fold(e.get("town") or "")):
+        if ai is not None and e["occ"] and (JM.town_anywhere(e["occ"]) or NR_fold(e["occ"]) == NR_fold(e.get("town") or "")
+                                            or (e.get("town") and NR_fold(e["occ"]).startswith(NR_fold(e["town"])) and len(e["town"]) >= 4)
+                                            or (len(re.split(r"[-,]", e["occ"])[0].strip()) >= 4 and re.split(r"[-,]", e["occ"])[0].strip()[:1].isupper()
+                                                and JM.town_anywhere(re.split(r"[-,]", e["occ"])[0].strip()))):   # («Berchem-Luxemburg», 2026-12-08dc)
             pre = re.sub(r"[,;]?\s*\d{1,2}\s*[yv]ari.*$", "", f[ai]).strip(" ,.;")
             e["occ"] = pre if pre and not AGE.search(pre) else ""
         if not e["town"]: e["town"], e["town_fb"] = town_fallback(f, ai, e["given"]), True
@@ -218,17 +222,29 @@ def entries(item):
             e["town"] = rv.group(1) if rv else ""
         # (2026-12-08dc) a department in brackets is no town, the place before it is («College de Lesneven (Finistere)»); a
         # «Region-Country» chunk is the region, the chunk before it the town («Fosseboudeau près Blaye, Gironde-Francio»)
-        if e["town"] and re.search(r"\(\s*" + re.escape(e["town"][:6]), raw):
-            bm = re.search(r"([A-ZÀ-Ž][\wÀ-ž'’-]{2,})\s*\(\s*" + re.escape(e["town"][:6]), raw)
+        if e["town"] and len(e["town"]) >= 4 and re.search(r"\(\s*" + re.escape(e["town"][:6]) + r"[\w-]*\s*\)", raw):
+            bm = re.search(r"([A-ZÀ-Ž][\wÀ-ž'’-]{2,})\s*\(\s*" + re.escape(e["town"][:6]) + r"[\w-]*\s*\)", raw)
             if bm: e["town"] = bm.group(1)
         rc = re.search(r"([^,—–]+),\s*" + re.escape(e["town"] or "\x00") + r"\s*-\s*(?:" + KCORE + r")\b", raw, re.I) if e["town"] else None
         if rc: e["town"] = rc.group(1).strip(" .")
         # «X près Y», «X ap. Y», «X b/ Y», «X bei Y»: X, named though the gazetteer may not know it («Niedersedlitz ap. Dresden»,
         # «Warstade B/ Stade»: the gazetteer took the bigger town after the marker)
+        # (the second round: «Niedersedlitz. Sachsenwerk ap. Dresden», the factory before the marker; «Jaubegast ap. Dresden»,
+        # the OCR's Laubegast) X where the gazetteer knows it; else a known place just before X; else «X apud Y», as printed
         near = None
         for src in (e["town"] or "", raw):
-            nm_ = re.search(r"([A-ZÀ-Ž][\wÀ-ž'’-]{2,}(?:[ -][A-ZÀ-Ž][\wÀ-ž'’-]+)?)\s+(?:près|pres|ap\.?|apud|[Bb]/|bei|b\.)\s+[A-ZÀ-Ž]", src)
-            if nm_ and (not e["town"] or e["town"] in src[nm_.start():nm_.end() + 40] or src is e["town"]): near = nm_.group(1); break
+            nm_ = re.search(r"([A-ZÀ-Ž][\wÀ-ž'’-]{2,}(?:[ -][A-ZÀ-Ž][\wÀ-ž'’-]+)?)\s+(?:près|pres|ap\.?|apud|[Bb]/|bei|b\.)\s+([A-ZÀ-Ž][\wÀ-ž'’-]+)", src)
+            if nm_ and (not e["town"] or e["town"] in src[nm_.start():nm_.end() + 40] or src is e["town"]):
+                x, y = nm_.group(1), nm_.group(2)
+                if JM.town_anywhere(x): near = x
+                else:
+                    before = [w for w in re.split(r"[.,;]\s*", re.split(r"[—–]", src[:nm_.start()])[-1]) if w.strip()]
+                    k_ = next((w.strip() for w in reversed(before[-2:]) if len(w.strip()) >= 4 and JM.town_anywhere(w.strip())), "")
+                    # (a capitalised word just before X in the same field, after a stop, is the place: «Niedersedlitz. Sachsenwerk»)
+                    pv = before[-1].strip() if before and re.search(r"\.\s*$", src[:nm_.start()].rstrip()[:-len(x)] if src[:nm_.start()].rstrip().endswith(x) else src[:nm_.start()]) else ""
+                    pv = pv if re.fullmatch(r"[A-ZÀ-Ž][a-zà-ž]{3,}(?:-[A-ZÀ-Ž]?[a-zà-ž]+)?", pv) and pv not in (e["given"] or "") else ""
+                    near = k_ or (f"{pv} apud {y}" if pv else f"{x} apud {y}")
+                break
         if near: e["town"] = near
         tw_ = e["town"]
         known = tw_ if tw_ and (JM.town_anywhere(tw_) or near) else next((w for w in re.split(r"[,;()]|\.\s*|\s+ap(?:ud)?\.?\s+|[-–:]\s*|\s+", tw_ or "")

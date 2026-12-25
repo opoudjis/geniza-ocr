@@ -124,12 +124,31 @@ def dowse(recognised):
     # THE PAGE BY STAGE (Ezri, 2026-11-11: one table a stage; its first line is now the sinter table's alone). The sources
     # read but not yet folded in are the dowse table's line «**N fontoj, N eroj.**», counted beside them (Miles, 2026-11-11;
     # the editor)
-    dw = re.search(r"## Etapo dowse[^\n]*\n+\*\*([\d ]+) fontoj, ([\d ]+) eroj\.", t)
+    # (since 2026-11-18 the line goes on with the words and facts, «… eroj, N vortoj, …»: «[.,]», Miles, 2026-12-25)
+    dw = re.search(r"## Etapo dowse[^\n]*\n+\*\*([\d ]+) fontoj, ([\d ]+) eroj[.,]", t)
     num = lambda s: int(s.replace(" ", ""))
+    # WHAT IS STILL TO READ, BY THE PAGE'S OWN TABLE (Miles, 2026-12-25; the editor: pointed out that some texts had
+    # been left out deliberately and that those should not be counted; said that the counts ought to be zero at present): the table «Etapo cupel» leaves out second copies, texts left
+    # out on purpose and texts that are not corpus; without the table nothing waits. And a run in both the sinter and the
+    # dowse table («(parte)») is one source read, counted once
+    if "## Etapo sinter" in t:
+        def table(stage):
+            m_ = re.search(rf"## Etapo {stage}[^\n]*\n(.*?)(?=\n## |\Z)", t, re.S)
+            sig, minor = set(), 0
+            for r in re.findall(r"(?m)^\| ([^|]+) \| ([^|]*)", m_.group(1) if m_ else ""):
+                if r[0] in ("Siglo", "---"): continue
+                k = re.match(r"aliaj fontoj sen siglo: ([\d ]+) titol", r[1])
+                if r[0].strip() == "—" and k: minor += num(k.group(1))
+                else: sig.add(r[0].strip())
+            return sig, minor
+        (s1, m1), (s2, m2) = table("sinter"), table("dowse")
+        cu = re.search(r"## Etapo cupel[^\n]*\n+\*\*([\d ]+) fontoj, ([\d ]+) eroj[.,]", t)
+        return (num(m.group(1)), num(m.group(2)), int(old.group(1)) if old else 0, num(cu.group(2)) if cu else 0,
+                num(cu.group(1)) if cu else 0, (num(dw.group(1)), num(dw.group(2)), len(s1 | s2) + m1 + m2) if dw else None)
     toread = recognised - done
     torun = {run_of(i) for i in toread} - {run_of(i) for i in done}   # a run none of whose items is read yet
     return (num(m.group(1)), num(m.group(2)), int(old.group(1)) if old else 0, len(toread), len(torun),
-            (num(dw.group(1)), num(dw.group(2))) if dw else None)
+            (num(dw.group(1)), num(dw.group(2)), num(m.group(1)) + num(dw.group(1))) if dw else None)
 
 
 def mentions():
@@ -182,7 +201,7 @@ def main():
              # are the sinter's, the dress counted within it): dowse = every source read, whether folded in or not; sinter =
              # those folded into the profiles, and those read and waiting. The same counts as before, split.
              f"* dowse:\n"
-             f"  * {n(runs + (dw[0] if dw else 0))} fontoj legitaj ({n(read + (dw[1] if dw else 0))} eroj), "
+             f"  * {n(dw[2] if dw else runs)} fontoj legitaj ({n(read + (dw[1] if dw else 0))} eroj), "
              f"{n(torun)} fontoj legotaj ({n(toread)} eroj)"
              + (f"; krome {n(older)} fontoj legitaj per la pli frua metodo aŭ relegotaj" if older else "") + "\n"
              f"  * {n(men)} mencioj eltiritaj, grupigitaj en {n(fg)} faktogrupoj: {n(fg1)} en unu fonto, "

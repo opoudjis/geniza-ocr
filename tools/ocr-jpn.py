@@ -34,6 +34,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import cupel_progress as CP   # CU19: --progress
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 from ocr_page_images import page_images
 _spec = importlib.util.spec_from_file_location("lm", os.path.join(HERE, "ocr-layout-mixed.py"))
@@ -152,6 +153,8 @@ def main():
     ap.add_argument("--out-jpn", required=True)
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--work", default=None, help="where the block crops are cut (default <out-jpn>/.work-ocr-jpn)")
+    ap.add_argument("--progress", default=None, help="rule 0 (CU19, 2026-12-17): rewrite this PROGRESS.txt every minute and "
+                    "every 25 pages (cupel_progress.Progress; a .log beside it); the pages already done are not counted")
     a = ap.parse_args()
     WORK = a.work or os.path.join(a.out_jpn, ".work-ocr-jpn"); os.makedirs(WORK, exist_ok=True)
     pdfs = {os.path.splitext(os.path.basename(l.strip()))[0]: l.strip() for l in open(a.pdfs) if l.strip()}
@@ -163,8 +166,10 @@ def main():
             if m and not os.path.exists(os.path.join(d, f"page-{int(m.group(1)):04d}.jpn.json")):
                 jobs.append((d, pdfs[os.path.basename(d)], int(m.group(1))))
     print(f"{len(dirs)} items · {len(jobs)} pages to do", flush=True)
+    P = CP.Progress(a.progress, "ocr-jpn", len(jobs), 0, 25) if a.progress else None
     with fut.ThreadPoolExecutor(max_workers=a.jobs) as ex:
         for i, (d, rec) in enumerate(ex.map(do_page, jobs), 1):
+            if P: P.tick()
             if i % 25 == 0 or i == len(jobs):
                 print(f"{i} of {len(jobs)} pages", flush=True)
     ji, jp = companions(dirs, a.out_jpn)
@@ -172,8 +177,10 @@ def main():
     errs = sum(1 for r in recs if r.get("skipped") == "error")
     vert = sum(1 for r in recs for b in r.get("blocks", []) if b.get("vertical"))
     heavy = sum(1 for r in recs if r.get("jpn_area", 0) >= 0.25)
-    print(f"Japanese: {ji} items, {jp} pages ({heavy} a quarter or more Japanese) · vertical blocks {vert} · "
-          f"page errors {errs}", flush=True)
+    line = (f"Japanese: {ji} items, {jp} pages ({heavy} a quarter or more Japanese) · vertical blocks {vert} · "
+            f"page errors {errs}")
+    if P: P.finish(line)
+    print(line, flush=True)
     try:
         os.rmdir(WORK)
     except OSError:

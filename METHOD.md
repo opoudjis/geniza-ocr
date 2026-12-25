@@ -439,6 +439,20 @@ Since v1.8 the method has gained the directories read by tool, the gazetteer of 
 
 As before, the code is as run and only comments, docstrings and the text the tools write into their own reports and briefs were edited, the editor's words given as dated paraphrases (about 340 in the tools and 53 in the runbooks, found by blind readers and by the scrub's rules, and settled by script and by hand). A check of each tool's syntax tree against the working copy, every string that differs listed and read, passed for all 138.
 
+### Release v1.10: the runbooks rewritten, the tools brought up to date (25 December 2026)
+
+The runbooks published so far were the project's own working files: complete, but long, and full of its history. v1.10 replaces five of them with texts written for readers who don't know the project.
+
+- **Six texts in plain language**, dated `-2026-12-25`: the cupel, the cupel again, the dowse, the dress, the sinter and the smelt. Each says what the stage is for, gives the steps with their commands, and tells what went wrong and what was learned from it. The earlier editions stay beside them for anyone who wants the full detail. They are unchanged, except the dowse's four: passages about the project's own set-up were taken out of those, and each says so.
+- **The cupel's run sheet is now two runbooks**: `runbooks/CUPEL-BATCH-RUNBOOK.md` for new items, and `runbooks/CUPEL-RERUN-RUNBOOK.md` for items that are read again. `runbooks/CUPEL-RUN-SHEET.md` points to both. Where this document cites `RUNBOOK.md` with a section number (§), it means the first runbook, `runbooks/CUPEL-RUNBOOK-2026-10-03.md`; the steps have kept their numbers, C0 to C13.
+- **What is new since v1.9**: the author of a judgement printed in a journal is looked for and named; letters and biographies are read in smaller parts; the works a person signed in our own sources are listed as works; a finished set of biographies is rebuilt by one command; and the printed copy is refused if its sections, its language or its links are faulty.
+- **The publishing runbook** (`runbooks/PROSOPOGRAPHY-PUBLISHING-RUNBOOK.md`) is brought up to date by a three-way merge, as before.
+
+- **98 published tools brought up to their code as run**, by the same merge as in earlier releases, and **34 tools added**, so that every tool the runbooks name is here, with the modules they call: among them the ones that find who wrote a piece (`tools/journal-authors.py`, `tools/smelt_voices.py`, `tools/authors-in-sentences.py`), that add a second reading to a first (`tools/dowse-second-reading.py`), that make the lists of works (`tools/works-indexes.py`, `tools/works-own.py`, `tools/biblio-graft.py`), that rebuild a finished set of biographies (`tools/rebuild-bios.py`), and that lay out and check the printed copy (`tools/bio_layout.py`, `tools/smelt_links_check.py`).
+- **Not here:** `genizo-dl-push.py`, which the publishing runbook names. It works only with the project's own website.
+
+As before, the code is as run, and only comments, docstrings and the text the tools write into their own reports were edited. The editor's words are given as paraphrases: about 130 in this release, found by blind readers among 2,474 quotations and settled by script and by hand. A check of each tool's syntax tree against the working copy, with every string that differs listed, passed for all 132.
+
 ## 7. Vision, only where a check shows a problem
 
 "Vision" here means transcription of a page image by an AI vision model rather than by OCR. It is used only where a check has shown a quality problem, never as the default, and the quota is finite (`tools/ocr-vision-batch.py`, header; RUNBOOK.md § 2, rule 10). At intake, new items are converted by OCR (C4), and vision on their pages comes only after the image sort, on the editor's word (RUNBOOK.md § 1a, "Where each test runs").

@@ -7,7 +7,7 @@
 
 A display layer: the readers keep citing L-numbers, the numbers of the frozen profile they read; this tool shows each
 line by its label. The label: the work's siglum (since 2026-10-24 the signed sigla, profiles/SIGLA.tsv, with the place
-within the work by profiles/SIGLA-PLACES.tsv, «AmEsp 1910.3», through tools/sigla.py, by the item key of the line's
+within the work by profiles/SIGLA-PLACES.tsv, «AmEsp 1910 v7.3», through tools/sigla.py, by the item key of the line's
 locator; a work with no signed siglum gets no label, «?», and is listed with the rule's proposal for the editor's sign-off:
 no code is coined here any more, the editor), the place
 (the printed page, by the locator's «prese» and the page map, since 2026-10-25: see printed(); the ¶ or the line) and a letter, the line's order among all the lines of its dowse file at that
@@ -81,11 +81,14 @@ def printed(key, pdf, prese=None):
         return f"[{n}]" if src == "count" else f"≈{n}"
     m = re.fullmatch(r"\[(\d+)\]", w) or re.match(r"(\d+)\s*(?:\?|, kalkulita)", w)
     if m: return f"≈{m.group(1)}"
-    if re.search(r"kovrilo|titolpaĝo|aldono", w): return f"[{w}]"
+    # A COVER WITH ITS SCAN PAGE (2026-12-17, the smelt's build debt (e), ebner-B4: every advertisement on the covers of
+    # Germana Esperantisto 1905, one ANNO year file, labelled «GermEsp 1905#90:[interna kovrilo]ad», the issues not told
+    # apart): a page the legilo names by its word, not its number, keeps the scan's page beside it, «[interna kovrilo]{10}»
+    if re.search(r"kovrilo|titolpaĝo|aldono", w): return f"[{w}]{{{pdf}}}"
     return f"{{{pdf}}}"   # «{14}», the editor 2026-11-09
 
 def work(key):
-    """The label's head for an item key («AmEsp 1910.3»), the work's entry, and why there is none."""
+    """The label's head for an item key («AmEsp 1910 v7.3»), the work's entry, and why there is none."""
     return sigla.head(key)
 
 def qual(key, pdf):
@@ -103,6 +106,10 @@ def rule(key):
 def locator(l):
     """(item key, place) of a fact line's first locator field, or None; an old roster or fold line's locator by text
     file (`old_locator`) when no field has the item form."""
+    # A «p. N» FIELD WAITS FOR A BETTER ONE (2026-12-14, round 3's sigla: 8 false keys, «CEOLE», «OVP», «LZ2», «Bruijn»,
+    # «Steier», «korty», «matik», «peranto», were the quote field's opening «X, p. N», read before the true locator
+    # «gorecka-korjenkov-…, PDF 151» in the next field): the first «PDF / ¶ / l.» locator wins; a «p. N» only if none follows
+    later = None
     for p in l.split(" · "):
         # AN ABSENCE OR A SWEEP (2026-11-10; the editor, on the Belga Sonorilo sweep: as with the absence sweeps
         # already ruled on, the source cited with no particular issue): «absence:SIGLA[,SIGLA] [extent]» or
@@ -114,20 +121,25 @@ def locator(l):
         if m and m.group(6) and not re.search(r"[A-Za-z]", m.group(1)): m = None
         if m:
             if m.group(2): return qual(m.group(1), int(m.group(2))), printed(m.group(1), int(m.group(2)), m.group(3))
-            if m.group(6): return m.group(1), m.group(6)
+            if m.group(6):
+                if later is None: later = (m.group(1), m.group(6))
+                continue
             return m.group(1), f"¶{m.group(4)}" if m.group(4) else f"l.{m.group(5)}"
+    if later: return later
     pl = path_locator(l)
     if pl: return pl
     o = old_locator(l)
     if o: return (qual(o[0], int(o[1])), printed(o[0], int(o[1])))
     b = bare_locator(l)
     if b: return b
+    pr = prose_locator(l)
+    if pr: return pr
     # A VOLUME WITH NO PAGE (2026-11-10; the editor to «BelgSon 1912v» for «belgasonorilo-1912», «la paĝo ne troviĝis»):
     # a field that is an item key alone, its work signed, labelled by the siglum and place only
     for p in l.split(" · ")[2:]:
         k = p.strip()
         if re.fullmatch(r"[A-Za-z][\w.\-]*", k) and len(k) > 6 and work(k)[0]: return "volume:" + k, ""
-    return None
+    return own_doc_locator(l)
 
 # THE FILE-PATH LOCATORS (2026-11-09; the hand dowses' «sources/<dir>/…/<file> l.N (…)», which held 13 labelled copies; the
 # editor): an item's file (its stem in the item table, less «.embedded», «_djvu», «_text»; or its key form, lower case
@@ -138,6 +150,114 @@ def locator(l):
 PATHLOC = re.compile(r"sources/(.+?\.(?:txt|wikitext|md|html?))\s+l\.\s?(\d+)(?:\s*\(([^)]*)\))?")
 
 BARELOC = re.compile(r"(?<![/\w.-])([\w.-]+\.txt)\s+l\.\s?(\d+)")
+
+# THE PROSE LOCATORS (2026-12-14, the editor 22:1x, of round 3's 1,070 lines): a source named
+# in words, as the old roster lines and the hand dowses wrote it, read as it stands into a key a signed siglum takes; the
+# place where the words give one, else none, and the label is then the siglum and the article alone, never an invented
+# page («Wikip eo Per Ahlberg»). Tried after every other form, so a line with a proper locator never comes here.
+PROSE = [
+    # «eo.wikipedia «Per Ahlberg» (rev. 2024-12-28)», «ru.wikipedia, «Лойко, …»»: the article, by Wikip's «‹lang›wiki-» keys
+    (re.compile(r"\b([a-z]{2,3})\.wikipedia,? «([^»]+)»"), lambda m: (f"{m.group(1)}wiki-{m.group(2)}", "")),
+    # «https://sezonoj.ru/2015/03/bourlet/»: Korĵenkov's column, by KorĵSez's keys (the year, the month, the slug)
+    (re.compile(r"https?://sezonoj\.ru/(\d{4})/(\d\d)/([^/\s,»)]+)"), lambda m: (f"korzhenkov-sezonoj-{m.group(1)}-{m.group(2)}-{m.group(3)}", "")),
+    # «Pioniroj blog, post 2019-11-25/1-a-parto-…»: the post, by PionBlog's keys (its date and slug)
+    (re.compile(r"Pioniroj blog, post (\d{4}-\d\d-\d\d)/([^,\s]+)"), lambda m: (f"pioniroj-{m.group(1)}-{m.group(2)}", "")),
+    # our own document cited by its path, «profiles/by-source/belga-esperantisto-people-2026-09-11» (GZ by name)
+    (re.compile(r"^\s*(?:profiles/by-source/)?((?:[a-z0-9]+-)+20\d\d-\d\d-\d\d)(?:\.md)?\s*$"), lambda m: (m.group(1), "")),
+    # the Jubilee Tolstoj by volume and page, «Полное собрание сочинений, vol. 66–67, 1953, pp. 221, 223»
+    (re.compile(r"Полное собрание сочинений, vol\. (\d+)(?:–\d+)?, \d{4}, pp?\. (\d+)"), lambda m: (f"tolstoy-pss-{m.group(1)}", m.group(2))),
+    # the Jubilee Tolstoj's diaries by their year and page, «Полное собрание сочинений, la taglibroj, 1952, p. 176»
+    (re.compile(r"Полное собрание сочинений, la taglibroj, (\d{4}), p\. ?(\d+)"), lambda m: (f"tolstoy-pss-taglibroj-{m.group(1)}", m.group(2))),
+    # Malov's Doukhobors from Google Books, «P. N. Malov, Духоборцы, …, 1948, p. 91»; Moulin's Déjà Vu, «(2018) ch. 2»
+    (re.compile(r"P\. N\. Malov, Духоборцы[^·]*?(\d{4}), p\. ?(\d+)"), lambda m: (f"malov-duhobortsy-{m.group(1)}", m.group(2))),
+    (re.compile(r"Moulin, The Cognitive Neuropsychology of Déjà Vu \((\d{4})\) ch\. ?(\d+)"), lambda m: (f"moulin-cognitive-neuropsychology-deja-vu-{m.group(1)}", "ĉap. " + m.group(2))),
+    # a bitarkivo issue file of Bulgara Esperantisto, «bulgaraesperantisto_1922_j03_n08-09_apr-maj_djvu.txt l.3362»
+    (re.compile(r"\bbulgaraesperantisto_(\d{4})_j\d+_n0*(\d+)(?:-0*(\d+))?_\S*?_djvu\.txt l\.\s?(\d+)"),
+     lambda m: (f"bulgaraesperantisto-{m.group(1)}-n{m.group(2)}" + (f"-{m.group(3)}" if m.group(3) else ""), f"l.{m.group(4)}")),
+    # «LI Aug 1896»: *Lingvo Internacia* by its year alone (the editor 2026-12-15 09:2x)
+    (re.compile(r"^\s*LI (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* (\d{4})\s*$"), lambda m: (f"lingvo-internacia-{m.group(1)}", "")),
+    # a post saved as «sources/pioniroj-de-esperanto/‹date›-‹slug›/post.txt»: the post, by its folder
+    (re.compile(r"sources/pioniroj-de-esperanto/(\d{4}-\d\d-\d\d)-([^/\s]+)/"), lambda m: (f"pioniroj-{m.group(1)}-{m.group(2)}", "")),
+    # «Saturday Observer 9 Nov 1907, No. 90 (Trove 289361370) l.8128»: the issue by its date, the place the issue (no page)
+    (re.compile(r"Saturday Observer (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* (\d{4})"),
+     lambda m: (f"saturday-observer-{m.group(3)}-{'JanFebMarAprMayJunJulAugSepOctNovDec'.index(m.group(2)) // 3 + 1:02d}-{int(m.group(1)):02d}", "")),
+    # «Esperanto-UEA_1923_n279_nov_djvu.txt l.2809», «BelgaEsperantisto_1921_n079-080_sep-okt_djvu.txt l.741»: the bitarkivo
+    # issue files by the periodicals' keys, the line in the file as the place (no page in these texts)
+    (re.compile(r"\bEsperanto-UEA_(\d{4})_n(\d+)(?:-\d+)?_\S*?_djvu\.txt l\.\s?(\d+)"), lambda m: (f"esperanto-uea-{m.group(1)}-n{m.group(2)}", f"l.{m.group(3)}")),
+    (re.compile(r"\bAmerikaEsperantisto_(\d{4})_v(\d+)_n(\d+)\S*?_djvu\.txt l\.\s?(\d+)"),
+     lambda m: (f"amerikaesperantisto-{m.group(1)}-v{m.group(2)}-n{m.group(3)}", f"l.{m.group(4)}")),
+    (re.compile(r"\bLiteraturaMondo_(\d{4})_n0*(\d+)\S*?_djvu\.txt l\.\s?(\d+)"), lambda m: (f"literatura-mondo-{m.group(1)}-{m.group(2)}", f"l.{m.group(3)}")),
+    # the Originala Verkaro by its printed page or its own numbering («OV II.32», «OV V.69–70»; 2026-12-15, the 1888 warrant's lines)
+    (re.compile(r"Originala Verkaro, presita eldono, p\. ?(\d+)"), lambda m: ("dietterle-1929-ov-leteroj-wikisource", m.group(1))),
+    (re.compile(r"Originala Verkaro, OV ([IVX]+\.\d+(?:–\d+)?)"), lambda m: ("dietterle-1929-ov-leteroj-wikisource", m.group(1))),
+    # Waringhien's Leteroj by the letters' numbers, «n-roj 79, 81, 85»
+    (re.compile(r"Waringhien, Leteroj de Zamenhof, n-ro?j? ([\d, ]+\d)"), lambda m: ("leteroj-de-zamenhof-waringhien", "n-ro " + m.group(1))),
+    # *Lingvo Internacia* by year and number, «*Lingvo Internacia* 1909 n-ro 1 (Jan), pp. 21–24»
+    (re.compile(r"\*Lingvo Internacia\* (\d{4}) n-ro (\d+)\b[^,]*, pp?\. ?(\d+)"), lambda m: (f"lingvo-internacia-{m.group(1)}-{m.group(2)}", m.group(3))),
+    # a web source by its address's own identifier, the place a page its words give (2026-12-15, the hand dowses' outside
+    # works): Google Books «books/edition/_/ID», the Russian Academy's archive catalogues, the Geographical Society's
+    # library, Trove's articles, vgd.ru's lists, KUL's dLibra, archive.org items, the ÖNB's Alma records, Rabis' pages
+    (re.compile(r"books/edition/_/([\w-]+)[^·]*?(?:\bpp?\. ?(\d+))?"), lambda m: (f"googlebooks-{m.group(1)}", m.group(2) or "")),
+    (re.compile(r"ras\.ru/(\w+?)archive/\d+_actview\.aspx\?id=(\d+)"), lambda m: (f"ras-{m.group(1)}-{m.group(2)}", "")),
+    (re.compile(r"elib\.rgo\.ru/handle/\d+/(\d+)[^·]*?(?:\bp\. ?(\d+))?"), lambda m: (f"rgo-{m.group(1)}", m.group(2) or "")),
+    (re.compile(r"Trove nla\.news-article(\d+)[^·]*?(?:\bp\. ?(\d+))?"), lambda m: (f"trove-{m.group(1)}", m.group(2) or "")),
+    (re.compile(r"baza\.vgd\.ru/(\d+)/(\d+)/"), lambda m: (f"vgd-{m.group(1)}-{m.group(2)}", "")),
+    (re.compile(r"dlibra\.kul\.pl/Content/(\d+)"), lambda m: (f"kul-dlibra-{m.group(1)}", "")),
+    (re.compile(r"archive\.org (jbc\.bj\.uj\.edu\.pl\.[\w.]+)"), lambda m: (m.group(1).rstrip("."), "")),
+    (re.compile(r"^\s*(ONB_alma\d+)\s*$"), lambda m: (m.group(1), "")),
+    (re.compile(r"princeton-rabis/rabis-(\d{4})-(\d+)-p(\d+)\.jpg"), lambda m: (f"rabis-{m.group(1)}-{m.group(2)}", m.group(3))),
+    (re.compile(r"\bBelgaEsperantisto_(\d{4})_n(\d+)(?:-(\d+))?_\S*?_djvu\.txt l\.\s?(\d+)"),
+     lambda m: (f"belgaesperantisto-{m.group(1)}-{int(m.group(2))}" + (f"-{int(m.group(3))}" if m.group(3) else ""), f"l.{m.group(4)}")),
+]
+
+# a saved file named with its description and no line, or the line after the description: «sources/web-…/x.html (desc)»,
+# «sources/web-…/digi-752184-p1.txt (Helsingin Sanomat …), l. 75»
+PATHDESC = re.compile(r"sources/([^\s()`*]+?\.(?:txt|wikitext|md|html?|pdf))(?:\s*\(((?:[^()]|\([^()]*\))*)\))?(?:,?\s*l\.\s?(\d+))?")
+
+def prose_locator(l):
+    """(key, place) of a source named in words (PROSE), the first form found in the line's fields after the second; else a
+    saved file named with a description (PATHDESC), keyed as path_locator keys it, the line or the printed page its words
+    give as the place; or None (our own documents' lines: own_doc_locator, after the volume form)."""
+    fs = l.split(" · ")
+    # an item named by its file name with spaces (2026-12-15: «Vocabulaire français-Espéranto.1903, PDF 11 (prese …)»,
+    # «Lingvo Internacia 1902.3.embedded.txt l.266–268 p.4»), which the item form's «[\w.-]+» does not take: the item table's key
+    import unicodedata
+    nfc = {unicodedata.normalize("NFC", k): v for k, v in _items().items()}   # «é» written either way
+    for p in fs[2:]:
+        m = re.match(r"\s*(.+?), PDF (\d+)(?: \(prese ([^)]*)\))?", p)
+        if m and unicodedata.normalize("NFC", m.group(1)) in nfc:
+            k = nfc[unicodedata.normalize("NFC", m.group(1))]; return qual(k, int(m.group(2))), printed(k, int(m.group(2)), m.group(3))
+        m = re.match(r"\s*(.+?)(?:\.embedded)?\.txt l\.\s?\d+\S* p\.\s?(\d+)", p)
+        if m and unicodedata.normalize("NFC", m.group(1)) in nfc: return nfc[unicodedata.normalize("NFC", m.group(1))], m.group(2)
+    for p in fs[2:]:
+        for rx, f in PROSE:
+            m = rx.search(p)
+            if m: return f(m)
+    for p in fs[2:]:
+        m = PATHDESC.search(p)
+        if not m: continue
+        path, desc, n = m.group(1), m.group(2) or "", m.group(3)
+        stem = os.path.splitext(os.path.basename(path))[0]
+        items = _items(); ss = (stem, re.sub(r"(?:\.embedded|_djvu|_text|\.layer)$", "", stem))
+        key = next((items[s] for s in ss if s in items), None)
+        if key is None:   # the file's name, else its folder's and its name together («korzhenkov-sezonoj/2015-07-trezoro-6.html»)
+            d0 = re.sub(r"^web-\d{4}-\d\d-\d\d-", "", os.path.basename(os.path.dirname(path)))
+            for s in ss + tuple(f"{d0}-{x}" for x in ss if d0):
+                kf = re.sub(r"[_. ]+", "-", s.lower())
+                if any(rx.search(kf) for rx, _r, _p in sigla.load()): key = kf; break
+        key = key or stem
+        pm = re.search(r"\bp\. ?(\d+)", desc)
+        return key, (pm.group(1) if pm else f"l.{n}" if n else "")
+    return None
+
+def own_doc_locator(l):
+    """A line of one of our own documents (the «⟵ `file`» its frozen copy ends with) that cites nothing the other forms read,
+    nor a volume alone: the document itself, where a signed siglum takes its name (GZ), no place; or None."""
+    fm = re.search(r"⟵ `([^`]+)`", l)
+    if fm:
+        stem = re.sub(r"(?:-fold-\d{4}-\d\d-\d\d)?\.md$", "", fm.group(1))
+        if work(stem)[0]: return stem, ""
+    return None
 
 def bare_locator(l):
     """A bare file name and line, «EsperantoTriumfonta.1921.064.embedded.txt l.146» (the late-periodicals lookup, 2026-09-14):
@@ -181,8 +301,9 @@ def path_locator(l):
         items, key = _items(), None
         ss = (stem, re.sub(r"(?:\.embedded|_djvu|_text)$", "", stem))
         key = next((items[s] for s in ss if s in items), None)
-        if key is None:
-            for s in ss:
+        if key is None:   # the file's name, else its folder's and its name together (2026-12-15: «ocr/LatrobeValleyEsperantist/1978-67.txt»)
+            d0 = os.path.basename(os.path.dirname(path))
+            for s in ss + tuple(f"{d0}-{x}" for x in ss if d0):
                 kf = re.sub(r"[_. ]+", "-", s.lower())
                 if any(rx.search(kf) and rules and sigla.place(kf, rules) for rx, _r, rules in sigla.load()): key = kf; break
         pm = re.search(r"prese (?:p\. ?)?([0-9]+|[ivxlcdm]+)\b", par)
@@ -275,6 +396,68 @@ def letters(n):
         s = chr(97 + n % 26) + s; n = n // 26 - 1
         if n < 0: return s
 
+# A FILE NAME PRINTED AS A SOURCE (2026-12-24, Quark; found and asked by Ezri, 18:08): the relations over the years cite another
+# person's line, which has no L-number in this profile, by its item: «[SAINT-MARTIN: houle-courcelles-2020-these-hal-tel-
+# 03539635, PDF 54 (prese 42)]», some 3,000 places in 146 biographies. Each is written by the siglum of its work and its printed
+# page, by work(), qual() and printed(), as a label without its letter: «[SAINT-MARTIN: HouleCourc2020:42]». A page's text line
+# is dropped (the page is the place), and so is a place said twice after that; a further page of the same item follows it
+# («EspGaz 1892.2:42, 43»); a run of one person and one siglum gives both once. A name with no signed siglum stays as it is,
+# and the run lists it. Only in the biography, part 1.
+FNAME = r"(?<![\w/.:-])((?=[\w.\-]*[A-Za-z])(?=[\w.\-]*[\d_-])[A-Za-z0-9][\w.\-]*[A-Za-z0-9])"   # a file name: a letter in it, and a digit, a hyphen or an underscore, never a word
+_FL = r"(?:PDF \d+(?: \(prese [^)]*\))?(?:, l\. ?\d+(?:[–-]\d+)?)*|¶ ?\d+(?:, l\. ?\d+(?:[–-]\d+)?)*|l\. ?\d+(?:[–-]\d+)?|p\. ?\d+)"
+FOREIGN = re.compile(FNAME + r", (" + _FL + r"(?:[;,] " + _FL + r")*)(?![\w<])")
+_FONE = re.compile(r"PDF (\d+)(?: \(prese ([^)]*)\))?|¶ ?(\d+)|p\. ?(\d+)|l\. ?(\d+(?:[–-]\d+)?)")
+NAMED = "\x01"   # around a person's name within a bracket, while the later passes read the bracket's labels (see unname())
+
+def foreign(txt, keys, left):
+    """TXT with each file name cited as a source written by its siglum. KEYS takes the head of each («LEsp 1901.6» -> its item
+    key), for the references; LEFT counts the names with no signed siglum."""
+    def places(key, locs):
+        """[(head, place)] of one item's locators; None where it has no signed siglum"""
+        out = []
+        if key.endswith(".txt") and not work(key)[0]: key = key[:-4]
+        paged = "PDF" in locs or "¶" in locs or "p." in locs
+        for m in _FONE.finditer(locs):
+            pdf, prese, par, pg, ln = m.groups()
+            if ln and paged: continue
+            k = qual(key, int(pdf)) if pdf else key
+            code = work(k)[0]
+            if not code: return None
+            pl = printed(key, int(pdf), prese) if pdf else f"¶{par}" if par else pg if pg else f"l.{ln}"
+            keys.setdefault(code, k)
+            if (code, pl) not in out: out.append((code, pl))
+        return out
+    def one(m):
+        ps = places(m.group(1), m.group(2))
+        if not ps: left[m.group(1)] += 1; return m.group(0)
+        return "; ".join(f"{c}:{p}" for c, p in ps)
+    def bracket(m):
+        new = FOREIGN.sub(one, m.group(1))
+        if new == m.group(1): return m.group(0)
+        runs, seen = [], set()   # [person, siglum head, [places]]
+        who = None
+        for x in new.split("; "):
+            nm = re.match(r"([^\[\]:;\d<>¶]{2,80}): (?=\S)(.*)$", x)
+            name, rest = (nm.group(1), nm.group(2)) if nm and " ".join(nm.group(1).split()[:1]).upper() == nm.group(1).split()[0] else (None, x)
+            if name is None and who and runs and runs[-1][1] and rest.rpartition(":")[0].split(" ")[0] == runs[-1][1].split(" ")[0]: name = who   # a further place of the same work: the same person's
+            who = name
+            if (name, rest) in seen: continue
+            seen.add((name, rest))
+            head, colon, pl = rest.rpartition(":")
+            if runs and colon and runs[-1][0] == name and runs[-1][1] == head: runs[-1][2].append(pl); continue
+            s0 = head.split(" ")[0]
+            if runs and colon and " " in head and not head.startswith("Wikip ") and runs[-1][0] == name and (runs[-1][1] or "").split(" ")[0] == s0:
+                runs[-1][2].append(head[len(s0) + 1:] + ":" + pl); runs[-1][1] = head; continue
+            runs.append([name, head if colon else None, [rest]])
+        return "[" + "; ".join((f"{NAMED}{n}{NAMED}; " if n else "") + ", ".join(ps) for n, _h, ps in runs) + "]"
+    txt = re.sub(r"\[((?:[^\[\]\n]|\[[^\[\]\n]*\])+)\]", bracket, txt)
+    return FOREIGN.sub(one, txt)   # and in the running text, outside any bracket
+
+def unname(txt):
+    """The persons' names put back before their labels: «\\x01MICHAUX\\x01; EdE:627» -> «MICHAUX: EdE:627». While they stand as
+    parts of their own, group() leaves such a bracket as it is, and wikip-heads.py finds its «Wikip …» part at a part's start."""
+    return re.sub(NAMED + r"([^" + NAMED + r"]*)" + NAMED + r"; ", r"\1: ", txt)
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2: sys.exit(__doc__)
@@ -307,7 +490,7 @@ def main():
                   + "; ".join(f"{k} ({why}; the rule's siglum {rule(k)})" if why == "no siglum" else f"{k} ({why})" for k, why in still))
     files, label, miss, nocode = {}, {}, [], {}
     unres_i = set()   # the lines with «siglo mankas» or a place with no letter, for LABELS-UNRESOLVED
-    disp = {}         # L-number → the label as the biography's copy shows it, the letter as a subscript
+    disp = {}; base = {}   # each line's work and locator as worked out today (2026-12-09)         # L-number → the label as the biography's copy shows it, the letter as a subscript
     absent = {}       # L-number → the sigla of an absence line (2026-11-10)
     fallback = {}     # L-number → the locator taken from the current dowse file, the frozen line having none (2026-11-16)
     hand = {}         # file → [(locator, second field)], for a hand file's short lines (2026-12-01)
@@ -371,17 +554,40 @@ def main():
         if loc[0].startswith("volume:"):
             label[i] = (work(loc[0][7:])[0], f); unres_i.add(i); continue   # a difekto to remedy (the editor, 2026-11-10)
         if loc[0].startswith("absence:"):   # an absence: the sigla and the extent searched, no page, no letter (2026-11-10)
-            sigs = loc[0][8:].split(","); bad = [s for s in sigs if s not in SIGNED]
+            # a retired siglum named in an absence takes its successor, the signed row whose «old» names it (2026-12-14:
+            # the nine language Wikipedias folded into «Wikip», the language a word of the place: «EoWikip» -> «Wikip eo»)
+            old = {o.strip(): r["siglum"] for _rx, r, _p in sigla.load() if r.get("status") == "signed"
+                   for o in (r.get("old") or "").split(",") if o.strip()}
+            sigs = [(f"{old[s]} {s[:-5].lower()}" if old[s] == "Wikip" and s.endswith("Wikip") else old[s])
+                    if s not in SIGNED and s in old else s for s in loc[0][8:].split(",")]
+            bad = [s for s in sigs if s not in SIGNED and s.split(" ")[0] not in SIGNED]
             if bad: nocode[loc[0]] = "siglum " + ", ".join(bad) + " not signed"; label[i] = (MANKAS, f); unres_i.add(i); continue
             label[i] = (", ".join(sigs) + (", " + loc[1] if loc[1] else ""), f); absent[i] = sigs; continue
         code, _, why = work(loc[0])
         if not code: nocode[loc[0]] = why; label[i] = (MANKAS, f); unres_i.add(i); continue
+        if loc[1] == "":   # a prose locator with no place: the siglum and its article alone, no letter, no lookup (2026-12-14)
+            label[i] = (code, f); base[i] = code; continue
         a, ft = anchor(l), fact(l)[:40]
         hit = next((x for x in files[f] if x[0] == loc and a and x[1] == a), None) \
               or next((x for x in files[f] if x[0] == loc and ft and x[2] == ft), None)
         if not hit: miss.append(i); unres_i.add(i)
-        label[i] = (f"{code}:{loc[1]}{hit[3] if hit else ''}", f)
+        label[i] = (f"{code}:{loc[1]}{hit[3] if hit else ''}", f); base[i] = f"{code}:{loc[1]}"
         if hit and hit[3]: disp[i] = f"{code}:{loc[1]}<sub>{hit[3]}</sub>"   # the copy's form, the letter apart
+    # --keep-labels (2026-12-09, Ezri, rebuilding the labelled copies of release 0.2's biographies after the throughlines round):
+    # the labels of LABELS-<tag>.tsv as they stand, not worked out again, since a letter follows the dowse file of today (a
+    # re-run moved 156 of Mudie's and 376 of Bourlet's) and the release's tables were cut with the old ones: one slice in time
+    lp0 = os.path.join(d, f"LABELS-{tag}.tsv")
+    if "--keep-labels" in sys.argv and os.path.exists(lp0):
+        old = {int(f[0][1:]): (f[1], f[2] if len(f) > 2 else "") for f in (l.rstrip("\n").split("\t") for l in open(lp0, encoding="utf-8").read().split("\n")[1:]) if f and re.match(r"L\d+$", f[0])}
+        for i, v in old.items():
+            label[i] = v
+            # the letter apart for the copy: after the locator worked out today where the old label begins with it (a roman page,
+            # «BritEsp 1914.115:iid», or a braced one, «Holz1969:{125}a», kept their subscript only so: 2026-12-09 18:5x), else
+            # after a digit, «}» or «]»
+            rest = v[0][len(base[i]):] if i in base and v[0].startswith(base[i]) else None
+            m = (base[i], rest) if rest and re.fullmatch(r"[a-z]+", rest) else (lambda g: g.groups() if g else None)(re.match(r"^(.*:[^:]*?[\d\]\}])([a-z]+)$", v[0]))
+            if m: disp[i] = f"{m[0]}<sub>{m[1]}</sub>"
+            else: disp.pop(i, None)
     report_first(label)
     with open(os.path.join(d, f"LABELS-{tag}.tsv"), "w", encoding="utf-8") as fh:
         fh.write("L\tlabel\tdowse file\n" + "".join(f"L{i}\t{lb}\t{f}\n" for i, (lb, f) in sorted(label.items())))
@@ -434,12 +640,18 @@ def main():
               + "; ".join(f"{f} {n}" for f, n in srcs.most_common()))
         sys.exit(3)
     txt = re.sub(r"\bL(\d+)\b", lambda m: disp.get(int(m.group(1))) or label.get(int(m.group(1)), (m.group(0),))[0], txt)
-    # the works cited: the heads of the labels the biography now shows («AmEsp 1910.3», «Joss1998»), each with its item key
+    # the works cited: the heads of the labels the biography now shows («AmEsp 1910 v7.3», «Joss1998»), each with its item key
     keys = {}
     for i, (lb, f) in label.items():
         loc = locator(prof[i - 1])
         if i in absent: continue
         if loc and lb != MANKAS and (disp.get(i) or lb) in txt: keys.setdefault(lb.rsplit(":", 1)[0], loc[0])
+    fkeys, fleft = {}, collections.Counter()   # the file names printed as sources, in part 1 alone: see foreign()
+    p1 = re.search(r"(?m)^## 2\. ", txt); cut = p1.start() if p1 else len(txt)
+    txt = foreign(txt[:cut], fkeys, fleft) + txt[cut:]
+    for c, k in fkeys.items(): keys.setdefault(c, k)
+    if fkeys: print(f"  file names printed as sources, now sigla: {len(fkeys)} works and issues")
+    if fleft: print("  FILE NAMES LEFT, with no signed siglum: " + ", ".join(f"{k} ({n})" for k, n in fleft.most_common()))
     cited = sorted(keys, key=lambda c: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", c)])   # 1906.2 before 1906.10
     rows = {}
     for r in csv.DictReader((x for x in open(os.path.join(G, "OCR-ITEM-TABLE.tsv"), encoding="utf-8") if not x.startswith("#")), delimiter="\t"):
@@ -451,11 +663,11 @@ def main():
            "Kiel legi la ŝlosilojn (la litero validas por unu fakt-eltirado; la siglo por ĉiam):", "",
            "**Korĵ2005:120<sub>a</sub>**: la verko Korĵ2005 (sube), ĝia presita paĝo 120, kaj la unua linio de la fakt-eltirado sur ĝi (a, b, c … "
            "laŭ ilia ordo, ĉiuj personoj kune).", "",
-           "**AmEsp 1910.3:14<sub>a</sub>**: ĉe gazeto la jaro kaj la numero post la siglo: *Amerika Esperantisto*, 1910, n-ro 3, "
+           "**AmEsp 1910 v7.3:14<sub>a</sub>**: ĉe gazeto la jaro, la volumo (kie ĝi necesas) kaj la numero post la siglo: *Amerika Esperantisto*, 1910, volumo 7, n-ro 3, "
            "presita paĝo 14, la unua linio.", "",
            "**≈15**: paĝo, kies numero ne legeblas; la numero eltirita el la paĝigo de la numero aŭ de la volumo.", "",
            "**[15]**: paĝo de verko, kiu presas neniujn numerojn, nombrita.", "",
-           "**[kovrilo]**: la kovrilo.", "",
+           "**[kovrilo]{10}**: la kovrilo, la 10-a paĝo de la skanaĵo.", "",
            "**{14}**: la 14-a paĝo de la skanaĵo, ne presita numero.", "",
            "**¶12**: alineo de tajpita teksto.", "",
            "**l.40**: linio de konservita retpaĝo.", "",
@@ -469,10 +681,10 @@ def main():
         if not cit:
             cit = render(entry, k, c, r) if entry else (f"*{r['title']}* {r.get('year', '')}" + (f", n-ro {r['label_as_filed']}" if r.get("label_as_filed") else "") + "." if r.get("title") else "")
         cit = eo_places(cit)
-        u = sigla.online(k)   # the item's online location (2026-10-25, the editor)
+        u = sigla.online(k) or sigla.place_online(c)   # the item's online location (2026-10-25, the editor), else the place's own (PLACE-LINKS.tsv)
         return (cit or k) + (f" <{sigla.href(u)}>" if u else "")
-    # ONE SIGLUM, ONE ENTRY (2026-11-09 23:5x, the editor: in the references the links may be a nested list under the
-    # journal, the journal itself one siglum): a siglum cited at places («AmEsp 1910.3», «EoWikip Laurén») is
+    # ONE SIGLUM, ONE ENTRY (2026-11-09 23:5x, the editor: ruled that the references may list the links nested under
+    # the journal, but that the journal itself has a single siglum): a siglum cited at places («AmEsp 1910 v7.3», «EoWikip Laurén») is
     # listed once with its entry, its places nested under it, each with its citation and link; a book with no place as before
     groups = {}
     for c in cited:
@@ -480,7 +692,7 @@ def main():
         groups.setdefault(sig, []).append((place, c))
     for i, sigs in absent.items():   # an absence's sigla, each listed once with its entry
         if label[i][0] in txt:
-            for s in sigs: groups.setdefault(s, [("", None)])
+            for s in sigs: groups.setdefault(s.split(" ")[0], [("", None)])   # «Wikip eo»: the siglum's entry
     for sig, ps in groups.items():
         if ps == [("", None)]:
             ref.append(f"- **{sig}**: {SIGNED[sig].get('entry', sig)}"); continue
@@ -488,7 +700,7 @@ def main():
             ref.append(f"- **{sig}**: {one(ps[0][1])}"); continue
         ref.append(f"- **{sig}**: {work(keys[ps[0][1]])[1] or sig}")
         for place, c in ps:
-            k = keys[c]; own = (rows.get(k, {}).get("citation") or "").strip(); u = sigla.online(k)
+            k = keys[c]; own = (rows.get(k, {}).get("citation") or "").strip(); u = sigla.online(k) or sigla.place_online(c)
             ref.append(f"  - **{place or c}**" + (f": {own}" if own else "") + (f" <{sigla.href(u)}>" if u else ""))
     ref = [eo_places(l) for l in ref]   # every entry's place of publication in Esperanto, whatever path made the entry
     # OUR OWN DOCUMENTS BY TITLE (the editor, 2026-11-11: our own documents, several sigla in a row, need
@@ -549,14 +761,22 @@ def main():
         for x, s in zip(items, sig):
             if x in seen: continue
             u = unit(x, s[0])
-            seen.add(x); rows_.append((year_of(x), u, place_key(x[len(u):]), x))
-        rows_.sort(key=lambda t: t[:3])
-        out, last = [], None
-        for _, s, _, x in rows_:
+            # the line's letter last, so that ¶15a comes before ¶15b (2026-12-17 23:1x, Van Melckebeke's «¶15b, ¶15a, ¶15c»)
+            seen.add(x); rows_.append((year_of(x), u, place_key(x[len(u):]), (re.findall(r"<sub>([^<]*)</sub>", x) or [""])[-1], x))
+        rows_.sort(key=lambda t: t[:4])
+        # A REPEATED ARTICLE ONCE (2026-12-17 23:1x; the editor, of Van Melckebeke's «[Wikip eo raymond-van-melckebeke:¶1c, eo
+        # raymond-van-melckebeke:¶15b, …]»: the editor remarked that such repeated labels could be merged into one): within a run, a label whose place names the same
+        # article or page as the one before it (a prefix with letters, «eo raymond-van-melckebeke», never a volume or an issue,
+        # which the ruling of 2026-11-11 keeps: the editor ruled that a volume number is to be printed each time, even when it repeats) gives only what follows its colon
+        out, last, lastpre = [], None, None
+        for _, s, _, _, x in rows_:
+            rest = x[len(s):]
+            pre = rest.rsplit(":", 1)[0].strip() if ":" in rest else None
             if s == last:
-                rest = x[len(s):]
-                out[-1] += ", " + (rest[1:] if rest[:1] in (" ", ":") else rest); continue
-            out.append(x); last = s
+                if pre and pre == lastpre and re.search(r"[A-Za-zĉĝĥĵŝŭ]{3}", pre):
+                    out[-1] += ", " + rest.rsplit(":", 1)[1]; continue
+                out[-1] += ", " + (rest[1:] if rest[:1] in (" ", ":") else rest); lastpre = pre; continue
+            out.append(x); last = s; lastpre = pre
         return "[" + "; ".join(out) + "]"
     # a label may hold brackets of its own («LEsp 1912.1:[interna kovrilo]ah», «[15]»): the list's brackets matched around them,
     # else the whole list stayed ungrouped (the editor, 2026-11-11, of Beauchemin's 31-label list: citations side by side
@@ -567,6 +787,16 @@ def main():
     # they stood at the very end, after the report)
     m = re.search(r"^## 2\.", txt, re.M)
     body = (txt[:m.start()].rstrip() + "\n" + "\n".join(ref) + "\n\n" + txt[m.start():].rstrip()) if m else (txt.rstrip() + "\n" + "\n".join(ref))
+    # THE WIKIPEDIA REFERENCES HEADWORD FIRST (the editor, 2026-12-21; the smelt runbook, «The Wikipedia references, headword
+    # first»): the article's true title (profiles/WIKIP-TITLES.tsv: run tools/wikip-titles.py TAG --verify first for new keys),
+    # «~» the person's own article, the ¶ text over the l. wikitext (tools/wikip-heads.py); a key not yet in the table is left as
+    # it stands, and tools/prosopography-pdf.py refuses it
+    _sw = importlib.util.spec_from_file_location("wikip_heads", os.path.join(ROOT, "tools", "wikip-heads.py"))
+    WH = importlib.util.module_from_spec(_sw); _sw.loader.exec_module(WH)
+    _own, _lab = WH.own_names(os.path.basename(d), tag)
+    body, _n, _left = WH.rewrite(body, _own, WH.card_items(os.path.basename(d)))
+    body = unname(body)
+    if _left: print(f"  Wikipedia: {len(_left)} parts left under their keys (not in profiles/WIKIP-TITLES.tsv), e.g. {_left[0][:60]}")
     open(lp, "w", encoding="utf-8").write(
         # in Esperanto, as the copy is (the editor, 2026-11-09: the tool notes at the head of each copy, approved)
         f"`[tools/fact-labels.py: {os.path.basename(bio)}, ĉiu L-numero skribita kiel ĝia fakta etikedo (LABELS-{tag}.tsv); la "

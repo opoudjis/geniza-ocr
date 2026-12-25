@@ -27,7 +27,9 @@ KINDS = ("vision", "vision-add", "names", "hand", "ruled")
 
 
 def runs():
-    """item, page → (run folder, level) from every name-crops run's KEY.tsv and FILED.tsv"""
+    """item, page → [(run folder, level), …] from every name-crops run's KEY.tsv and FILED.tsv. A run with a
+    FILED-PAGES.tsv (tools/ocr-name-crops.py file, from 2026-12-17, CU19 part 4) names the pages it wrote or appended to,
+    and every such run is listed; for the runs before it, the first run whose KEY.tsv holds the page, as before."""
     out = {}
     for d in sorted(glob.glob(os.path.join(G, "sources", "ocr-work", "name-crops*"))):
         fl = os.path.join(d, "FILED.tsv")
@@ -36,9 +38,16 @@ def runs():
         for l in open(fl, encoding="utf-8"):
             m = re.match(r"tier\t(.+)", l)
             if m: level = "tier " + m.group(1).strip()
+        fp = os.path.join(d, "FILED-PAGES.tsv")
+        if os.path.exists(fp):
+            for l in open(fp, encoding="utf-8"):
+                x = l.rstrip("\n").split("\t")
+                if len(x) >= 3 and x[1].isdigit() and (x[2] == "written" or x[2].startswith("appended")):
+                    out.setdefault((x[0], int(x[1])), []).append((os.path.basename(d), level))
+            continue
         for l in open(os.path.join(d, "KEY.tsv"), encoding="utf-8"):
             x = l.rstrip("\n").split("\t")
-            if len(x) >= 4 and x[3].isdigit(): out.setdefault((x[2], int(x[3])), (os.path.basename(d), level))
+            if len(x) >= 4 and x[3].isdigit(): out.setdefault((x[2], int(x[3])), [(os.path.basename(d), level)])
     return out
 
 
@@ -50,7 +59,9 @@ def main():
         m = re.fullmatch(r"page-(\d+)\.(vision|vision-add|names|hand|ruled)\.txt", os.path.basename(f))
         if not m: continue
         item, p, kind = os.path.basename(os.path.dirname(f)), int(m.group(1)), m.group(2)
-        run, level = rn.get((item, p), ("", "")) if kind == "names" else ("", "")
+        rl = rn.get((item, p), []) if kind == "names" else []
+        run = "+".join(r for r, _ in rl)
+        level = "; ".join(dict.fromkeys(lv for _, lv in rl))   # a page read by two runs: both, in run order
         if kind == "names" and not level: level = "every candidate"
         rows.append((item, p, kind, level, time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(f))), run))
     rows.sort()

@@ -15,7 +15,8 @@ card's tags from the profile's fact lines — every tag carrying the year and lo
   HEARTS = SYMPATHY (editor 2026-09-19 23:30): 💛 for reform before the Aug 1894 vote · 💚 for the language as it was, before the vote · 💙 Ido sympathiser · 🧡 other-auxlang sympathiser (all hand-confirm; the squares are ACTS, the hearts are LEANINGS)
   ◐ DOUBLE MEMBERSHIP (2026-09-19): an LK/Akademio seat, vote or session held after a camp square, until the strike — a tag, span-dated
   ⬛ RENOUNCED (widened 2026-09-20): publicly renounced world languages (the editor, 2026-11-06), adhering nowhere else — the man's act (Kabe 1931, Moch 1933); ⬜ stays the lapse
-  ⬜ (a lapse: the man got too busy) HAND-ONLY; 💙/🧡 HAND-ONLY (bylines in a rival organ prove nothing); 🟢 HAND-ONLY; ⬛ proposed only from an EdE-type «rejected the idea» line
+  □ LAST KNOWN ACTIVITY FOR ESPERANTO (v1.1.4, 2026-12-22): inferred, hand-only; ≥ 5 years before the death, or the death not known; only Esperanto counts
+  ⬜ («got too busy», the man) HAND-ONLY; 💙/🧡 HAND-ONLY (bylines in a rival organ prove nothing); 🟢 HAND-ONLY; ⬛ proposed only from an EdE-type «rejected the idea» line
 
 Outputs, in geniza/bingo-card/ (moved there 2026-10-31, the editor): bingo-card-v<ver>.csv, bingo-card-v<ver>.md, and P-SRC / P-GAP v<ver> (sources cited by the
 evidence lines; cells with no evidence / ❓ / HAND-PASS). No colour without a fact line behind it: a proposal with no line is
@@ -499,6 +500,25 @@ def propose(stem, caption=""):
             if (g,) in seen: continue
             seen[(g,)] = 1
             tags.append((g, yr, ln["loc"][:90], f"{ {'ido':'Ido','novial':'Novial','occ':'Occidental'}[camp] }: ADHERENT — ⚠ dated by FIRST MENTION (no [B] line found), hand-date"))
+    # THE WITNESS MARKS FROM THE ORGANS' DOWSE (build debt DR7 (3), the dress runbook l. 64; the editor 2026-12-19 11:5x:
+    # agreed to fit this piece of work in now, approved; Garak): the roster runs' STATUS lines gave no «named in the … organ» mark by
+    # 2026-12-19; Progreso, Mondo and Cosmoglotta are dowsed, so the person's own lines from the organ's dowse files, within
+    # the organ's years, are counted: every line a mention, a line naming a letter a letter-line, a «{verko}» a signed piece.
+    # A witness, not a camp, as before; an organ the roster already marked is left as it is
+    ORGAN_DOWSE = {"ido": ("progreso-dowse.md", "progreso-1931-1988-dowse.md"),
+                   "mondo": ("mondo-1912-dowse.md", "mondo-1915-1932-dowse.md"),
+                   "occ": ("cosmoglotta-a-1927-1950-dowse.md", "cosmoglotta-b-1935-1948-dowse.md")}
+    ORGAN_YRS = {"ido": (1908, 1934), "mondo": (1912, 1934), "occ": (1922, 1950)}
+    LETTER = re.compile(r"\blet(?:er|ero|eron|eroj|erojn|ter)\b|\bkorespond", re.I)
+    for organ, files in ORGAN_DOWSE.items():
+        if any(t[0] == "·" and f"named in the {organ} organ" in t[3] for t in tags): continue
+        ol = [x for x in L if any(f"⟵ `{f}`" in x["text"] for f in files)
+              and (not x["year"] or ORGAN_YRS[organ][0] <= x["year"] <= ORGAN_YRS[organ][1])]
+        if not ol: continue
+        nl = sum(1 for x in ol if LETTER.search(x["obj"] + " " + x["text"][:300]))
+        ns = sum(1 for x in ol if x["kind"] == "verko")
+        first = min(ol, key=lambda x: x["year"] or 9999)
+        tags.append(("·", first["year"], first["loc"][:90], f"named in the {organ} organ ({len(ol)} mentions, {nl} letter-lines, {ns} signed pieces; from its dowse) — a witness, not a camp; a circle is hand-only (rival organs cite Esperantists all the time)"))
     # (4)/(6) adhesion outside the roster runs: an office/membership/adhesion/founding line PROPOSES the square
     ADH_IDO = re.compile(r"(membro (di|de) la Uniono|membro di la (Ido-)?Akademio|(Uniono|Ido-?Akademio|Akademio di Ido)[^·]{0,40}(prezid|sekretari|membr|elektit|elected)|(his|sian?|lia) adhes(ion|ia|ilon) (al|to|a) (la )?(Uniono|Ido)|adhésion à l.Uniono|adhésion à l.Ido|aliĝis al (la )?(Uniono|Ido)|adherent|Ido-(libro|lernolibro|vortaro)|Idista (grupo|societo|klubo)[^·]{0,30}(prezid|sekretari|fond)|di la Delegitaro, ed ex-membro|reprezent[^·]{0,20}(Uniono|Ido)|delegito de la Uniono|nun Idisto|ex-Esperantisto, nun|(Ido|Idista) (lecture|parolado|prelego)|organis\w+ [^·]{0,40}(Ido|Idista|Uniono)|(Idista|Ido-)\w* (grupo|klubo|societo|uniono)[^·]{0,40}(fond|organis|prezid|sekretari))", re.I)
     ADH_OTH = re.compile(r"((founded|created|author of|aŭtoro de|kreis|launched|inventor of|published|publikigis|eldonis|his own project|lia .{0,20}projekto)[^·]{0,50}(Romanal|Arulo|Gloro|Esperanto II|Antido|Adjuvilo|Nov-Esperanto|Idiom Neutral|Novial|Occidental)|(Romanal|Arulo|Gloro|Esperanto II|Antido|Adjuvilo|Nov-Esperanto)[^·]{0,40}(his own|propra|kreita de li|de lia kreo)|(joined|aliĝis al|adher)[^·]{0,30}(Latino sine|Academia pro Interlingua|Occidental|Novial|Idiom Neutral|Interlingue)|Occidental-Union|Novialiste[^·]{0,30}(redakt|jurie|editor)|\bjurie\b)", re.I)   # 2026-09-19 23:08: «juries» (an SFPE examining jury) matched «jurie» and painted Deligny orange
@@ -700,10 +720,10 @@ SUPP_COUNTRY = {"de-wahl": "Russia (Estonia)", "zinoviev": "Russia (Ukraine)", "
                 "evrot": "France", "lallemant": "France", "saquet": "France", "sentis": "France", "holub": "Austria-Hungary", "kraus": "Austria-Hungary",
                 "krumpholc": "Austria-Hungary", "nalli": "Italy", "runeberg": "Finland", "twombley": "USA"}
 
-ORDER = ["🟩", "🟢", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "⬜", "⬛", "🔴", "⭕", "⭘", "🟪", "🟠", "‡", "†", "Ⓚ", "Ⓐ", "◈", "◐"]
+ORDER = ["🟩", "🟢", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "⬜", "□", "⬛", "🔴", "⭕", "⭘", "⚫", "❓", "🟪", "🟠", "‡", "†", "Ⓚ", "Ⓐ", "◈", "◐"]
 LEGEND = {"🟩": "joined Esperanto, dated; stayed unless a later square says otherwise", "🟢": "returned", "🟨": "voted for reform 1894", "🟦": "Ido adherent", "💙": "Ido sympathiser", "🟧": "other-auxlang adherent",
-          "🧡": "other-auxlang sympathiser", "⬜": "confirmed lapse", "⬛": "renounced — publicly renounced world languages (the editor, 2026-11-06), adhering nowhere else (the man's act; ⬜ is the lapse the committee inferred)", "🔴": "struck for disloyalty",
-          "⭕": "struck, no disloyalty formula", "⭘": "resigned (the man's own eksiĝo)", "💛": "yellow heart — sympathy for reform before the 1894 vote", "💚": "green heart — sympathy for the language as it was, before the 1894 vote", "🟪": "Volapük adherent, dated", "🟠": "invented an auxlang of their own, dated", "‡": "died before end-1907", "†": "death year known, after 1907", "Ⓚ": "Lingva Komitato", "Ⓐ": "Akademio", "◈": "unifier (proposed a union / reconciliation of the camps)", "◐": "double membership (kept an Esperanto-institution seat after a camp square — the purge lag per man)"}
+          "🧡": "other-auxlang sympathiser", "⬜": "confirmed lapse", "□": "last known activity for Esperanto, inferred: at least 5 years before the death, or the death not known (2026-12-22)", "⬛": "renounced — publicly renounced world languages (the editor, 2026-11-06), adhering nowhere else (the man's act; ⬜ is the lapse the committee inferred)", "🔴": "struck for disloyalty",
+          "⭕": "struck, no disloyalty formula", "⭘": "resigned (the man's own eksiĝo)", "⚫": "not re-elected to the LK (2026-12-11, from the LK ledger)", "❓": "gone from the LK's rolls without a notice, dated «≤» the first roll without him (2026-12-11, from the LK ledger; the editor)", "💛": "yellow heart — sympathy for reform before the 1894 vote", "💚": "green heart — sympathy for the language as it was, before the 1894 vote", "🟪": "Volapük adherent, dated", "🟠": "invented an auxlang of their own, dated", "‡": "died before end-1907", "†": "death year known, after 1907", "Ⓚ": "Lingva Komitato", "Ⓐ": "Akademio", "◈": "unifier (proposed a union / reconciliation of the camps)", "◐": "double membership (kept an Esperanto-institution seat after a camp square — the purge lag per man)"}
 def tag_table(taglists):
     counts = {g: sum(1 for t in taglists if any(x[0] == g for x in t)) for g in ORDER}
     out = "| tag | meaning | people |\n|---|---|---|\n"
@@ -883,8 +903,24 @@ CORRECTIONS = {
     "beauchemin": [],
     "asada": [("change", "⭕", "1909", "⭘", "1911", f"on the lists of 1910 and Feb 1911; then «petas, ke oni ne konsideru lin kiel anon de tiu Komitato», too busy for its duties (the July 1911 election's «Korektoj», {_OGE} vol. 4)")],
     "de-saussure": [("remove", "⭕", "1912", None, None, f"not struck: at the Kraków sitting the Academy «decidis ne konsideri lin, kiel eksiĝintan» ({_OGE} vol. 5, PDF 172, 1912); on the LK roll of 1 Jan 1920 ({_OGE} vol. 7, PDF 199)")],
-    "michaux": [("add", "⭕", 1914, None, None, f"left off the 1914 re-election: «La Akademio konservis ĉiujn nomojn de malnovaj anoj, kun escepto de la nomo de S-ro Michaux» (Boirac's report to the Tenth Congress, {_OGE} vol. 7, PDF 43, Jul 1914); not on the roll of 1 Jan 1920")],
+    # 2026-12-11, the LK ledger (Ezri's note of 14:3x; the editor 13:3x: the card's rulings prevail, made for cause, unless the
+    # ledger knows more, and then the ledger prevails; 14:4x: ruled by the editor):
+    # ⚫ not re-elected, ❓ gone between two rolls without a notice, dated «≤» the first roll without him (weak where that roll
+    # is the 1922 one, which gives surnames only: Ezri's caution, kept in the evidence)
+    "michaux": [("add", "⚫", 1914, None, None, f"left off the 1914 re-election: «La Akademio konservis ĉiujn nomojn de malnovaj anoj, kun escepto de la nomo de S-ro Michaux» (Boirac's report to the Tenth Congress, {_OGE} vol. 7, PDF 43, Jul 1914); not on the roll of 1 Jan 1920; a non-re-election, not a strike for silence (the ⭕ of 2026-10-31 replaced; the editor's yes 13:3x)", "2026-12-11", "LK ledger")],
+    "marignoni": [("add", "⭘", 1908, None, None, f"LK Cirkulero 15, 15 Jun 1908: «S-roj Dragumis, el Ateno, kaj D. Marignoni, el Crema, eksiĝis el la Lingva Komitato» ({_OGE} 1908 n-ro 1, p. 14), the line Dragoumis's ⭘ rests on", "2026-12-11", "LK ledger")],
+    "christaller": [("add", "⭘", 1936, None, None, "resigned from the LK and the Akademio, Oct 1936 (BK IV; the LK's notice), probably because of the Nazi law against Esperanto organisations (BK's editors); the LK ledger 2026-12-11ao", "2026-12-11", "LK ledger")],
+    "millidge": [("add", "⭘", 1932, None, None, "resigned from the LK, June 1932 (the LK ledger 2026-12-11ao, «1932-06 ⭘ eksiĝis»); last on a roll 1931", "2026-12-11", "LK ledger")],
+    "meazzini": [("add", "🔴", "≤ 1926", None, None, "struck from the LK on going over to Ido (the editor's yes 2026-12-11 00:4x); last on the roll of 5 Nov 1922, gone by 1926 (the LK ledger 2026-12-11ao)", "2026-12-11", "LK ledger")],
+    "wackrill": [("add", "⚫", 1923, None, None, "his term ended 25 Feb 1923, not re-elected (BK IV; the LK), out of the Akademio and the LK at once (the LK ledger 2026-12-11ao)", "2026-12-11", "LK ledger")],
+    "van-melckebeke": [("add", "⚫", 1931, None, None, "not re-elected to the LK, 1931 (the LK ledger 2026-12-11ao)", "2026-12-11", "LK ledger")],
+    **{s: [("add", "❓", f"≤ {b}", None, None, f"on the LK's roll of {a}, not on that of {b}, no notice found (the LK ledger 2026-12-11ao, «{a}/{b} ❓ sen sciigo»)" + ("; the roll of 1922 gives surnames only, so weak evidence (Ezri)" if b == 1922 else ""), "2026-12-11", "LK ledger")]
+       for s, a, b in [("costa-e-almeida", 1920, 1922), ("fruictier", 1920, 1922), ("geoghegan", 1920, 1922), ("matton", 1920, 1922),
+                       ("sussmuth", 1920, 1922), ("thorsteinsson", 1920, 1922), ("vargas", 1920, 1922), ("villareal", 1920, 1922),
+                       ("cejka", 1921, 1922), ("verax", 1922, 1923), ("renard", 1914, 1920), ("schmidt", 1930, 1931),
+                       ("simon", 1935, 1937), ("inglada", 1939, 1947), ("kuhnl", 1939, 1947), ("schafer", 1939, 1947)]},
 }
+CORRECTIONS["talmey"] = CORRECTIONS["talmey"] + [("change", "⭕", "1912", "🔴", "≤ 1912", "struck, not silent: at the LK's sitting in Antwerp, 23 Aug 1911, «Sro PRIVAT proponas ke oni eksigu el la L. K. SRON TALMEY, agantan kontraŭ Esperanton»; the Akademio's «konsideri kiel eksiĝintaj» of Aug 1912 closes it (the editor 2026-12-11 00:3x)", "2026-12-11", "LK ledger")]
 CORRECTIONS = {k: v for k, v in CORRECTIONS.items() if v}
 SPAN_FIX = {"michaux": ("DOUBLE MEMBERSHIP 1909–1911", "DOUBLE MEMBERSHIP 1909–1914",
                         "to 1914: an LK voter in July 1909 and July 1911, at the Antwerp session of 1911 and on the Bern report of July 1913; left off the re-election of 1914"),
@@ -894,7 +930,9 @@ SPAN_FIX = {"michaux": ("DOUBLE MEMBERSHIP 1909–1911", "DOUBLE MEMBERSHIP 1909
 def correct(stem, seq, ev):
     """the CORRECTIONS and SPAN_FIX of a stem applied to its sequence and evidence"""
     toks = [t for t in seq.split(" → ") if t]
-    for op, g, y, g2, y2, why in CORRECTIONS.get(stem, []):
+    for c in CORRECTIONS.get(stem, []):
+        op, g, y, g2, y2, why = c[:6]
+        when, tag = (c[6], c[7]) if len(c) > 7 else ("2026-10-31", "LK check")
         if op == "change":
             toks = [f"{g2} {y2}" if t == f"{g} {y}" else t for t in toks]
         elif op == "remove":
@@ -902,11 +940,14 @@ def correct(stem, seq, ev):
         else:
             tok = g if y is None else f"{g} {y}"
             if tok in toks: continue
-            dead = next((i for i, t in enumerate(toks) if DEATH_TOK.match(t)), len(toks))
-            at = dead if y is None else next((i for i, t in enumerate(toks[:dead]) if not t.startswith("🟩")
-                                              and re.search(r"(\d{4})", t) and int(re.search(r"(\d{4})", t).group(1)) > y), dead)
+            # a year may be «≤ 1922» (2026-12-11, the LK ledger's departures between two rolls): placed by its number; and a
+            # death «†≥ 1920», which DEATH_TOK does not match, still closes the line
+            yv = None if y is None else int(re.search(r"\d{4}", str(y)).group(0))
+            dead = next((i for i, t in enumerate(toks) if DEATH_TOK.match(t) or t.startswith(("†", "‡"))), len(toks))
+            at = dead if yv is None else next((i for i, t in enumerate(toks[:dead]) if not t.startswith("🟩")
+                                               and re.search(r"(\d{4})", t) and int(re.search(r"(\d{4})", t).group(1)) > yv), dead)
             toks.insert(at, tok)
-        ev = f"{g2 or g}: RULED 2026-10-31: {why} [LK check]" + (" ‖ " + ev if ev else "")
+        ev = f"{g2 or g}: RULED {when}: {why} [{tag}]" + (" ‖ " + ev if ev else "")
     if stem in SPAN_FIX:
         a, b, why = SPAN_FIX[stem]
         ev = ev.replace(a, b) + f" ‖ ◐: RULED 2026-10-31: span {why} [LK check]"
@@ -1398,7 +1439,7 @@ LK_NAMES = {
     "o-connor": ("James Charles O'Connor", _E), "hoveler": ("Herbert F. Höveler", _E), "geoghegan": ("Richard H. Geoghegan", _E), "beauchemin": ("A. P. Beauchemin", _E),
     "kuhnl": ("Eduard Kühnl", _E), "simon": ("Otto Simon", _E), "jamin": ("Joseph Jamin", _E), "cape": ("Auguste Capé", _E), "matton": ("Pierre Ernest Matton", _E),
     "boirac": ("Émile Boirac", _E), "meray": ("Charles Méray", _E), "michaux": ("Alfred Michaux", _E), "deligny": ("Ernest Deligny", _E), "moch": ("Gaston Moch", _E),
-    "javal": ("Emile Javal", _E), "bourlet": ("Carlo Bourlet", _E), "lambert": ("Charles Lambert", _E), "zabilon-d-her": ("Jeanne Zabilon D'her Ranfaing", _E),
+    "javal": ("Emile Javal", _E), "bourlet": ("Carlo Bourlet", _E), "lambert": ("Charles Lambert", _E), "zabilon-d-her": ("Jeanne Zabilon d'Her Ranfaing", _E),
     ("lemaire", "France"): ("René Lemaire", _E), "cart": ("Théophile Cart", _E), "verax": ("Charles Verax", _E), "fruictier": ("Paul Fruictier", _E), "einstein": ("Leopold Einstein", _E),
     "trompeter": ("W. H. Trompeter", _E), "borel": ("Jean Borel", _E), "meier": ("Ludwig Emil Meier", _E), "christaller": ("Paul Gottfried Christaller", _E), "schmidt": ("Adolf Schmidt", _E),
     "ebner": ("Adolf Ebner", _E), "hanauer": ("Julius Hanauer", _E), "barthel": ("Karl Barthel", _E), "inglada": ("Vicente Inglada Ors", _E), "villanueva": ("Antonio López Villanueva", _E),
@@ -2541,7 +2582,644 @@ def compare(a, b):
     print(f"{n} cells differ")
     return 0
 
+# --hotfix OLD NEW (2026-12-10, Miles; the editor: asked for an update of the existing bingo card with the dates
+# corrected and no LK content added, the corrected card was to come out ahead of the Lingva Komitato material, which was not urgent, the editor concluded that a corrective release, 1.1.1, was needed): the card of version OLD, all its
+# parts copied, with only the rows of HOTFIX[NEW] set, each only where its sequence is still the one it replaces and its evidence
+# still holds the part replaced; the tag totals of every section the row counts in follow; a change to the struck marks (the
+# country tables) stops the run. Nothing else changes: the order, the countries, the parts.
+HOTFIX = {"1.1.1": ("2026-12-10",
+    "v1.1.1, 2026-12-10, from v1.1.0 (the editor): Adela Schafer's † 1915 taken off, being her mother "
+    "Pauline's death (her own letter, The British Esperantist n-ro 124, April 1915: «mia kara patrino, Pauline Schafer … formortis en "
+    "la fino de Februaro»; Esperanto (UEA) 1915 n-ro 177; found by Ezri, prosopografio/LK-LEDGER-RULINGS-EZRI-2026-12-10.tsv, row 5); "
+    "†≥ 1938, her entry in the Lingva Komitato's yearbook of 1938; and a return to Esperanto written 🟢, not a second 🟩 (by the "
+    "editor's ruling on Sentis 1910): Sentis 1910, Michaux 1910, René de Saussure 1908 and 1910",
+    {"schafer": ("* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → † 1915", "* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → †≥ 1938", "†: death line — † 1915",
+                 "†≥: on the Lingva Komitato's list in its yearbook of 1938, «Shafer (F-ino Ad.), 45, Courthorpe Road, Hampstead» "
+                 "(ANNO_e4f_19380005, PDF 32, l. 35; vision, run lkjarlibro); no death found. v1.1.0's † 1915 was her mother's: «mia kara "
+                 "patrino, Pauline Schafer … formortis en la fino de Februaro» (her own letter, BritaEsperantisto.1915.124.txt l. 3617, "
+                 "The British Esperantist n-ro 124, April 1915); «Sinjorino P. Ŝefer, patrino de F-ino Ad. Ŝefer» (Esperanto, UEA, 1915 "
+                 "n-ro 177) [v1.1.1 hotfix; Ezri, LK-LEDGER-RULINGS-EZRI-2026-12-10.tsv, row 5]"),
+     # a return: the evidence part's 🟩 becomes 🟢 (None: the part kept, its mark changed, the ruling noted)
+     "sentis": ("* 1850 → 🟩 1898 → 🟦 1909 → · 1909 → 🟠 1910 → 🟩 1910 → · 1926 → † 1933",
+                "* 1850 → 🟩 1898 → 🟦 1909 → · 1909 → 🟠 1910 → 🟢 1910 → · 1926 → † 1933",
+                [("🟩: RULED 2026-11-06: around his own auxlang: the Lingva Komitato's grammar commission", None)]),
+     "michaux": ("* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟩 1910 → ⬜ 1911 → 🟧 qls 1912 → ⭕ 1914 → · 1922 → † 1937",
+                 "* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟢 1910 → ⬜ 1911 → 🟧 qls 1912 → ⭕ 1914 → · 1922 → † 1937",
+                 [("🟩: RULED 2026-11-06: around his own auxlang: greetings to the Sixth Universal Congress", None)]),
+     "de-saussure": ("* 1868 → 🟩 1906 → 🟠 1907 → Ⓚ 1907 → ◈ 1908 → Ⓐ 1908 → 🟩 1908 → ◐ 1910 → 🟠 1910 → 🟩 1910 → · 1913 → · 1917 → 🔴 1920 → · 1922 → † 1943",
+                     "* 1868 → 🟩 1906 → 🟠 1907 → Ⓚ 1907 → ◈ 1908 → Ⓐ 1908 → 🟢 1908 → ◐ 1910 → 🟠 1910 → 🟢 1910 → · 1913 → · 1917 → 🔴 1920 → · 1922 → † 1943",
+                     [("🟩: RULED 2026-11-06: around his own auxlang: translated Naville", None), ("🟩: RULED 2026-11-06: around his own auxlang: public letter in Paris-Esperanto", None)])})}
+# v1.1.2 (2026-12-11, Miles): the LK ledger's departures, each line generated from v1.1.1's by correct() with that day's
+# CORRECTIONS alone (scratchpad hotfix112-gen.py); Michaux's ⭕ 1914 taken off for his ⚫ 1914
+HOTFIX["1.1.2"] = ("2026-12-11",
+    "v1.1.2, 2026-12-11, from v1.1.1 (the editor): the Lingva Komitato's departures from its ledger "
+    "(prosopografio/LK-LEDGER-2026-12-11ao-ledger-karto.md; Ezri's note of 14:3x; the editor 13:3x: the card's rulings prevail, unless "
+    "the ledger knows more): Talmey struck 🔴 ≤ 1912, not ⭕ (the editor doubted that Talmey had left of his own accord); Michaux ⚫ 1914, not re-elected, "
+    "for ⭕; resigned ⭘: Marignoni 1908, Millidge 1932, Christaller 1936; Meazzini 🔴 ≤ 1926; not re-elected ⚫: Wackrill 1923, "
+    "van Melckebeke 1931; sixteen gone from the rolls without a notice, ❓ dated «≤» the first roll without them (the editor 14:4x: "
+    "wanted those who disappear from the rolls without a notice kept on the card, and approved the rest, including the ≤ dating; 15:0x, on Costa e Almeida, Renard and Schafer: the editor ruled that these three keep the ❓ mark for the time being)",
+    {
+     'talmey': ('* 1867 → 🟩 1904 → Ⓚ 1905 → 🟦 1908 → · 1908 → · 1908 → ◐ 1908 → ⭕ 1912 → 🟠 1924 → † 1941',
+        '* 1867 → 🟩 1904 → Ⓚ 1905 → 🟦 1908 → · 1908 → · 1908 → ◐ 1908 → 🔴 ≤ 1912 → 🟠 1924 → † 1941',
+        [(None, "🔴: RULED 2026-12-11: struck, not silent: at the LK's sitting in Antwerp, 23 Aug 1911, «Sro PRIVAT proponas ke oni eksigu el la L. K. SRON TALMEY, agantan kontraŭ Esperanton»; the Akademio's «konsideri kiel eksiĝintaj» of Aug 1912 closes it (the editor 2026-12-11 00:3x) [LK ledger]")]),
+     'michaux': ('* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟢 1910 → ⬜ 1911 → 🟧 qls 1912 → ⭕ 1914 → · 1922 → † 1937',
+        '* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟢 1910 → ⬜ 1911 → 🟧 qls 1912 → ⚫ 1914 → · 1922 → † 1937',
+        [(None, "⚫: RULED 2026-12-11: left off the 1914 re-election: «La Akademio konservis ĉiujn nomojn de malnovaj anoj, kun escepto de la nomo de S-ro Michaux» (Boirac's report to the Tenth Congress, Oficiala Gazeto Esperantista vol. 7, PDF 43, Jul 1914); not on the roll of 1 Jan 1920; a non-re-election, not a strike for silence (the ⭕ of 2026-10-31 replaced; the editor's yes 13:3x) [LK ledger]")]),
+     'marignoni': ('* 1846 → 🟪 ≤ 1889 → 🟩 1889 → Ⓚ 1905 → † 1910',
+        '* 1846 → 🟪 ≤ 1889 → 🟩 1889 → Ⓚ 1905 → ⭘ 1908 → † 1910',
+        [(None, "⭘: RULED 2026-12-11: LK Cirkulero 15, 15 Jun 1908: «S-roj Dragumis, el Ateno, kaj D. Marignoni, el Crema, eksiĝis el la Lingva Komitato» (Oficiala Gazeto Esperantista 1908 n-ro 1, p. 14), the line Dragoumis's ⭘ rests on [LK ledger]")]),
+     'christaller': ('* 1860 → 🟩 1904 → Ⓚ 1905 → · 1908 → Ⓐ 1911 → · 1927 → · 1928 → † 1950',
+        '* 1860 → 🟩 1904 → Ⓚ 1905 → · 1908 → Ⓐ 1911 → · 1927 → · 1928 → ⭘ 1936 → † 1950',
+        [(None, "⭘: RULED 2026-12-11: resigned from the LK and the Akademio, Oct 1936 (BK IV; the LK's notice), probably because of the Nazi law against Esperanto organisations (BK's editors); the LK ledger 2026-12-11ao [LK ledger]")]),
+     'millidge': ('* 1865 → 🟩 1903 → Ⓚ 1905 → Ⓐ 1923 → † 1941',
+        '* 1865 → 🟩 1903 → Ⓚ 1905 → Ⓐ 1923 → ⭘ 1932 → † 1941',
+        [(None, '⭘: RULED 2026-12-11: resigned from the LK, June 1932 (the LK ledger 2026-12-11ao, «1932-06 ⭘ eksiĝis»); last on a roll 1931 [LK ledger]')]),
+     'meazzini': ('* 1880 → 🟩 ≤ 1903 → · 1908 → Ⓚ 1909 → 🟦 1925 → 🟠 1928 → 🧡 1937 → † 1939',
+        '* 1880 → 🟩 ≤ 1903 → · 1908 → Ⓚ 1909 → 🟦 1925 → 🔴 ≤ 1926 → 🟠 1928 → 🧡 1937 → † 1939',
+        [(None, "🔴: RULED 2026-12-11: struck from the LK on going over to Ido (the editor's yes 2026-12-11 00:4x); last on the roll of 5 Nov 1922, gone by 1926 (the LK ledger 2026-12-11ao) [LK ledger]")]),
+     'wackrill': ('* 1862 → 🟩 1903 → Ⓚ ≤ 1906 → Ⓐ 1908 → · 1908 → † 1924',
+        '* 1862 → 🟩 1903 → Ⓚ ≤ 1906 → Ⓐ 1908 → · 1908 → ⚫ 1923 → † 1924',
+        [(None, '⚫: RULED 2026-12-11: his term ended 25 Feb 1923, not re-elected (BK IV; the LK), out of the Akademio and the LK at once (the LK ledger 2026-12-11ao) [LK ledger]')]),
+     'van-melckebeke': ('* 1877 → 🟩 1902 → Ⓚ 1909 → † 1935',
+        '* 1877 → 🟩 1902 → Ⓚ 1909 → ⚫ 1931 → † 1935',
+        [(None, '⚫: RULED 2026-12-11: not re-elected to the LK, 1931 (the LK ledger 2026-12-11ao) [LK ledger]')]),
+     'costa-e-almeida': ('* 1862 → 🟩 1893 → Ⓚ 1905 → †≥ 1920',
+        '* 1862 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1922 → †≥ 1920',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'fruictier': ('* 1879 → 🟩 1900 → Ⓚ 1905 → · 1908 → · 1929 → † 1947',
+        '* 1879 → 🟩 1900 → Ⓚ 1905 → · 1908 → ❓ ≤ 1922 → · 1929 → † 1947',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'geoghegan': ('* 1866 → 🟩 1887 → Ⓚ 1905 → · 1908 → · 1927 → † 1943',
+        '* 1866 → 🟩 1887 → Ⓚ 1905 → · 1908 → ❓ ≤ 1922 → · 1927 → † 1943',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'matton': ('* 1855 → 🟩 1901 → Ⓚ 1905 → † 1941',
+        '* 1855 → 🟩 1901 → Ⓚ 1905 → ❓ ≤ 1922 → † 1941',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'sussmuth': ('* 1883 → 🟩 1899 → Ⓚ 1905 → † 1951',
+        '* 1883 → 🟩 1899 → Ⓚ 1905 → ❓ ≤ 1922 → † 1951',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'thorsteinsson': ('* 1880 → 🟩 1899 → Ⓚ 1905 → † 1979',
+        '* 1880 → 🟩 1899 → Ⓚ 1905 → ❓ ≤ 1922 → † 1979',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'vargas': ('* 1864 → 🟩 ≤ 1902 → Ⓚ 1905 → † 1951',
+        '* 1864 → 🟩 ≤ 1902 → Ⓚ 1905 → ❓ ≤ 1922 → † 1951',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'villareal': ('* 1850 → 🟩 1900 → Ⓚ 1905 → † 1923',
+        '* 1850 → 🟩 1900 → Ⓚ 1905 → ❓ ≤ 1922 → † 1923',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1920, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1920/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'cejka': ('* 1878 → 🟩 1899 → Ⓚ 1905 → · 1908 → † 1957',
+        '* 1878 → 🟩 1899 → Ⓚ 1905 → · 1908 → ❓ ≤ 1922 → † 1957',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1921, not on that of 1922, no notice found (the LK ledger 2026-12-11ao, «1921/1922 ❓ sen sciigo»); the roll of 1922 gives surnames only, so weak evidence (Ezri) [LK ledger]")]),
+     'verax': ('* 1873 → 🟩 1901 → Ⓚ 1909 → † 1943',
+        '* 1873 → 🟩 1901 → Ⓚ 1909 → ❓ ≤ 1923 → † 1943',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1922, not on that of 1923, no notice found (the LK ledger 2026-12-11ao, «1922/1923 ❓ sen sciigo») [LK ledger]")]),
+     'renard': ('* 1877 → 🟩 1893 → Ⓚ 1905 → †≥ 1914',
+        '* 1877 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1920 → †≥ 1914',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1914, not on that of 1920, no notice found (the LK ledger 2026-12-11ao, «1914/1920 ❓ sen sciigo») [LK ledger]")]),
+     'schmidt': ('* 1860 → 🟩 1898 → Ⓚ 1905 → † 1944',
+        '* 1860 → 🟩 1898 → Ⓚ 1905 → ❓ ≤ 1931 → † 1944',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1930, not on that of 1931, no notice found (the LK ledger 2026-12-11ao, «1930/1931 ❓ sen sciigo») [LK ledger]")]),
+     'simon': ('* 1876 → 🟩 1897 → Ⓚ 1905 → † 1941',
+        '* 1876 → 🟩 1897 → Ⓚ 1905 → ❓ ≤ 1937 → † 1941',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1935, not on that of 1937, no notice found (the LK ledger 2026-12-11ao, «1935/1937 ❓ sen sciigo») [LK ledger]")]),
+     'inglada': ('* 1879 → 🟩 1901 → Ⓚ 1905 → Ⓐ 1910 → † 1949',
+        '* 1879 → 🟩 1901 → Ⓚ 1905 → Ⓐ 1910 → ❓ ≤ 1947 → † 1949',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1939, not on that of 1947, no notice found (the LK ledger 2026-12-11ao, «1939/1947 ❓ sen sciigo») [LK ledger]")]),
+     'kuhnl': ('* 1884 → 🟩 1900 → Ⓚ 1905 → Ⓐ 1920 → † 1966',
+        '* 1884 → 🟩 1900 → Ⓚ 1905 → Ⓐ 1920 → ❓ ≤ 1947 → † 1966',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1939, not on that of 1947, no notice found (the LK ledger 2026-12-11ao, «1939/1947 ❓ sen sciigo») [LK ledger]")]),
+     'schafer': ('* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → †≥ 1938',
+        '* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → ❓ ≤ 1947 → †≥ 1938',
+        [(None, "❓: RULED 2026-12-11: on the LK's roll of 1939, not on that of 1947, no notice found (the LK ledger 2026-12-11ao, «1939/1947 ❓ sen sciigo») [LK ledger]")])},
+    "with the Lingva Komitato's departures from its ledger")
+# v1.1.3 (2026-12-21, Miles; the editor 20:4x, approved): the rulings of the bios review, bingo-card/BIOS-CHECK-REVIEW-2026-12-21c.md, items 1-18, each in the words of its
+# ruling; two cells cleared of another person's ruling (Avilov's in Jamin's, Kabe's in Hanauer's)
+R113 = " [BIOS-CHECK-REVIEW-2026-12-21c, item {}]"
+# the end-of-night searches of 2026-12-21/22 (Miles; the editor 22:29): their rulings join v1.1.3, rebuilt
+# once; a row's optional fourth element {"name": (full_name, name_source)} sets the full name too (the editor 21:3x: asked for the full
+# name to be entered)
+R113W = " [v1.1.3, the end-of-night searches of 2026-12-21/22; profiles/by-source/{}]"
+HOTFIX["1.1.3"] = ("2026-12-21",
+    "v1.1.3, 2026-12-21, from v1.1.2 (the editor): the rulings of the bios review "
+    "(bingo-card/BIOS-CHECK-REVIEW-2026-12-21c.md): joining years from the person's own Adresaro entry or a stated year, not a "
+    "namesake's or the earliest act (Schröder 1904, Hanauer 1904, Junck 1897, Avilov 1888, Renard 1901, Kotzin 1902, "
+    "Radvan-Rypinskij 1898, Lallemant 1900, Coutinho 1898); births (Jamin 1864, Wasniewski 1858: the ranking of the sources holds "
+    "for names, not for dates; Avilov 1869, Radvan-Rypinskij 1874, Christian Schmidt 1849); deaths (Jamin † 1937; alive: Ebner "
+    "1915, Jonko Davidov 1920); other languages (Wallon 🟧 Occidental 1930, Avilov 🟧 Novial 1930 and 🟪 ≤ 1888); and two cells "
+    "cleared of another person's ruling (Avilov's in Jamin's, Kabe's in Hanauer's); then the end-of-night genealogy searches of "
+    "2026-12-21/22, rebuilt once at their end (the editor 22:29): births (Coox 1863, Derveaux 1867, Saquet "
+    "1859, Lallemant 1845/1846, Abesgus ≈1867, Evstifejev 1866-05-03, Lucien Blanjean 1868), deaths (Coox 1938, Derveaux 1956, Costa "
+    "e Almeida 1928, Schafer 1952, Renard 1956, Oreŝkov 1949, Abesgus 1940 (?), Evstifejev 1943 (?)), alive (Ebner 1938 for 1915, "
+    "Saquet 1934, Jonko Davidov 1921 (?) for 1920), Boulet's ⭘ 1920/1922 after his Ⓚ, and five full names from the civil records "
+    "(Coox, Derveaux, Costa e Almeida, Ebner, Lallemant)",
+    {
+     'schroder': ('* 1869 → 🟩 1903 → Ⓚ 1905 → † 1928', '* 1869 → 🟩 1904 → Ⓚ 1905 → † 1928',
+        [("🟩: joined: the Adresaro's series year [adresaro-1903-serio-24, ¶ 559]",
+          "🟩: RULED 2026-12-21 19:5x, the editor: his own Adresaro entry, series 25 (1904), n-ro 9642, Vienna, «Redakteur»; "
+          "the card's 1903 was Harald Schroder, stud. art., of Læsø (adresaro-1903-serio-24 ¶ 559), a namesake (Holzhaus: «1902 9642»)" + R113.format(2))]),
+     'jamin': ('🟩 1898 → Ⓚ 1905 → 🟠 1908 → 🟦 1908 → · 1908 → ◐ 1908 → 🔴 1911 → · 1937 → †≥ 1914',
+        '* 1864 → 🟩 1898 → Ⓚ 1905 → 🟠 1908 → 🟦 1908 → · 1908 → ◐ 1908 → 🔴 1911 → · 1937 → † 1937',
+        [(None, "*: RULED 2026-12-21 19:5x, the editor: aged 45 in 1909-12 (Nuva adresaro dokumentizita) "
+                "and 73 at his death on 1937-05-14 (Cosmoglotta 1937)" + R113.format(3)),
+         ("†≥: 2026-11-06: signed his history",
+          "†: RULED 2026-12-21 19:5x, the editor: «la morte de Joseph Jamin, idistic pionero de Belgia, ye li 14 may in "
+          "etá de 73 annus» (Cosmoglotta 1937); «73-jaraĝa» (Progreso 1937)" + R113.format(3)),
+         ("†≥: RULED 2026-11-06 19:4x, the editor: «we know avilov", "")]),
+     'ebner': ('* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → †≥ 1914', '* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → †≥ 1938',
+        [("†≥: 2026-11-06: did not stand again",
+          "†≥: RULED 2026-12-21, the editor: alive in 1938: «Ebner Adolf» (Einwohnerbuch Königsberg 1938, Deutsches Museum Digital, "
+          "p. 158; found by the editor); «Ebner, Ad., Dr. med.» (Einwohnerbuch 1937); a surgeon in Königsberg to 1934; no death "
+          "found (the «Arztwitwe» Erna Ebner of the 1939 telephone book is not shown to be his widow)" + R113W.format("ebner-web-and-gnd-hand-lines-2026-12-21.md")
+          + "; before that, RULED 2026-12-21 19:5x, the editor: alive as Stabsarzt, Germana Esperantisto 1914-11 and 1915-03 "
+          "(EdE 1933 gives no death)" + R113.format(4))],
+        {"name": ("Otto Gustav Adolph Ebner", "the GND (1146267193), «Ebner, Otto Gustav Adolph»")}),
+     'hanauer': ('* 1872 → 🟩 ≤ 1905 → Ⓚ 1905 → ⭘ 1912 → · 1912 → 🟦 1912 → † 1942',
+        '* 1872 → 🟩 1904 → Ⓚ 1905 → ⭘ 1912 → · 1912 → 🟦 1912 → † 1942',
+        [("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:0x, the editor: «After hearing a talk by Ostwald in Frankfurt in 1904, Hanauer became "
+          "interested in … Esperanto»; co-founded the Frankfurt society in October 1904 (Hapke 2013, Library Trends 62:2, p. 348, "
+          "from Hanauer's letter to Ostwald of 1904-11-05, BBAW; profiles/by-source/hanauer-hapke-2013-hand-lines-2026-12-21.md)" + R113.format(5)),
+         ("🟢: RULED 2026-11-06 19:3x, the editor: «kabe came back", "")]),
+     'wallon': ('* 1873 → 🟪 ≤ 1890 → 🟩 1889 → † 1932', '* 1873 → 🟪 ≤ 1890 → 🟩 1889 → 🟧 1930 → † 1932',
+        [(None, "🟧: RULED 2026-12-21 20:0x, the editor: «devenit adherent de Occidental per letura del "
+                "Novial-libre» (Cosmoglotta n-ro 69, 1930-03/04); «transit a occ. in 1930» (Cosmoglotta a087); «restat fidel a "
+                "Occidental till su morte» (German Occidentalist 1933); no Esperanto act after 1930, and «liaj anonimaj "
+                "publikigaĵoj kontraŭ E» (Ellersiek, «Karp Wallon †», Germana Esperantisto 1932 n-ro 8–9)" + R113.format(6))]),
+     'junck': ('* 1850 → 🟩 ≤ 1899 → Ⓚ 1905 → ⭘ 1914 → † 1929', '* 1850 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → † 1929',
+        [("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:1x, the editor (EdE 1933); «aliĝis al E. 1897» (Ora Libro 1937); "
+          "Holzhaus «1897 4687»; the eo, it and fr Wikipedias" + R113.format(7))]),
+     'wasniewski': ('* 1859 → 🟩 1893 → ‡ 1897', '* 1858 → 🟩 1893 → ‡ 1897',
+        [("*: EdE: enciklopedio-de-esperanto-1933, PDF 1042",
+          "*: RULED 2026-12-21 20:1x, the editor: the ranking of the sources holds for names, not for dates, and a full date given by "
+          "several sources overrides the EdE: 3 June 1858 (ÖNB; Szerdahelyi, Krestomatio 1979, «3/VI - 1858»; four Wikipedias), "
+          "against the EdE's 1859 (bingo-card/BIRTHS-REVIEW-2026-11-08.md)" + R113.format(8))]),
+     'avilov': ('🟩 1889 → Ⓚ 1905 → 🟦 1908 → · 1908 → ◐ 1908 → · 1910 → 🔴 1911 → †≥ 1940',
+        '* 1869 → 🟪 ≤ 1888 → 🟩 1888 → Ⓚ 1905 → 🟦 1908 → · 1908 → ◐ 1908 → · 1910 → 🔴 1911 → 🟧 nov 1930 → †≥ 1940',
+        [(None, "🟧 nov: RULED 2026-12-21 20:2x, the editor: his letter to Jespersen, «adhese e admira e adopta e "
+                "adora e aksepta», «with the same young enthusiasm as for Esperanto 42 years ago» (Mondo 1930-07)" + R113.format(9)),
+         (None, "🟪: RULED 2026-12-21 20:2x, the editor (Mondo 1924, "
+                "on his booklet «De Volapük trans Esperanto ad Ido», Sukhum 1923)" + R113.format(9)),
+         (None, "*: RULED 2026-12-21 20:2x, the editor, born 1869, the Russian imperial "
+                "service register as of 1.3.1916 (the editor's find of 2026-09-10); «Nun me, oldo 60yari» (Mondo 1930–31)" + R113.format(9)),
+         ("🟩: RULED 2026-11-05: Adresaro 1889, serio 1, n-ro 30",
+          "🟩: RULED 2026-12-21 20:2x, the editor: "
+          "«Esp-isto de 1888» (Mondo 1924); «42 years ago» (1930); Adresaro 1889, serio 1, n-ro 30" + R113.format(9))]),
+     'renard': ('* 1877 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1920 → †≥ 1914', '* 1877 → 🟩 1901 → Ⓚ 1905 → ❓ ≤ 1920 → † 1956',
+        [("†≥: 2026-11-06: a candidate for the LK, 1914",
+          "†: RULED 2026-12-21 22:2x, the editor: died at Mies (Vaud), aged 78, on or before 9 Feb 1956: «A Mies, vient de mourir, "
+          "âgé de 78 ans, M. Théodore Renard, chimiste, Dr ès sciences» (La Tribune de Genève, 1956-02-10, p. 13); the death notices "
+          "of the Vieux-Zofingiens (1956-02-09), the Société militaire du canton de Genève and his family (1956-02-10); a candidate "
+          "for the LK in 1914 before that" + R113W.format("renard-svisa-gazetaro-1956-hand-lines-2026-12-21.md"))] +
+        [("🟩: joined: the Adresaro's series year [adresaro-1893-serio-16",
+          "🟩: RULED 2026-12-21 20:2x, the editor: his own Adresaro entry, series 22 (1901), n-ro 6575, Genève, 6 rue du "
+          "Vieux-Collège; the SFPE yearbook of 1901, «cand. chem.»; Holzhaus «1901 6575»; the card's 1893 was Aug. Renard of Algiers "
+          "(adresaro-1893-serio-16 ¶ 2), a namesake" + R113.format(10))]),
+     'kotzin': ('* 1887 → 🟩 ≤ 1901 → · 1910 → · 1917 → † 1958', '* 1887 → 🟩 1902 → · 1910 → · 1917 → † 1958',
+        [("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:2x, the editor: his own Adresaro entry, series 23 (1902), n-ro 6753, «B. I. Kotzin», "
+          "Kovno; «E-isto de 1902» (EdE 1933); the Ora Libro 1937; Holzhaus; Szerdahelyi 1979; NDK 2018 «15-jarulo en 1902»" + R113.format(11))]),
+     'radvan-ripinski': ('🟩 ≤ 1897 → †≥ 1914', '* 1874 → 🟩 1898 → †≥ 1914',
+        [(None, "*: RULED 2026-12-21 20:2x, the editor: born 15/28 August 1874 at Petrozavodsk, his own "
+                "account (Antaŭen Esperantistoj 1913)" + R113.format(12)),
+         ("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:2x, the editor: his own Adresaro entry of 1898 (above); in his own account "
+          "he had the textbooks from Ostanjeviĉ in 1898; the card's «≤ 1897» had no basis" + R113.format(12))]),
+     'lallemant': ('🟩 ≤ 1901 → Ⓚ 1909 → ⭘ 1920 → †≥ 1920', '* 1845/1846 → 🟩 1900 → Ⓚ 1909 → ⭘ 1920 → †≥ 1920',
+        [("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:2x, the editor: already recruiting in the Adresaro's series 21 (1900), n-ro "
+          "5329, «Dijon … Bouchard. - [F. Lallement.]»; Holzhaus «1900 5340»" + R113.format(13)),
+         (None, "*: RULED 2026-12-21 23:2x, the editor: aged 55 on 12 May 1901, so born between 13 May 1845 and 12 May 1846: "
+                "«Jean Marie Félix Stanislas Lallemant âgé de cinquante cinq ans professeur libre», the declarant of his son André's "
+                "death (Archives départementales de la Côte-d'Or, Dijon, décès 1901, acte n° 641; found by the editor)"
+                + R113W.format("lallemant-dijon-deces-1901-hand-lines-2026-12-21.md"))],
+        {"name": ("Jean Marie Félix Stanislas Lallemant", "his son's death act, Dijon, décès 1901, n° 641")}),
+     'coutinho': ('* 1879 → 🟩 ≤ 1896 → Ⓚ 1905 → † 1970', '* 1879 → 🟩 1898 → Ⓚ 1905 → † 1970',
+        [("🟩: joined by: the earliest dated Esperanto act",
+          "🟩: RULED 2026-12-21 20:2x, the editor Baggi de Araujo (the "
+          "UEA's obituary, Esperanto 1970); Holzhaus «1898. 4576»; eo.wikipedia; the card's «≤ 1896» had no basis" + R113.format(14))]),
+     'christian-schmidt': ('🟪 ≤ 1885 → 🟩 1888 → 🟨 1894 → 🟧 idn 1894 → 🟦 1908 → † 1909',
+        '* 1849 → 🟪 ≤ 1885 → 🟩 1888 → 🟨 1894 → 🟧 idn 1894 → 🟦 1908 → † 1909',
+        [("no *: no birth line in the profile",
+          "*: RULED 2026-12-21 20:4x, the editor, twice, Künzli, Jahrhundert des "
+          "Esperanto; sr.wikipedia agrees" + R113.format(16))]),
+     'davidov': ('🟩 1898 → †≥ 1909', '🟩 1898 → †≥ 1921 (?)',
+        [("†≥: 2026-11-06: secretary of the Silistra group",
+          "†≥: RULED 2026-12-21 22:3x, the editor, a firm of "
+          "import, export and representation seeking representatives, an advertisement in Esperanto (UEA) 1921 n-ro 251–252 (p. 19) "
+          "and n-ro 253–254; «(?)»: the identification rests on the name and Varna alone" + R113W.format("davidov-esperanto-uea-1921-hand-lines-2026-12-21.md")
+          + "; before that, RULED 2026-12-21 20:4x, the editor, elected UEA "
+          "delegate at Varna, Esperanto (UEA) 1920 n-ro 236 (1920-04); named by his forename, «kom.» the merchant of Silistra "
+          "(davidov.md l. 207; Ezri's lead); secretary of the Silistra group in 1909 before that" + R113.format(18))]),
+     # the end-of-night searches, 2026-12-21/22
+     'coox': ('🟩 1903 → †≥ 1909', '* 1863 → 🟩 1903 → † 1938',
+        [(None, "*: RULED 2026-12-21, the editor: born at Liège (Luik), 2 Jan 1863: «geboren te Luik, den tweeden Januari achttien "
+                "honderd drie en zestig» (his death act, Lier 1938, n-ro 167; his marriage act, Duffel 1902, n-ro 10)"
+                + R113W.format("coox-belgicapress-hand-lines-2026-12-21.md")),
+         ("†≥: 2026-11-06: the Belgian philatelists' delegate",
+          "†: RULED 2026-12-21, the editor: died at Lier, at home, 29 May 1938: «op den negen en twintigsten Mei dezes jaars, te "
+          "zeven uur des namiddags in zijne woning gestorven» (death act, Lier 1938, n-ro 167, Genealogische Bronnen Rivierenland; "
+          "found by the editor); the Belgian philatelists' delegate in June 1909 before that"
+          + R113W.format("coox-belgicapress-hand-lines-2026-12-21.md"))],
+        {"name": ("Jan Jozef Matheus Coox", "his death act, Lier 1938, n-ro 167, and his marriage act, Duffel 1902, n-ro 10")}),
+     'dervaux': ('🟩 1903 → †≥ 1908', '* 1867 → 🟩 1903 → † 1956',
+        [(None, "*: RULED 2026-12-21 21:3x, the editor: Maurice Victor Henri Joseph Derveaux, customs officer, born at "
+                "Camphin-en-Pévèle (Nord), 6 Dec 1867 (the Musée national des douanes' name database; the only Maurice "
+                "Derveaux/Dervaux of working age in it)" + R113W.format("dervaux-musee-douanes-hand-lines-2026-12-21.md")),
+         ("†≥: his last dated act",
+          "†: RULED 2026-12-21, the editor: died 24 Apr 1956: «D.C.D. le 24.4.56» (the Légion d'honneur, «Liste unique des "
+          "décorés», inscription n° 134215: the same full name and birth; found by the editor); chevalier of the Légion d'honneur, "
+          "1917; his last dated Esperanto act, the festival of Amiens, 26 Apr 1908 (lesperantiste-1908-5, PDF 9, l. 597)"
+          + R113W.format("dervaux-musee-douanes-hand-lines-2026-12-21.md"))],
+        {"name": ("Maurice Victor Henri Joseph Derveaux", "the Légion d'honneur, «Liste unique des décorés»; the Musée national des douanes")}),
+     'costa-e-almeida': ('* 1862 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1922 → †≥ 1920', '* 1862 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1922 → † 1928',
+        [("†≥: 2026-11-06: LK roll of 1 Jan 1920",
+          "†: RULED 2026-12-21, the editor: died at Resende (Viseu), 15 Jan 1928: «Manoel Maria Ribeiro da Costa Almeida … "
+          "Falecimento 15 de janeiro de 1928, Resende» (FamilySearch, «Portugal, Viseu, Registros Paroquiais, 1523-1989», the "
+          "index; found by the editor); on the LK's roll of 1 Jan 1920 before that"
+          + R113W.format("costa-e-almeida-familysearch-hand-lines-2026-12-21.md"))],
+        {"name": ("Manuel Maria Ribeiro da Costa e Almeida", "FamilySearch, the Viseu parish registers («Manoel Maria Ribeiro da Costa Almeida»)")}),
+     'schafer': ('* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → ❓ ≤ 1947 → †≥ 1938', '* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → ❓ ≤ 1947 → † 1952',
+        [("†≥: on the Lingva Komitato's list in its yearbook of 1938",
+          "†: RULED 2026-12-21, the editor: died in London, 1952: «Louisa Fredericka Adela Schafer … London, England … 1952» "
+          "(findmypast, two death records of 1952, their summaries; Ezri's hand line); on the Lingva Komitato's list in its "
+          "yearbook of 1938 before that (ANNO_e4f_19380005, PDF 32, l. 35)" + R113W.format("schafer-findmypast-hand-lines-2026-12-21.md"))]),
+     'oreskov': ('* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → †≥ 1933', '* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → † 1949',
+        [("†≥: 2026-11-06: EdE 1933",
+          "†: RULED 2026-12-21 22:3x, the editor: Künzli, "
+          "Esperanto in Bulgarien, p. 8, after B. Nedkov, «Georgi Pavlov Oreŝkov (1864-1949)», in Murgin (red.), Esperanto v "
+          "služba na rodinata, Sofia 1983; over Szerdahelyi 1979's 1948; the EdE 1933, «loĝas en Burgas», before that "
+          "[v1.1.3, the end-of-night searches of 2026-12-21/22; bingo-card/web-search/oreskov/RETURN-GEMINI-2026-12-21.md]")]),
+     'saquet': ('🟩 1902 → · 1908 → · 1930 → †≥ 1910', '* 1859 → 🟩 1902 → · 1908 → · 1930 → †≥ 1934',
+        [(None, "*: RULED 2026-12-21 22:4x, the editor: born at Lohéac, 9 Mar 1859: «SAQUET ( D. ) né à Lohéac le 9 mars "
+                "1859. Docteur en médecine à Nantes» (Dictionnaire biographique d'Ille-et-Vilaine, 1895); the Album Capmartin (1899) "
+                "gives «Né en 1859, à Nantes»" + R113W.format("saquet-web-hand-lines-2026-12-21.md")),
+         ("†≥: 2026-11-06: elected to the French society's committee",
+          "†≥: RULED 2026-12-21 23:1x, the editor: present at the Société académique de la Loire-Inférieure, 3 Mar 1934: «étaient "
+          "présents MM. de Wismes, président; docteur Saquet, …» (L'Ouest-Éclair, Nantes edition, 1934-03-06, n-ro 13634; found "
+          "by the editor on Gallica); no death notice found to 1944; René Saquet († 1924) is a namesake"
+          + R113W.format("saquet-web-hand-lines-2026-12-21.md"))]),
+     'abesgus': ('🟩 1895 → Ⓚ 1905 → ⭘ 1906 → † 1930', '* ≈1867 → 🟩 1895 → Ⓚ 1905 → ⭘ 1906 → † 1940 (?)',
+        [(None, "*: RULED 2026-12-21 23:5x, the editor: Izrail-Mark Miĥajloviĉ Abezguz, «Род. ок. 1867 г.» (Деятели революционного "
+                "движения в России, vol. 3, 1933); «20 лѣтъ» in 1887 (Обзор важнейших дознаний, vol. 12, 1888)"
+                + R113W.format("abesgus-web-hand-lines-2026-12-21.md")),
+         ("†: quoted «mortis",
+          "†: RULED 2026-12-21 23:5x, the editor: «Абезгуз М.М. скончался 19 "
+          "января 1940 г. Похоронен на еврейском кладбище г. Баку» (OurBaku, M. Zilberŝtejn, 2020); «(?)»: the page gives no "
+          "source for the date; Carlevaro's «† 1930» (Esperanto en Perspektivo, 1974, ch. 6) is undated and unsourced; a stopgap "
+          "from the web return of 2026-12-17, to be dowsed formally after smelt 0.3" + R113W.format("abesgus-web-hand-lines-2026-12-21.md"))],
+        # the editor 2026-12-22 01:0x (his full name on the card)
+        {"name": ("Izrail-Mark Miĥajloviĉ Abezguz", "Деятели революционного движения в России, vol. 3 (1933): «Абезгуз, Израиль-Марк Михайлович»")}),
+     'evstifejev': ('* 1866 → 🟩 ≤ 1890 → 🟪 ≤ 1904 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → †≥ 1920',
+        '* 1866-05-03 → 🟩 ≤ 1890 → 🟪 ≤ 1904 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → † 1943 (?)',
+        [("*: other: bohemaesperantisto-1904",
+          "*: RULED 2026-12-21 23:5x, the editor: born at Warsaw, 3 May 1866 (probably Old Style): «Род. 3 мая 1866 в "
+          "Варшаве» (Деятели революционного движения в России, scan p. 314); the year in Bohema Esperantisto 1904 before that"
+          + R113W.format("evstifejev-web-hand-lines-2026-12-21.md")),
+         ("†≥: 2026-11-06: elected to the Academy",
+          "†: RULED 2026-12-21 23:5x, the editor (A. Sidorov, «Biografiaro de "
+          "patrolandaj esperantistoj», REGo n-ro 88, June 2015); «(?)»: Sidorov gives no source, and REGo n-ro 32 (2006) still had "
+          "«(1866-?)»; elected to the Akademio, May 1920, before that" + R113W.format("evstifejev-web-hand-lines-2026-12-21.md"))]),
+     'lucien-blanjean': ('🟪 ≤ 1888 → 🟩 1896 → 🟦 1908', '* 1868 → 🟪 ≤ 1888 → 🟩 1896 → 🟦 1908',
+        [("no *, no †: no birth or death line in the profile",
+          "*: RULED 2026-12-22 00:0x, the editor: aged 30 at a wedding in Etterbeek, 18 Feb 1899, and 34 at "
+          "Edouard Léon Blanjean's wedding in Brussel, 18 May 1903, «employé», so born between 19 May 1868 and 18 Feb 1869 (Archives "
+          "de l'État en Belgique, AGATHA, «Analyses of records», marriage certificates; found by the editor); no †: no death found"
+          + R113W.format("lucien-blanjean-agatha-hand-lines-2026-12-22.md"))]),
+     'boulet': ('* 1884 → 🟩 1902 → · 1908 → ⭘ → Ⓚ 1909 → † 1971', '* 1884 → 🟩 1902 → · 1908 → Ⓚ 1909 → ⭘ 1920/1922 → † 1971',
+        [(None, "⭘: RULED 2026-12-21 22:3x, the editor (EdE "
+                "1933, PDF 101; the Ora Libro); still on the LK's roll of 1 Jan 1920, not on that of 1922 (surnames only, weak), so "
+                "the resignation falls between; the undated ⭘ before his Ⓚ 1909 moved after it [v1.1.3, the end-of-night rulings "
+                "of 2026-12-21/22]")])},
+    "with the rulings of the bios review and the end-of-night searches")
+# v1.1.4 (2026-12-22, Miles; the editor 10:1x; agreed to a hollow grey square as the mark; 18:3x–18:59 the review by name, declared the review by name complete; 19:01 ruled by the editor): □, generated by the scratchpad's
+# card114_edit.py from bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv. The rules, his: at least 5 years before the death (the editor raised
+# the minimum from three years to five); death unknown or known only as «†≥»: it stays (the editor ruled that the grey square is kept where the date of death is not known); ruled that only activity for Esperanto is taken into account:
+# none for who left for another language by the ribbon. A fifth element: replacements in the .md's text, each found exactly once
+HOTFIX["1.1.4"] = ("2026-12-22",
+    "v1.1.4, 2026-12-22, from v1.1.3 (the editor): a new mark, □, the last known activity for Esperanto, inferred from the profiles and read by hand, for 48 people: at least 5 years before the death, or the death not known (or known only as «†≥»); only Esperanto counts, so none for those who left for another language; returns: Hanauer 🟢 1929, Michaux 🟢 ≤ 1934, Bagnulo 🟢 1953, whose ⬜ moves from 1911 to 1914 and whose ⭕ 1911 goes, being UEA's strike and not the Lingva Komitato's",
+    {
+     'abesgus': ('* ≈1867 → 🟩 1895 → Ⓚ 1905 → ⭘ 1906 → † 1940 (?)',
+        '* ≈1867 → 🟩 1895 → Ⓚ 1905 → ⭘ 1906 → □ 1915 → † 1940 (?)',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1915: la rusa traduko de «Marko Kraljeviĉ»; 1917–1924 estas politiko kaj komerco [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'costa-e-almeida': ('* 1862 → 🟩 1893 → Ⓚ 1905 → ❓ ≤ 1922 → † 1928',
+        '* 1862 → 🟩 1893 → Ⓚ 1905 → □ 1920 → ❓ ≤ 1922 → † 1928',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: en la nomaro de la Lingva Komitato [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'benoit': ('* 1844 → 🟩 1904 → Ⓚ 1905 → ⭘ 1914 → † 1922',
+        '* 1844 → 🟩 1904 → Ⓚ 1905 → ⭘ 1914 → □ 1914 → † 1922',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: ne plu kandidatis por la Lingva Komitato; 1922 estas la nekrologo [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'lucien-blanjean': ('* 1868 → 🟪 ≤ 1888 → 🟩 1896 → 🟦 1908',
+        '* 1868 → 🟪 ≤ 1888 → 🟩 1896 → 🟦 1908 → □ 1911',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1911: aliĝis al la Sepa Universala Kongreso en Antverpeno; la kurso, pri kiu La Belga Sonorilo skribis en 1914, estis ĉirkaŭ 1900; la morto ne konata: la □ restas (Miles corrected 1914, 19:2x) [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'borel': ('* 1868 → 🟩 1901 → Ⓚ 1905 → · 1908 → ⭘ 1914 → · 1923 → † 1946',
+        '* 1868 → 🟩 1901 → Ⓚ 1905 → · 1908 → ⭘ 1914 → · 1923 → □ 1931 → † 1946',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1931: rememoroj por la 25-jara jubileo de GEA [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'boulet': ('* 1884 → 🟩 1902 → · 1908 → Ⓚ 1909 → ⭘ 1920/1922 → † 1971',
+        '* 1884 → 🟩 1902 → · 1908 → Ⓚ 1909 → ⭘ 1920/1922 → □ 1937 → † 1971',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1937: lernolibro kun Michaux, kaj «Doganoj» por la pariza konferenco; 1965 estas «Kongresinto», ne li [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'bricard': ('* 1870 → 🟩 1901 → · 1908 → Ⓚ 1909 → † 1943',
+        '* 1870 → 🟩 1901 → · 1908 → Ⓚ 1909 → □ 1920 → † 1943',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: en la nomaro de la Lingva Komitato; 1932–1938 estas matematiko kaj honoroj [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'brzostowski': ('* 1848 → 🟩 1887 → · 1908 → † 1920',
+        '* 1848 → 🟩 1887 → · 1908 → □ 1912 → † 1920',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1912: verkis pri Kraszewski kaj petis la italan reĝinon favori Esperanton [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'bulthuis': ('* 1865 → 🟪 ≤ 1899 → 🟩 1901 → Ⓚ 1910 → † 1945',
+        '* 1865 → 🟪 ≤ 1899 → 🟩 1901 → Ⓚ 1910 → □ 1939 → † 1945',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1939: membro de la Lingva Komitato [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'junck': ('* 1850 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → † 1929',
+        '* 1850 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → □ 1922 → † 1929',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1922: la dua eldono de ŝia itala Fundamento [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'cederblad': ('* 1870 → 🟩 1895 → Ⓚ 1905 → ⭕ 1908 → † 1939',
+        '* 1870 → 🟩 1895 → Ⓚ 1905 → ⭕ 1908 → □ 1931 → † 1939',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1931: elektita honora membro de la Sveda Esperanto-Federacio (la profilo estas thisell.md) [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'chettiar': ('* 1874 → 🟩 1903 → †≥ 1937',
+        '* 1874 → 🟩 1903 → □ 1906 → †≥ 1937',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1906: artikolo kaj portreto en Tra la Mondo; poste nur kooperativoj kaj politiko [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'coox': ('* 1863 → 🟩 1903 → † 1938',
+        '* 1863 → 🟩 1903 → □ 1909 → † 1938',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1909: la adreso de La Belga Sonorilo; la linioj de 1922–1925 estas ŝtata ofico kaj donaco, ne Esperanto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'davidov': ('🟩 1898 → †≥ 1921 (?)',
+        '🟩 1902 → □ 1920 → †≥ 1921 (?)',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: elektita delegito de UEA en Varna; la morto konata nur kiel terminus post quem [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]'),
+         (None, '🟩: RULED 2026-12-24 03:1x, the editor: his own entry, Adresaro 1902, serio 23, n-ro 6780, «Kazanlik, Bulgarujo. - Jonko Davidoff, komercisto» (adresaro-1902-serio-23); Holzhaus «1902 6780»; the 1898 of every card before was Georgo Karpoviĉ Davidov of Armavir (adresaro-1898-serio-19, n-ro 4337), a namesake [v1.1.4]')],
+        {"lines": 226}),     # 475 counted both Davidovs, before their profiles were parted
+     'simon': ('* 1876 → 🟩 1897 → Ⓚ 1905 → ❓ ≤ 1937 → † 1941',
+        '* 1876 → 🟩 1901 → Ⓚ 1905 → ❓ ≤ 1937 → † 1941',
+        [("🟩: joined: the Adresaro's series year [adresaro-1897-serio-18-2",
+          "🟩: RULED 2026-12-24 03:1x, the editor: 1901, his own answer to the Lingva Komitato's questions of 1914 (Oficiala Gazeto Esperantista 6, PDF 271, printed 185); the Enciklopedio of 1933, the LK's yearbooks and the Ora Libro say 1902, his own entry is Adresaro 1904, serio 25, n-ro 9811; the card's 1897 was Pierre Simon, a pupil of the lycée of Reims (adresaro-1897-serio-18-2 ¶ 125, n-ro 4285), a namesake [v1.1.4]")]),
+     'dervaux': ('* 1867 → 🟩 1903 → † 1956',
+        '* 1867 → 🟩 1903 → □ 1911 → † 1956',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1911: vicprezidanto de la Grupo Unua Kongreso, Boulogne; la kurso en Brugge en 1921 estas verŝajne de la belga Dervaux el Kaprijke [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'ebner': ('* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → †≥ 1938',
+        '* 1875 → 🟩 1897 → Ⓚ 1905 → ⭘ 1914 → □ 1914 → †≥ 1938',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: ne plu kandidatis por la Lingva Komitato; 1937–1938 nur adresaro de Königsberg [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'ellis': ('* 1862 → 🟩 1902 → Ⓚ 1905 → Ⓐ 1908 → ⭘ 1911 → † 1923',
+        '* 1862 → 🟩 1902 → Ⓚ 1905 → Ⓐ 1908 → ⭘ 1911 → □ 1914 → † 1923',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: aliĝis al la Deka Kongreso; 1923 nur vendolisto kaj morto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'evstifejev': ('* 1866-05-03 → 🟩 ≤ 1890 → 🟪 ≤ 1904 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → † 1943 (?)',
+        '* 1866-05-03 → 🟩 ≤ 1890 → 🟪 ≤ 1904 → Ⓚ 1907 → Ⓐ 1908 → · 1908 → □ 1932 → † 1943 (?)',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1932: la raporto por la Lerneja Sekcio de Narkompros [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'fruictier': ('* 1879 → 🟩 1900 → Ⓚ 1905 → · 1908 → ❓ ≤ 1922 → · 1929 → † 1947',
+        '* 1879 → 🟩 1900 → Ⓚ 1905 → · 1908 → ❓ ≤ 1922 → · 1929 → □ 1936 → † 1947',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1936: delegito de UEA en Vichy; 1940 nur vendolisto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'gauntlett': ('* 1868 → 🟩 1903 → Ⓚ 1905 → ⭘ 1913 → † 1956',
+        '* 1868 → 🟩 1903 → Ⓚ 1905 → ⭘ 1913 → □ 1918 → † 1956',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1918: gvidis kurson en Tokio; 1949 nur foto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'guilbeau': ('* 1850 → 🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → · 1921 → † 1930',
+        '* 1850 → 🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → □ 1914 → · 1921 → † 1930',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: aliĝis al la Deka Kongreso, kie li devis gvidi la blindajn kongresanojn; 1921 estas nur historia artikolo pri 1902–1904 [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'guillaume': ('* 1861 → 💚 ≤ 1903 → Ⓚ 1905 → ⭘ 1910 → † 1938',
+        '* 1861 → 💚 ≤ 1903 → Ⓚ 1905 → ⭘ 1910 → □ 1925 → † 1938',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1925: la patrona komitato de la pariza konferenco pri Esperanto en la scienco; 1937–1938 estas aliaj Guillaume [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'hanauer': ('* 1872 → 🟩 1904 → Ⓚ 1905 → ⭘ 1912 → · 1912 → 🟦 1912 → † 1942',
+        '* 1872 → 🟩 1904 → Ⓚ 1905 → ⭘ 1912 → · 1912 → 🟦 1912 → 🟢 1929 → □ 1929 → † 1942',
+        [(None, '🟢: RULED 2026-12-22 19:1x, the editor: back at Esperanto by 1929, when he showed the film of his method for teaching Esperanto at the Universala Kongreso (EdE 1933, PDF 346; the German and Esperanto Wikipedia); □ 1929 too, nothing dated after it (the editor 19:2x) [v1.1.4]')]),
+     'bagnulo': ('* 1880 → 🟩 1902 → Ⓚ 1905 → ⭕ 1911 → ⬜ 1911 → ⭕ 1914 → † 1975',
+        '* 1880 → 🟩 1902 → Ⓚ 1905 → ⭕ 1914 → ⬜ 1914 → 🟢 1953 → □ 1959 → † 1975',
+        [(None, '□: RULED 2026-12-22 19:2x, the editor: his last known activity for Esperanto, 1959: lectures with Canuto at the state universities of Torino, Parma and Bologna (Memorlibro 1960, PDF 98) [v1.1.4]'),
+         (None, '🟢: RULED 2026-12-22 19:2x, the editor: back by 1953: «Il congresso di Bologna \"Pro Esperanto\", 6-10 settembre 1952» (Bergamo, Camera di Commercio, 1953; Buĉek, BPEAPE 8272) [v1.1.4]'),
+         ('⭕: struck WITHOUT a disloyalty formula', ''),
+         ('⬜: RULED 2026-09-19', '⬜: RULED 2026-12-22 19:2x, the editor: 1914, not 1911: the 1911 lapse rested on UEA striking him off for not answering (Esperanto (UEA), n-ro 104, 5 Jul 1911, l. 2866), but he was UEA delegate at Napoli again in 1912 (Tutmonda Jarlibro 1912, PDF 193) and in June 1913 (Esperanto (UEA) n-ro 147, PDF 12); silent by 1914, when the Lingva Komitato struck him off; the ⭕ 1911 taken off, ⭕ being the Lingva Komitato\'s strike [v1.1.4]')]),
+     'michaux': ('* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟢 1910 → ⬜ 1911 → 🟧 qls 1912 → ⚫ 1914 → · 1922 → † 1937',
+        '* 1859 → 🟩 1901 → Ⓚ 1905 → ◈ 1907 → · 1908 → 💙 1908 → · 1908 → ◐ 1909 → 🟠 1909 → 🟢 1910 → ⬜ 1911 → 🟧 qls 1912 → ⚫ 1914 → · 1922 → 🟢 ≤ 1934 → † 1937',
+        [(None, '🟢: RULED 2026-12-22 19:2x, the editor: back by about 1934, president of the Internacia Societo de Juristoj Esperantistaj (EdE, PDF 633; his obituary, Esperanto (UEA) n-ro 442, 25 May 1937, PDF 4, which also has him honorary president of the Boulogne group) [v1.1.4]')]),
+     'kotzin': ('* 1887 → 🟩 1902 → · 1910 → · 1917 → † 1958',
+        '* 1887 → 🟩 1902 → · 1910 → · 1917 → □ 1932 → † 1958',
+        [(None, "□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1932: plendo en Heroldo de Esperanto pri la Lingva Komitato; subskribita nur «B. K.», eble alia (sen ĝi 1928); la redaktoro, 18:3x: ruled by the editor [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]")]),
+     'krumpholc': ('* 1870 → 🟩 1902 → Ⓚ 1909 → ⭘ 1913 → † 1950',
+        '* 1870 → 🟩 1902 → Ⓚ 1909 → ⭘ 1913 → □ 1935 → † 1950',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1935: petis la Ruĝan Krucon pri kursoj de Esperanto por soldatoj [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'lallemant': ('* 1845/1846 → 🟩 1900 → Ⓚ 1909 → ⭘ 1920 → †≥ 1920',
+        '* 1845/1846 → 🟩 1900 → Ⓚ 1909 → ⭘ 1920 → □ 1920 → †≥ 1920',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: eksiĝis el la Lingva Komitato pro malsano, 25 majo; la morto konata nur kiel terminus post quem [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'lauren': ('* 1869 → 🟪 ≤ 1888 → 🟩 ≤ 1895 → † 1940',
+        '* 1869 → 🟪 ≤ 1888 → 🟩 ≤ 1895 → □ 1910 → † 1940',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1910: vicredaktisto de Finna Esperantisto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'f-v-lorenz': ('* 1872 → 🟪 1887 → 🟩 1889 → 🟧 1901 → 🟦 1908 → 🟢 1910 → 🟦 1912 → 🟢 1915 → 🟧 qet 1930 → 🟠 1930 → 🟦 1931 → 🟢 1937 → † 1957',
+        '* 1872 → 🟪 1887 → 🟩 1889 → 🟧 1901 → 🟦 1908 → 🟢 1910 → 🟦 1912 → 🟢 1915 → 🟧 qet 1930 → 🟠 1930 → 🟦 1931 → 🟢 1937 → □ 1950 → † 1957',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1950: reviziis la 4-an eldonon de «Esperanto sem Mestre» [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'mann': ('* 1881 → 🟩 ≤ 1902 → Ⓚ 1907 → † 1972',
+        '* 1881 → 🟩 ≤ 1902 → Ⓚ 1907 → □ 1931 → † 1972',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1931: membro de la Lingva Komitato [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'matton': ('* 1855 → 🟩 1901 → Ⓚ 1905 → ❓ ≤ 1922 → † 1941',
+        '* 1855 → 🟩 1901 → Ⓚ 1905 → □ 1920 → ❓ ≤ 1922 → † 1941',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: en la nomaro de la Lingva Komitato [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'mac-kenzie': ('* 1861 → 🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → † 1935',
+        '* 1861 → 🟩 ≤ 1903 → Ⓚ 1905 → ⭕ 1908 → □ 1909 → † 1935',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1909: en la membrolisto de Japana Esperantisto; poste nur misio [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'nalli': ('* 1876 → 🟩 ≤ 1903 → Ⓚ 1909 → † 1932',
+        '* 1876 → 🟩 ≤ 1903 → Ⓚ 1909 → □ 1920 → † 1932',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: respondis al la cirkulero de la Lingva Komitato [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'o-connor': ('* 1853 → 🟩 ≤ 1902 → Ⓚ 1905 → ⭘ 1910 → † 1928',
+        '* 1853 → 🟩 ≤ 1902 → Ⓚ 1905 → ⭘ 1910 → □ 1913 → † 1928',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1913: instruis ĉe Esperanto House, Londono; poste nur vendolistoj [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'oreskov': ('* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → † 1949',
+        '* 1864 → 🟩 ≤ 1891 → Ⓚ 1905 → ⭘ 1906 → □ 1930 → † 1949',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1930: raportis ĉe la 17-a Bulgara Kongreso [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'aleksandr-a-postnikov': ('* 1880 → 🟩 1907 → † 1925',
+        '* 1880 → 🟩 1907 → □ 1920 → † 1925',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1920: renkontis Dratwer kaj prelegis; poste nur politiko [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'radvan-ripinski': ('* 1874 → 🟩 1898 → †≥ 1914',
+        '* 1874 → 🟩 1898 → □ 1914 → †≥ 1914',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: skribis en Antaŭen Esperantistoj, februaro; la morto konata nur kiel terminus post quem [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'zabilon-d-her': ('* 1868 → 🟩 1895 → † 1936',
+        '* 1868 → 🟩 1895 → □ 1914 → † 1936',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: aliĝis al la Deka Kongreso [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'renard': ('* 1877 → 🟩 1901 → Ⓚ 1905 → ❓ ≤ 1920 → † 1956',
+        '* 1877 → 🟩 1901 → Ⓚ 1905 → □ 1915 → ❓ ≤ 1920 → † 1956',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1915: redaktis Svisa Espero; 1943–1956 estas komunuma sekretario [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'runeberg': ('* 1874 → 🟩 1901 → Ⓚ 1905 → · 1921 → † 1934',
+        '* 1874 → 🟩 1901 → Ⓚ 1905 → · 1921 → □ 1926 → † 1934',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1926: honora prezidanto de la Esperanto-Asocio de Finnlando [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'saquet': ('* 1859 → 🟩 1902 → · 1908 → · 1930 → †≥ 1934',
+        '* 1859 → 🟩 1902 → · 1908 → □ 1914 → · 1930 → †≥ 1934',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: aliĝis al la Deka Kongreso; poste nur medicino [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'schafer': ('* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → ❓ ≤ 1947 → † 1952',
+        '* 1865 → 🟩 1903 → Ⓚ 1905 → · 1909 → □ 1931 → ❓ ≤ 1947 → † 1952',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1931: ankoraŭ en la listo de la Lingva Komitato (kiel «F-ino Shafer»); la fino de ŝia membreco ne konata (❓ ≤ 1947); la redaktoro, 18:3x: ruled by the editor [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'schmidt': ('* 1860 → 🟩 1898 → Ⓚ 1905 → ❓ ≤ 1931 → † 1944',
+        '* 1860 → 🟩 1898 → Ⓚ 1905 → ❓ ≤ 1931 → □ 1931 → † 1944',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1931: membro de la Lingva Komitato, kaj artikolo en Esperanto pri meteorologio; 1938 estas nur letero al li (1931 laŭ la redaktoro, 18:3x) [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'seynaeve': ('* 1877 → 🟩 1901 → Ⓚ 1905 → · 1908 → 💙 1909 → · 1909 → · 1909 → ◐ 1909 → ⭕ 1911 → † 1966',
+        '* 1877 → 🟩 1901 → Ⓚ 1905 → · 1908 → 💙 1909 → · 1909 → · 1909 → ◐ 1909 → ⭕ 1911 → □ 1914 → † 1966',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1914: verkis kantojn, eldonitajn de Witteryck [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'sussmuth': ('* 1883 → 🟩 1899 → Ⓚ 1905 → ❓ ≤ 1922 → † 1951',
+        '* 1883 → 🟩 1899 → Ⓚ 1905 → ❓ ≤ 1922 → □ 1937 → † 1951',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1937: daŭrigas la fondadon de grupoj en Usono (Ora Libro) [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'twombley': ('* 1870 → 🟩 ≤ 1904 → Ⓚ 1905 → 🟦 1909 → ◐ 1909 → ⭘ 1910 → 🧡 qls 1911 → · 1934 → † 1959',
+        '* 1870 → 🟩 ≤ 1904 → Ⓚ 1905 → 🟦 1909 → ◐ 1909 → ⭘ 1910 → 🧡 qls 1911 → □ 1911 → · 1934 → † 1959',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1911: la Bostona Esperantista Societo (la profilo estas twombly.md) [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'verax': ('* 1873 → 🟩 1901 → Ⓚ 1909 → ❓ ≤ 1923 → † 1943',
+        '* 1873 → 🟩 1901 → Ⓚ 1909 → ❓ ≤ 1923 → □ 1937 → † 1943',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1937: direktoro de la Teknika Komisiono (Ora Libro); 1940 nur vendolisto [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+     'chajkovskaja': ('* 1872 → 🟩 1887 → 💚 1893 → † 1948',
+        '* 1872 → 🟩 1887 → 💚 1893 → □ 1923 → † 1948',
+        [(None, '□: RULED 2026-12-22, the editor (the hollow-square review, 18:3x–18:59): his or her last known activity for Esperanto, 1923: parolis Esperante kun Langlet en Moskvo [v1.1.4, bingo-card/HOLLOW-SQUARE-REVIEW-2026-12-22-sarkita.tsv]')]),
+    },
+    "with the last known activity for Esperanto, □",
+    [("⬜ lapse · ⬛ renounced · 🟪", "⬜ lapse · □ last known activity for Esperanto, inferred (v1.1.4) · ⬛ renounced · 🟪")])
+HOTFIX_RETURN =" [v1.1.1: 🟢, a return, not a second 🟩; the editor, 2026-12-10]"
+HOTFIX_TOTALS = {".csv": ("the album's", "both tables", "all three", "all four", "all five"),
+                 "-supplement.csv": ("the supplement's", "both tables", "all three", "all four", "all five"),
+                 "-lk1905.csv": ("table 3's", "all three", "all four", "all five"), "-ndk.csv": ("table 4's", "all four", "all five"),
+                 "-gazetaro.csv": ("table 5's", "all five")}
+
+
+def hotfix(old, new):
+    # v1.1.2 (2026-12-11, Miles; the editor): set_step refuses a card with a fifth part, so the LK ledger's
+    # departures go by this step, widened three ways: (1) a change to the struck marks no longer stops the run; the country tables'
+    # «struck 🔴/⭕» column and its total follow, in every totals block the row counts in (as set_step does); (2) an evidence pair
+    # (None, text) puts the text first, as correct() does; (3) a mark new to the whole card takes its meaning from LEGEND. A fourth
+    # element of HOTFIX[new], if any, names the change in the .md's title (v1.1.1's «with its dates corrected» otherwise).
+    if new not in HOTFIX: sys.exit(f"no HOTFIX for {new}")
+    date, note, ROWS = HOTFIX[new][:3]
+    what = HOTFIX[new][3] if len(HOTFIX[new]) > 3 else "with its dates corrected"
+    struck = lambda q: bool({s.split(" ")[0] for s in q.split(" → ")} & {"🔴", "⭕"})
+    cdelta = collections.defaultdict(collections.Counter)   # suffix → country → people struck gained (lost: negative)
+    kdelta = collections.defaultdict(collections.Counter)   # suffix → (country, 0 Ido / 1 other / 2 any camp) → gained (v1.1.3)
+    def camps(q):
+        segs = [x.split(" ") for x in q.split(" → ")]
+        y = lambda sg: int(re.sub(r"\D", "", sg[-1]) or 0)
+        ido = any(sg[0] in ("🟦", "💙") for sg in segs)
+        oth = any(sg[0] in ("🟧", "🧡") or (sg[0] == "🟠" and y(sg) >= 1908) for sg in segs)
+        return (int(ido), int(oth), int(ido or oth))
+    out_dir = os.environ.get("BINGO_OUT", os.path.join(GEN, "bingo-card"))
+    P = lambda v, suf: os.path.join(out_dir, f"bingo-card-v{v}{suf}")
+    sufs = [s for s in HOTFIX_TOTALS if os.path.exists(P(old, s))]
+    there = [P(new, s) for s in sufs + [".md"] if os.path.exists(P(new, s))]
+    if there: sys.exit("refusing, nothing written: exists: " + ", ".join(os.path.basename(p) for p in there))
+    marks = lambda q: {s.split(" ")[0] for s in q.split(" → ") if s.split(" ")[0] in ORDER}
+    out, delta, done, names0, lines0 = {}, collections.defaultdict(collections.Counter), set(), {}, {}
+    for s in sufs:
+        R = list(csv.DictReader(open(P(old, s), encoding="utf-8")))
+        for r in R:
+            if r["stem"] not in ROWS: continue
+            row = ROWS[r["stem"]]; was, now = row[0], row[1]
+            pairs = row[2] if isinstance(row[2], list) else [(row[2], row[3])]
+            if r["tags_in_sequence"] != was: sys.exit(f"nothing written: {r['stem']} is «{r['tags_in_sequence']}», not «{was}»")
+            parts = r["evidence"].split(" ‖ ")
+            for ev_old, ev_new in pairs:
+                if ev_old is None: parts.insert(0, ev_new); continue
+                hit = [i for i, x in enumerate(parts) if x.startswith(ev_old)]
+                if len(hit) != 1: sys.exit(f"nothing written: {r['stem']}'s evidence holds «{ev_old}» {len(hit)} times")
+                parts[hit[0]] = ev_new if ev_new is not None else "🟢" + parts[hit[0]][len("🟩"):] + HOTFIX_RETURN
+            # v1.1.3: an empty ev_new takes the part out (another person's ruling left in the cell by an earlier build)
+            parts = [x for x in parts if x != ""]
+            r["evidence"] = " ‖ ".join(parts); r["tags_in_sequence"] = now
+            # v1.1.3 (the end-of-night searches): a fourth element {"name": (full_name, name_source)} sets the full name as well
+            extra = row[3] if len(row) > 3 and isinstance(row[3], dict) else {}
+            if "name" in extra:
+                names0.setdefault(r["stem"], r["full_name"]); r["full_name"], r["name_source"] = extra["name"]
+            if "lines" in extra:   # the count of fact lines, where the card's had another man's in it (2026-12-24, Jonko Davidov)
+                lines0[r["stem"]] = r["n_fact_lines"]; r["n_fact_lines"] = str(extra["lines"])
+            if struck(now) != struck(was): cdelta[s][re.sub(r"\s*\(.*\)$", "", r["country"])] += struck(now) - struck(was)
+            # v1.1.3: the camp columns follow too (Wallon's 🟧 1930 is the first new camp since the hotfix step was written):
+            # Ido 🟦+💙; other 🟧+🧡, and 🟠 from 1908; any camp, either; the headline «any camp» row of each totals block
+            for k, (a_, b_) in enumerate(zip(camps(was), camps(now))):
+                if a_ != b_: kdelta[s][(re.sub(r"\s*\(.*\)$", "", r["country"]), k)] += b_ - a_
+            for m in marks(was) - marks(now): delta[s][m] -= 1
+            for m in marks(now) - marks(was): delta[s][m] += 1
+            done.add(r["stem"]); print(f"  {os.path.basename(P(old, s))}: {r['stem']}: {was}  ⇒  {now}")
+        out[s] = R
+    if done != set(ROWS): sys.exit(f"nothing written: not found: {', '.join(sorted(set(ROWS) - done))}")
+    md = open(P(old, ".md"), encoding="utf-8").read().split("\n")
+    for st, row in ROWS.items():
+        was, now = row[0], row[1]
+        hit = [i for i, l in enumerate(md) if f"| `{st}` |" in l and f"| {was} |" in l]
+        if len(hit) != 1: sys.exit(f"nothing written: {st}'s row found {len(hit)} times in the .md")
+        md[hit[0]] = md[hit[0]].replace(f"| {was} |", f"| {now} |")
+        if st in lines0:
+            n_old, n_new = lines0[st], str(row[3]["lines"])
+            if md[hit[0]].count(f"| {n_old} | {now} |") != 1: sys.exit(f"nothing written: {st}'s count «{n_old}» not once in its .md row")
+            md[hit[0]] = md[hit[0]].replace(f"| {n_old} | {now} |", f"| {n_new} | {now} |"); print(f"  .md: {st}: lines {n_old} → {n_new}")
+        if st in names0:   # the .md's name column follows the CSV's (v1.1.3)
+            n_old, n_new = names0[st], row[3]["name"][0]
+            if md[hit[0]].count(f"| {n_old} |") != 1: sys.exit(f"nothing written: {st}'s name «{n_old}» not once in its .md row")
+            md[hit[0]] = md[hit[0]].replace(f"| {n_old} |", f"| {n_new} |"); print(f"  .md: {st}: name {n_old} → {n_new}")
+    for s, dc in delta.items():
+        for blk in HOTFIX_TOTALS[s]:
+            h = [i for i, l in enumerate(md) if l.startswith("### Totals — " + blk)]
+            if len(h) != 1: sys.exit(f"nothing written: the totals «{blk}» found {len(h)} times")
+            end = next((j for j in range(h[0] + 1, len(md)) if md[j].startswith("#")), len(md))
+            for m, d in dc.items():
+                rows_ = [j for j in range(h[0], end) if md[j].startswith(f"| {m} |")]
+                if not rows_ and d > 0:   # a mark new to the section (the supplement's first 🟢): its row put in the key's order
+                    meaning = next((l for l in md if l.startswith(f"| {m} |")), None)
+                    if not meaning and m in LEGEND: meaning = f"| {m} | {LEGEND[m]} | 0 |"   # a mark new to the card (v1.1.2's ⚫, ❓)
+                    if not meaning: sys.exit(f"nothing written: no row for «{m}» anywhere to copy its meaning from")
+                    tagrows = [j for j in range(h[0], end) if md[j].startswith("| ") and md[j].split(" ")[1] in ORDER]
+                    before = [j for j in tagrows if ORDER.index(md[j].split(" ")[1]) < ORDER.index(m)]
+                    at = (before[-1] + 1) if before else tagrows[0]
+                    md.insert(at, "|".join(meaning.rstrip(" |").split("|")[:-1]) + "| 0 |"); end += 1
+                    rows_ = [at]; print(f"  totals «{blk}»: a row for {m} added")
+                if len(rows_) != 1: sys.exit(f"nothing written: «{m}» in the totals «{blk}» found {len(rows_)} times")
+                c = md[rows_[0]].rstrip(" |").split("|"); n0 = int(c[-1]); c[-1] = f" {n0 + d} "
+                md[rows_[0]] = "|".join(c) + "|"; print(f"  totals «{blk}»: {m} {n0} → {n0 + d}")
+    for s, dc in cdelta.items():   # the country tables' struck column (v1.1.2)
+        dc = {k: v for k, v in dc.items() if v}
+        if not dc: continue
+        for blk in HOTFIX_TOTALS[s]:
+            h = [i for i, l in enumerate(md) if l.startswith("### Totals — " + blk)]
+            if len(h) != 1: sys.exit(f"nothing written: the totals «{blk}» found {len(h)} times")
+            end = next((j for j in range(h[0] + 1, len(md)) if md[j].startswith("#")), len(md))
+            hd = [j for j in range(h[0], end) if md[j].startswith("| country (1906 borders)")]
+            if len(hd) != 1: sys.exit(f"nothing written: the totals «{blk}» hold {len(hd)} country tables")
+            crow = [c.strip() for c in md[hd[0]].strip().strip("|").split("|")].index("struck 🔴/⭕")
+            for k, d in list(dc.items()) + [("total", sum(dc.values()))]:
+                if not d: continue
+                rows_ = [j for j in range(hd[0] + 2, end) if md[j].startswith("| ")
+                         and md[j].strip().strip("|").split("|")[0].strip().strip("*") == k]
+                if len(rows_) != 1: sys.exit(f"nothing written: «{k}» in the country table of «{blk}» found {len(rows_)} times")
+                c = [x.strip() for x in md[rows_[0]].strip().strip("|").split("|")]
+                n0 = int(c[crow].strip("*")); c[crow] = f"**{n0 + d}**" if c[crow].startswith("**") else str(n0 + d)
+                md[rows_[0]] = "| " + " | ".join(c) + " |"; print(f"  totals «{blk}»: {k} struck {n0} → {n0 + d}")
+    for s, dc in kdelta.items():   # the country tables' camp columns and the «any camp» headline (v1.1.3)
+        dc = {k: v for k, v in dc.items() if v}
+        if not dc: continue
+        for blk in HOTFIX_TOTALS[s]:
+            h = [i for i, l in enumerate(md) if l.startswith("### Totals — " + blk)]
+            if len(h) != 1: sys.exit(f"nothing written: the totals «{blk}» found {len(h)} times")
+            end = next((j for j in range(h[0] + 1, len(md)) if md[j].startswith("#")), len(md))
+            anyd = sum(v for (c_, k), v in dc.items() if k == 2)
+            if anyd:
+                ha = [j for j in range(h[0], end) if md[j].startswith("| 🟦💙🟧🧡")]
+                if len(ha) != 1: sys.exit(f"nothing written: the «any camp» row of «{blk}» found {len(ha)} times")
+                m_ = re.search(r"\| \*\*(\d+)\*\* \|$", md[ha[0]].rstrip())
+                if not m_: sys.exit(f"nothing written: the «any camp» row of «{blk}» has no bold count")
+                n0 = int(m_.group(1)); md[ha[0]] = md[ha[0]].rstrip()[:m_.start()] + f"| **{n0 + anyd}** |"
+                print(f"  totals «{blk}»: any camp {n0} → {n0 + anyd}")
+            hd = [j for j in range(h[0], end) if md[j].startswith("| country (1906 borders)")]
+            if len(hd) != 1: sys.exit(f"nothing written: the totals «{blk}» hold {len(hd)} country tables")
+            hcols = [c.strip() for c in md[hd[0]].strip().strip("|").split("|")]
+            col = [hcols.index("Ido 🟦+💙"), next(i for i, c in enumerate(hcols) if c.startswith("other 🟧+🧡")), hcols.index("any camp")]
+            per = collections.Counter()
+            for (k_c, k), d in dc.items(): per[(k_c, k)] += d; per[("total", k)] += d
+            for (k_c, k), d in per.items():
+                if not d: continue
+                rows_ = [j for j in range(hd[0] + 2, end) if md[j].startswith("| ")
+                         and md[j].strip().strip("|").split("|")[0].strip().strip("*") == k_c]
+                if len(rows_) != 1: sys.exit(f"nothing written: «{k_c}» in the country table of «{blk}» found {len(rows_)} times")
+                c = [x.strip() for x in md[rows_[0]].strip().strip("|").split("|")]
+                n0 = int(c[col[k]].strip("*")); c[col[k]] = f"**{n0 + d}**" if c[col[k]].startswith("**") else str(n0 + d)
+                md[rows_[0]] = "| " + " | ".join(c) + " |"; print(f"  totals «{blk}»: {k_c} {hcols[col[k]]} {n0} → {n0 + d}")
+    m0 = re.match(r"^# The Schuck-album bingo card — v" + re.escape(old) + r" \(", md[0])
+    if not m0: sys.exit("nothing written: the .md's first line does not name v" + old)
+    md[0] = md[0].replace(f"— v{old} (", f"— v{new} (v{old} {what}, {date}; v{old}: ", 1) + " · " + note
+    for a_, b_ in (HOTFIX[new][4] if len(HOTFIX[new]) > 4 else []):   # v1.1.4: the .md's own words, each once
+        hit = [i for i, l in enumerate(md) if a_ in l]
+        if len(hit) != 1: sys.exit(f"nothing written: «{a_}» in {len(hit)} lines of the .md")
+        md[hit[0]] = md[hit[0]].replace(a_, b_, 1)
+    for s in sufs:
+        with open(P(new, s), "w", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(out[s][0].keys())); w.writeheader(); w.writerows(out[s])
+    open(P(new, ".md"), "w", encoding="utf-8").write("\n".join(md))
+    print(f"v{new}: {len(sufs)} CSVs and the .md written to {out_dir}")
+    return 0
+
+
 def main():
+    if "--hotfix" in sys.argv:
+        i = sys.argv.index("--hotfix"); return hotfix(sys.argv[i + 1], sys.argv[i + 2])
     for flag_ in ("--resequence", "--volapuk-step", "--lk-step", "--row-step"):   # the steps written for three parts (2026-11-25)
         if flag_ in sys.argv: _refuse_part4(sys.argv[sys.argv.index(flag_) + 1])
     for flag_ in ("--set-step", "--part-step", "--part-add", "--country-step"):   # the steps written for four parts (2026-12-07)

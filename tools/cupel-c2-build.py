@@ -15,6 +15,18 @@ CHECK. WRITES only what cupel-images-to-pdf.py writes.
 import argparse, glob, os, re, subprocess, sys
 
 TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cupel-images-to-pdf.py")
+# NUMPY (failure map R173, cupel 31, 2026-12-11; built 2026-12-17, the editor to the debt review's step 2, CU1): the
+# image tool needs numpy, which the shell's python3 lacks; it was run with this tool's own interpreter, so the build had to
+# be started as `python3.14 cupel-c2-build.py …`. Now the image tool runs under PY_NUMPY where this python has no numpy.
+PY_NUMPY = "/opt/homebrew/bin/python3.14"
+
+
+def numpy_python():
+    try:
+        import numpy  # noqa: F401
+        return sys.executable
+    except ImportError:
+        return PY_NUMPY if os.path.exists(PY_NUMPY) else sys.executable
 
 
 def main():
@@ -30,7 +42,7 @@ def main():
         if not frames:
             sys.exit(f"no frames in {os.path.join(a.scans, folder)}")
         out = os.path.join(a.batch, stem + ("-overlap" if a.overlap else ""))
-        cmd = [sys.executable, TOOL, "--stem", stem, "--out", out]
+        cmd = [numpy_python(), TOOL, "--stem", stem, "--out", out]
         if a.overlap:
             cmd += ["--overlap", str(a.overlap)]
         r = subprocess.run(cmd + ["--look-all", *frames], capture_output=True, text=True)

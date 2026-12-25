@@ -213,6 +213,17 @@ def parts_compare(a):
         return out
     def found(x, others):
         return any(x[0] == y[0] and (len(x[1] & y[1]) >= 3 or len(x[2] & y[2]) >= max(3, 0.5 * len(x[2]))) for y in others)
+    # DO19 (ocr/method/BUILD-DEBT-REVIEW-2026-12-17.md; the dowse runbook's thin-readings build debt of 2026-12-10, batch 105;
+    # the editor 2026-12-19): a part whose return is missing is refused BEFORE anything is written, so a compare run before
+    # the second readers' pieces are joined no longer says «Within noise» and leaves a file that refuses the true run
+    lacking = []
+    for k in pick:
+        for t in (a.stage_date, a.tag):
+            fp = os.path.join(D, f"facts-return-{t}-{k}.md")
+            if os.path.exists(fp): continue
+            pieces = glob.glob(os.path.join(D, f"facts-return-{t}-{k}-p*.md"))
+            lacking.append(f"part {k} of {t}: " + (f"{len(pieces)} pieces not yet joined (join them first: tools/dowse-file-returns.py)" if pieces else "no return"))
+    if lacking: sys.exit("refusing, nothing written: " + "; ".join(lacking))
     rep, N1, N2, M1, M2 = [], 0, 0, 0, 0
     miss = []
     for k in pick:

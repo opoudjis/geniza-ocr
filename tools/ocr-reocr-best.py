@@ -29,9 +29,29 @@ Base language `epo+eng` as the render-search pipeline (`ocr-pdf.sh` default).
 import os, re, sys, glob, json, argparse, subprocess, tempfile, shutil, statistics, collections, unicodedata
 import concurrent.futures as fut
 
+# THE PYTHON WITH NUMPY FOR `local` (2026-12-12, Ezri, cupel 31 C7c.6, failure map R176; the editor chose chose to have the
+# tool repaired before the run). The shell's python3 is 3.15, without numpy, since about 2026-11-25, and the `local` mode imports numpy, so the
+# runbook's call died before writing anything; cupel-detach.py takes only `python3` or `bash`. Run as a script in `local`
+# mode by a python without numpy, the tool runs itself again under PY_NUMPY, and says so; once only (the environment marks
+# it), as ocr-dowse.py does for rapidfuzz. The other modes need no numpy and run as they are.
+PY_NUMPY = "/opt/homebrew/bin/python3.14"
+if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "local":
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        if os.path.exists(PY_NUMPY) and os.environ.get("OCR_REOCR_REEXEC") != "1":
+            print(f"ocr-reocr-best.py: {sys.executable} has no numpy; running again under {PY_NUMPY}", file=sys.stderr, flush=True)
+            os.environ["OCR_REOCR_REEXEC"] = "1"
+            os.execv(PY_NUMPY, [PY_NUMPY] + sys.argv)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import cupel_progress as CP
+# The temp folder by its real path (2026-12-11, the re-run runbook's check): inside the sandbox TMPDIR is /tmp/claude-505,
+# a link to /private/tmp/claude-505, and Tesseract handed a file under the link reads nothing, so every reading came back
+# empty and its step was marked done (cupel 29's C4 and the ruled re-read, 2026-12-10). Resolved here, so no caller need
+# set TMPDIR (cupel-detach.py cannot carry it).
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 LEXDIR = os.path.join(HERE, "lexicons")
 W = re.compile(r"[^\W\d_]{2,}")
@@ -54,6 +74,11 @@ FRAKTUR = ("EstlandaEsperantisto", "Idowoti",
            "Stempfl_Ueber_Weltsprache_und_Vp", "Kniele_Yebalsuqp_1id_vpa", "Vpakaled_1886",
            "Pasilingua_Vp_Lingva_internacia", "Volapuqktour", "Vpaklub_Hannover_1890", "Vpagased_jvabaqnik_1890_1",
            "Colling_Vortrag_BSB", "Statuten_Graz", "Statuten-Mannheim", "Statuten_Muqnchen", "Schleyer_Statuten")
+# cupel31 (2026-12-12, Ezri; sources/cupel-batch-31/C5-PROPOSAL.md, «german 21 (Fraktur in 11877C4D, for C7a)», confirmed
+# by the editor 09:3x; the C7a go 12:1x): the German clippings of ÖNB object 11877C4D, set in Fraktur
+_C31_FRK = tuple(f"onb-hachette-11877C4D-{n}" for n in "0002 0041 0048 0049 0051 0052 0053 0054 0059 0060 0061 0065 0069 "
+                 "0071 0118".split())
+FRAKTUR += _C31_FRK
 # VOLAPÜK items (2026-10-17): scored against the Volapük list with German beside it, read with the German model (it has
 # ä ö ü; it reads Volapükabled about 0.05 better than the Esperanto one, an internal record, 2026-10-17, not published)
 VOLAPUK = ("ANNO_e2s_",
@@ -96,6 +121,17 @@ VOLAPUK = ("ANNO_e2s_",
 # Fraktur with `frk+deu`, scored on German and Esperanto together, as the German-main pamphlets in VOLAPUK are on German and
 # Volapük; under the default (`frk+epo`, the Esperanto list alone) Couturat's German reply to Diels scored vfrk 42.9 < 45.2
 GERMAN_EO = ("eine-weltsprache-oder-drei-antwort-an-herrn-professor-diels-1907-onb10007e14",)
+GERMAN_EO += _C31_FRK   # cupel31 (2026-12-12): the 11877C4D clippings, declared German-main (C5.2, the editor 09:3x)
+
+
+import ocr_text_languages as TL   # CU16 (2026-12-17)
+
+
+def german_main(item):
+    """A German-main text on Esperanto: GERMAN_EO (the hand list, kept), or its main language German by declaration or
+    by the language table (CU16, 2026-12-17, the cupel runbook at C7a: «the tool reading the live table for a declared
+    German main, in place of the hand list»; 47 items newly so on the table of 2026-12-15a, all by declaration)."""
+    return any(item.startswith(p) for p in GERMAN_EO) or TL.main(item) == "german"
 IDO = ("posta_mundi", "matematikal", "nordamuziko", "rusalibrovortaro", "ukraina", "Idomarcho", "Idowoti",
        "sundiala", "vivo", "latviana")
 
@@ -116,13 +152,13 @@ def score(text, lexname):
 def lexname(item):
     if any(item.startswith(p) for p in VOLAPUK):
         return "volapuk+german"
-    if any(item.startswith(p) for p in GERMAN_EO):
+    if german_main(item):
         return "german+esperanto"
     return "ido" if any(item.startswith(p) or p in item for p in IDO) else "esperanto"
 
 
 def variants(item):
-    base = "deu" if any(item.startswith(p) for p in VOLAPUK + GERMAN_EO) else "epo+eng"
+    base = "deu" if any(item.startswith(p) for p in VOLAPUK) or german_main(item) else "epo+eng"
     v = {"v400": (400, "6", False, base), "v400s": (400, "6", True, base), "v400s4": (400, "4", True, base)}
     if any(item.startswith(p) for p in FRAKTUR):
         v["vfrk"] = (400, "6", False, "frk+deu" if base == "deu" else "frk+epo")
@@ -746,14 +782,22 @@ def main():
         # long-s misreadings (MARKS), written as the --list TSV the `fraktur` mode reads; --out names it, refused if it exists
         if not a.out or os.path.exists(a.out):
             sys.exit(f"--out needed, and new: {a.out}")
-        rows = []
+        # an item whose FRAKTUR.json C7a's fraktur mode already wrote is left out, and named (the cupel runbook's C7c.3
+        # «Not built yet (a stop, cupel 26b, 2026-12-03)»: the fraktur mode refuses it and cupel-c7c.sh ended on the refusal;
+        # built 2026-12-17, Miles, the editor to the debt review's step 2, CU3)
+        rows, done_before = [], []
         for it in (unicodedata.normalize("NFC", i) for i in json.load(open(a.items, encoding="utf-8"))):
+            if os.path.exists(os.path.join(a.root, it, "FRAKTUR.json")):
+                done_before.append(it)
+                continue
             for n, t in current_pages(a.root, it).items():
                 k = len(MARKS.findall(t))
                 if k >= 3:
                     rows.append((it, n, k))
         open(a.out, "w", encoding="utf-8").write("".join(f"{it}\t{n}\n" for it, n, _ in sorted(rows)))
         print(f"frkcands: {len(rows)} pages in {len({r[0] for r in rows})} items → {a.out}")
+        if done_before:
+            print(f"frkcands: {len(done_before)} items left out, their FRAKTUR.json written already (C7a): {', '.join(done_before)}")
         return
     if a.mode == "adds":
         items = [unicodedata.normalize("NFC", i) for i in json.load(open(a.items, encoding="utf-8"))]

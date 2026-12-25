@@ -21,12 +21,45 @@ TOOLS = {   # tool → [(part, glob of its facts returns, share)]
     "katolikaj": [("", "nuva-adresaro-dokumentizita-1906-1914/facts-return-*-katolikaj.md", 1.0)],
     "tutmonda-1912": [("delegitoj", "tutmonda-jarlibro-1912-1913/facts-return-*-delegitoj.md", 0.5),
                       ("grupoj", "tutmonda-jarlibro-1912-1913/facts-return-*-grupoj.md", 0.5)],
+    # cupel 32's groups («EG») by tools/uea-jarlibro-grupoj-extract.py (Miles, 2026-12-16; the editor 00:1x)
+    "uea-grupoj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-grupoj.md", 1.0)],
+    # the correspondents of cupel 32 (UEA 1920–1922) by tools/uea-jarlibro-korespondantoj-extract.py (Miles, 2026-12-16; the editor)
+    "uea-korespondantoj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-korespondantoj.md", 1.0)],
+    # the boards of cupel 32's organisations (UEA 1920–1931) by tools/uea-jarlibro-estraroj-extract.py (Miles, 2026-12-16; the editor)
+    "uea-estraroj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-estraroj.md", 1.0)],
+    # the editors of cupel 32's periodicals (UEA 1920–1931) by tools/uea-jarlibro-gazetoj-extract.py (Miles, 2026-12-16)
+    "uea-gazetoj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-gazetoj.md", 1.0)],
+    # the Lingva Komitato's members (UEA and IEL 1924–1939) by tools/uea-jarlibro-lk-extract.py (Ezri, 2026-12-16, on Miles's hand-over)
+    "uea-lk-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-lingvakomitato.md", 1.0)],
+    # UEA's honorary members, life members and guarantors (UEA 1920–1936) by tools/uea-jarlibro-membroj-extract.py (Ezri, 2026-12-16)
+    "uea-membroj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-membroj.md", 1.0)],
+    # UEA's officers, Komisiono, Komitato and the Central Office's staff (UEA 1920–1936) by tools/uea-jarlibro-komitato-extract.py (Ezri, 2026-12-16)
+    "uea-komitato-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-komitato.md", 1.0)],
+    # UEA's and IEL's patrons and IEL's supporting members (the books of 1936–1946) by tools/uea-jarlibro-patronoj-extract.py (Ezri, 2026-12-16)
+    "uea-patronoj-c32": [("", "uea-jarlibro-1920-1946/facts-return-*-patronoj.md", 1.0)],
+    # the boards of the national and specialist associations of cupel 33a (UEA 1947–1964, part I) by tools/uea-jarlibro-estraroj-extract.py
+    # --set c33a (Garak, 2026-12-21; the editor 20:4x)
+    "uea-estraroj-c33a": [("", "uea-jarlibro-1947-1964/facts-return-*-estraroj.md", 1.0)],
+    # the Akademio (to 1949 the Lingva Komitato) of cupel 33a by tools/uea-jarlibro-lk-extract.py --set c33a (Garak, 2026-12-22;
+    # the editor 00:2x)
+    "uea-lk-c33a": [("", "uea-jarlibro-1947-1964/facts-return-*-lingvakomitato.md", 1.0)],
+    # UEA's officers, Komitato and board of cupel 33a by tools/uea-jarlibro-komitato-extract.py --set c33a (Garak, 2026-12-22;
+    # the editor 02:1x)
+    "uea-komitato-c33a": [("", "uea-jarlibro-1947-1964/facts-return-*-komitato.md", 1.0)],
+    # UEA's honorary, life and supporting members and patrons, and its Honorary Patrons' Committee, of cupel 33a by
+    # tools/uea-jarlibro-membroj-extract.py and uea-jarlibro-patronoj-extract.py --set c33a (Garak, 2026-12-22; the editor's overnight autopilot 02:1x)
+    "uea-membroj-c33a": [("", "uea-jarlibro-1947-1964/facts-return-*-membroj.md", 1.0)],
+    "uea-patronoj-c33a": [("", "uea-jarlibro-1947-1964/facts-return-*-patronoj.md", 1.0)],
 }
 LOC = re.compile(r" · ([\w.-]+), PDF (\d+)(?: \([^)]*\))?, l\. (\d+) · ")
 
 def newest(pattern):
     fs = [f for f in glob.glob(os.path.join(D, pattern)) if "-bad-" not in f]
-    return max(fs, key=lambda f: re.search(r"facts-return-(\d{4}-\d\d-\d\d)([a-z0-9]*)-", f).groups())
+    # the tag's suffix in its natural order («e10» after «e9», 2026-12-16: by plain strings e9 had passed for the newest)
+    def key(f):
+        d, s = re.search(r"facts-return-(\d{4}-\d\d-\d\d)([a-z0-9]*)-", f).groups()
+        return (d,) + tuple(int(x) if x.isdigit() else x for x in re.findall(r"\d+|\D+", s))
+    return max(fs, key=key)
 
 def item_text():
     """item key → its text file (the item table's key and item columns)."""

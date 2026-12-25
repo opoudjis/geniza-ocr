@@ -265,6 +265,8 @@ OTHER_ONLY = []   # --other-readings-only: the extracts without the page they be
 OTHER_MARK = ("=== aliaj legaĵoj de la paĝo {p}: la nomserĉo legis ĉi tie {forms}, kiujn la ĉefa legaĵo de la paĝo ne montras; "
               "la samaj linioj de la paĝo, legitaj alimaniere; faktoj el ili citas la paĝon {p} kiel kutime ===")
 OTHER_END = "=== fino de la aliaj legaĵoj de la paĝo {p} ==="
+OTHER_NONE = ("=== la nomserĉo legis sur la paĝo {p} {forms} en legaĵo, kiun la teksto ne enhavas; en la ĉefa legaĵo supre la "
+              "nomo povas aperi misskribita: serĉu ĝin tie laŭ tiu formo ===")
 _ALL = {}
 
 def other_readings(item, p):
@@ -292,7 +294,10 @@ def other_readings(item, p):
             if out and out[-1][0] == name and lo <= out[-1][2]: out[-1][2] = max(out[-1][2], hi)
             else: out.append([name, lo, hi])
     body = [l for name, lo, hi in out for l in dict(readings)[name][lo:hi] if l.strip()][:60]
-    if not body: return ""
+    # NO READING HOLDS THE FORM (DO22, ocr/method/BUILD-DEBT-REVIEW-2026-12-17.md; the editor 2026-12-19): a form the
+    # search found in a reading the every-reading text does not keep (the small-capital notices' search-only readings) gave
+    # the reader nothing, and the name may still be garbled in the preferred text: the reader is told the form, to find it
+    if not body: return "\n" + OTHER_NONE.format(p=p, forms=", ".join(f"«{f}»" for f in forms)) + "\n"
     return ("\n" + OTHER_MARK.format(p=p, forms=", ".join(f"«{f}»" for f in forms)) + "\n" + "\n".join(body)
             + "\n" + OTHER_END.format(p=p) + "\n")
 
@@ -339,7 +344,7 @@ def pages_files(texts, date):
     bypath = dict(texts)
     out = {}
     for r, parts in sorted(RANGES.items(), key=lambda x: int(x[0])):
-        chunks = []
+        chunks, shown = [], set()
         for path, lo, hi in parts:
             t = bypath[path]
             pieces = re.split(r"^(=== (?:page|¶) \d+ ===)[ \t]*$", t, flags=re.M)
@@ -354,7 +359,9 @@ def pages_files(texts, date):
                 # THE EXTRACTS ONLY (2026-11-03, the bi-script redowse): the page's preferred text was dowsed already, so
                 # the reader is given its page marker and the other readings' lines alone (67 pages: 18,000 words of
                 # extracts against 48,000 of pages, and their neighbours as context besides)
-                keep = [f"=== page {n} ===\n" + other_readings(stem, n).lstrip("\n") for n in range(lo, hi + 1) if other_readings(stem, n)]
+                # a page whose form no reading holds (DO22) is given whole, with the form beneath: no extract stands for it
+                keep = [(units[n].rstrip("\n") + "\n" + other_readings(stem, n)) if other_readings(stem, n).lstrip("\n").startswith(OTHER_NONE[:20]) and n in units
+                        else f"=== page {n} ===\n" + other_readings(stem, n).lstrip("\n") for n in range(lo, hi + 1) if other_readings(stem, n)]
                 head = f"=== teksto: {stem} ===\n" if len(bypath) > 1 else ""
                 chunks.append(head + "".join(keep).strip("\n") + "\n")
                 continue
@@ -363,6 +370,20 @@ def pages_files(texts, date):
             head = f"=== teksto: {os.path.basename(path)[:-4]} ===\n" if len(bypath) > 1 else ""
             if CONTEXT:
                 bef, aft = context_blocks(t, lo, hi, CONTEXT[0])
+                # a pooled reader (DO23, 2026-12-19): a context page already given in this reader (as context or as a part's
+                # own page) is not given again; a part's own pages are never context
+                own = {(pth, x) for pth, a_, b_ in parts for x in range(a_, b_ + 1)}
+                def once(block):
+                    out_ = []
+                    for blk in re.split(r"(?=^=== kunteksto, )", block, flags=re.M):
+                        mm = re.match(r"=== kunteksto, [^\n]*?PDF (\d+)", blk)
+                        if mm:
+                            key = (path, int(mm.group(1)))
+                            if key in shown or key in own: continue
+                            shown.add(key)
+                        out_.append(blk)
+                    return "".join(out_)
+                if len(parts) > 1: bef, aft = once(bef), once(aft)
                 chunks.append(head + bef + "".join(keep).strip("\n") + "\n" + aft)
             else:
                 chunks.append(head + "".join(keep).strip("\n") + "\n")
@@ -871,7 +892,7 @@ def main():
     print(f"wrote {len(pf)} readers' page files ({', '.join(f'{n.rsplit('-', 1)[1][:-4]}: {len(b.split()):,} words' for n, b in pf.items())})")
 
 def per_reader(s, date, side, c, text, only, pdir):
-    """ONE BRIEF PER READER (2026-10-18; Amerika Esperantisto's batch took 45% of the editor's weekly quota, every one of
+    """ONE BRIEF PER READER (2026-10-18; Amerika Esperantisto's batch cost far too much, every one of
     637 readers reading the whole 111 KB brief, in six chunks, and the 2,254-name roster; the editor): each reader's brief, facts-brief-<date>-N.md, with only its own text, its own range in «La legiloj», the
     «out» people and a roster of the names the name search found on its pages (and the next page, as its page file),
     the roster written as roster-reader-<side>-N.txt beside it. The strong tiers of the source's hits file, as the

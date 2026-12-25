@@ -57,6 +57,7 @@ G = os.path.join(ROOT, "published", "heterophony-resources", "geniza")
 MON = dict(jan="01", feb="02", mar="03", apr="04", maj="05", jun="06", jul="07", aŭg="08", sep="09", okt="10", nov="11", dec="12")
 LINE = re.compile(r"- \$\$\$ (.+?) \$\$\$(?: \(([^)]*)\))? (.*)$")
 LNUM = re.compile(r", l\. \d+(?:[–-]\d+)?")   # a locator's «l. K» (or «l. K–M»), set aside when a «replace_lines» key's is stale
+DATEF = re.compile(r"\*\*[^*]*\*\*")   # a line's date field, set aside when a «replace_lines» key's is stale (2026-12-08)
 KUNP = re.compile(r"^(.+?)(?:\s*\(([^)]*)\))?$")
 
 def fold(w):
@@ -89,8 +90,8 @@ def register_out_unconfirmed():
         r += [""] * (8 - len(r))
         if r[4] != "out" or r[6] == "confirmed": continue
         m = KUNP.match(r[0].strip())
-        def late(v, cut): y = re.search(r"\d{4}", v); return ("after" in v and str(cut) in v) or bool(y and int(y.group()) >= cut)
-        plain = (re.match(r"born \d{4}: cannot have joined", r[7]) or late(r[2], 1908) or late(r[3], 1931)
+        def late(v, cut): y = re.search(r"\d{4}", v); return ("after" in v and bool(y) and int(y.group()) >= cut - 1) or bool(y and int(y.group()) >= cut)
+        plain = (re.match(r"born \d{4}: cannot have joined", r[7]) or late(r[2], 1909) or late(r[3], 1931)
                  or r[1] == "neither" or r[7].startswith(("mechanical, from the EdE", "moved from the per-source")))
         # out by a stated late joining, a birth date, the editor's own earlier per-source rulings, or the signed
         # mechanical fill: «plain», no review; anything else to the session's sign-off
@@ -724,7 +725,7 @@ IV_KEYED = [0, 0]   # notes placed by their line's key; older rows of the same n
 # and a line of the same person and page whose own «l. K» is within IV_LW lines of N takes it, the words breaking a
 # tie; none within: the rules below as before. IV_LN: (placed by the cited line, no N for the note, no line within)
 IV_LINES, IV_LW, IV_LN = False, 3, [0, 0, 0]
-LNUM = re.compile(r", l\. (\d+)\b")
+LNUM_IV = re.compile(r", l\. (\d+)\b")   # r12's cited line (renamed 2026-12-08: as «LNUM» it shadowed the «replace_lines» pattern of l. 60, whose findall then gave bare digits)
 
 def item_of(loc):
     """A locator's first item, as its key (OCR-ITEM-TABLE.tsv)."""
@@ -740,7 +741,7 @@ def moved_items(old_text, new_lines):
         for l in lines:
             if not l.startswith("- $$$"): continue
             ps = l.split(" · ")
-            m = LNUM.search(ps[-3]) if len(ps) >= 6 else None
+            m = LNUM_IV.search(ps[-3]) if len(ps) >= 6 else None
             if not m: continue
             k = (item_of(ps[-3]), " ".join(ps[-4].split()))
             if k in out and out[k] != int(m.group(1)): twice.add(k)
@@ -757,7 +758,7 @@ def old_line_numbers(text):
         if not l.startswith("- $$$"): continue
         ps = l.split(" · ")
         if len(ps) < 6: continue
-        m = LNUM.search(ps[-3])
+        m = LNUM_IV.search(ps[-3])
         if not m: continue
         for add in re.findall(r"⟦[^⟧]*⟧", bracket(ps[-1])):
             out.setdefault((who(l), page(ps[-3]), add), []).append((item_of(ps[-3]), int(m.group(1))))
@@ -874,7 +875,7 @@ def apply_interventions(rows, regs, fixed=frozenset(), texts=(), old_n=None, mov
             else:
                 near = []
                 for i, s, cand, ps in cands:
-                    m = LNUM.search(ps[-3])
+                    m = LNUM_IV.search(ps[-3])
                     if not m: continue
                     it = item_of(ps[-3])
                     if it in moved: continue      # its line numbers moved: the words decide, as before
@@ -946,6 +947,63 @@ def apply_interventions(rows, regs, fixed=frozenset(), texts=(), old_n=None, mov
 def page(line):
     m = re.search(r"(?:PDF|¶) (\d+)", line)
     return int(m.group(1)) if m else 0
+
+REPIN_LINES = False   # --repin-lines
+_RPT, _RPK = {}, None
+_RPL = re.compile(r"^(\s*([\w.\-]+), PDF (\d+)(?: \(prese [^)]*\))?, l\. )(\d+)(?![\d–-])(.*)$", re.S)
+REPIN_COLS = "l_old l_new item pdf name quotation_start".split()
+def repin_list(pairs):
+    """The renumbered lines as a table (Ezri, 2026-12-24): tables keyed on item, page and line are carried over by it. «l_old» is the number
+    as this assembly builds it, so the table stays the same however often the source is assembled."""
+    out = []
+    for was, now in pairs:
+        f, g = was.split(" · "), now.split(" · "); j = next(j for j, x in enumerate(f) if _RPL.match(x)); m, n = _RPL.match(f[j]), _RPL.match(g[j])
+        h = re.match(r"- \$\$\$ (.+?) \$\$\$(?: \([^)]*\))?", was)
+        out.append("\t".join(x.replace("\t", " ") for x in (m.group(4), n.group(4), m.group(2), m.group(3), h.group(0)[6:].replace(" $$$", "") if h else "", f[j - 1].strip()[:80])))
+    return "\t".join(REPIN_COLS) + "\n" + "".join(x + "\n" for x in out)
+
+def _rp_norm(s): return "".join(c for c in unicodedata.normalize("NFKD", s.lower()) if c.isalnum())
+
+def _rp_pages(item):
+    """A text's pages for the search: {page: (its letters and digits run together, [(offset, line number)])}, or None."""
+    global _RPK
+    if item not in _RPT:
+        if _RPK is None:
+            p = os.path.join(G, "OCR-ITEM-TABLE.tsv")
+            _RPK = {r["key"]: r["item"] for r in csv.DictReader((l for l in open(p, encoding="utf-8") if not l.startswith("#")), delimiter="\t") if r.get("key")} if os.path.exists(p) else {}
+        i = _RPK.get(item, item); src = os.path.join(G, "sources")
+        path = next((q for q in (os.path.join(src, "ocr-preferred", f"{i}.txt"), os.path.join(src, "ocr-work", "letters", f"{i}.numbered.txt"),
+                                 os.path.join(src, "ocr-work", f"{i}.numbered.txt"), os.path.join(src, "born-digital-text", f"{i}.txt")) if os.path.exists(q)), None)
+        out = None
+        if path:
+            out, cur = {}, None
+            for n, l in enumerate(open(path, encoding="utf-8", errors="replace").read().split("\n"), 1):
+                m = re.match(r"^=== page (\d+) ===", l)
+                if m: cur = out.setdefault(int(m.group(1)), [[], [], 0]); continue
+                k = _rp_norm(l) if cur is not None else ""
+                if k: cur[1].append((cur[2], n)); cur[0].append(k); cur[2] += len(k)
+            out = {p: ("".join(v[0]), v[1]) for p, v in out.items()}
+        _RPT[item] = out
+    return _RPT[item]
+
+def repin_line(line):
+    """-> (the line, what was found). THE STALE «l. K» (Garak, 2026-12-24; Ezri's yes of 2026-12-23 22:17; smelt/authors/
+    r3-dry-run-2026-12-23/README.md): where the quotation is not at its line (the number may stand up to three lines before the quotation's
+    first line, or five after it and one more for each 25 letters, and counts as right) and stands letter for letter exactly once on its own page, the number becomes that line's. Nothing else is changed; a
+    quotation under twelve letters, not found, or found more than once leaves its line as it is."""
+    f = line.split(" · "); j = next((j for j, x in enumerate(f) if _RPL.match(x)), None)
+    if j is None or j < 2: return line, "no «PDF N, l. K»"
+    m = _RPL.match(f[j]); k = int(m.group(4)); P = _rp_pages(m.group(2))
+    if P is None: return line, "no text found"
+    a = max((_rp_norm(x) for x in re.split(r"…|\.\.\.|\[[^\]]*\]", f[j - 1])), key=len, default="")
+    if len(a) < 12: return line, "quotation too short"
+    s, ix = P.get(int(m.group(3)), ("", [])); at, i = [], s.find(a)
+    while i >= 0: at.append(max(n for o, n in ix if o <= i)); i = s.find(a, i + 1)
+    if not at: return line, "not on its page letter for letter"
+    if any(-3 <= k - x <= len(a) // 25 + 5 for x in at): return line, "at its line"
+    if len(at) > 1: return line, "elsewhere on its page, more than once"
+    f[j] = f"{m.group(1)}{at[0]}{m.group(5)}"
+    return " · ".join(f), "RE-PINNED"
 
 _n2k = None
 def to_keys(loc):
@@ -1130,6 +1188,15 @@ def assemble(src, S=None):
                     if len(cur) == len(kl):
                         for o, c in zip(kl, cur): new = new.replace(o, c, 1)
                         l = new; used[("replace", key)] += 1; fixed_line = True; notes.setdefault("replace_lnum", []).append(f"{kl} → {cur}: {key[:70]}")
+                        continue
+                # THE KEY'S DATE GONE STALE (2026-12-08, the reassembly for d17): a key written while the line was «[sen
+                # dato]» matched nothing once the volume's span dated it («inter 1893 kaj 1894»), and the line kept the head
+                # the key had moved it from (SCHLEYER, out of scope: French's, Dell'Oro-Hermil's, Amoretti's and Einstein's
+                # lines dropped). Matched again with both dates set aside; the new line takes the line's own date
+                kd, ld = DATEF.search(key), DATEF.search(l)
+                if kd and ld and kd.group(0) != ld.group(0) and DATEF.sub("**•**", key, 1) in DATEF.sub("**•**", l, 1):
+                    l = new.replace(kd.group(0), ld.group(0), 1); used[("replace", key)] += 1; fixed_line = True
+                    notes.setdefault("replace_date", []).append(f"{kd.group(0)} → {ld.group(0)}: {key[:70]}")
             m = LINE.match(l)
             if not m: bad.append(l); continue
             name, q, rest = m.group(1), m.group(2) or "", m.group(3)
@@ -1321,6 +1388,17 @@ def assemble(src, S=None):
                         pat = r"(?<![\w-])" + re.escape(mo.group(1)) + r"(?![\w-])(?! \()" if mo else None
                         if mo and kind and re.search(pat, kind): kind = re.sub(pat, mo.group(2), kind)
                         else: used[("decision", k)] -= 1
+                    elif dkind == "refuted":
+                        # «REFUTED», A CLAIM KEPT AS ONE SOURCE'S (2026-12-13, Ezri, sinter 9; the editor: asked whether the
+                        # wrong lines could be kept as claims attributed to their source instead of being dropped, the editor told us to build the handling of refuted claims): a line that gives an act
+                        # to the wrong person, where another line settles it, stays under its head with its kind, marked
+                        # «(refutita aserto)» as a reader marks one (harvest-facts.py's refuted(): it feeds no computation;
+                        # the smelt tells it as «refutita», crediting the refuting line); the value names that line, kept in
+                        # the voice field as «⟦refutita de: …⟧»
+                        if not fact.lstrip().startswith("(refutita"): fact = "(refutita aserto) " + fact.lstrip()
+                        rn = f"⟦refutita de: {value}⟧"
+                        if rn not in conf:
+                            conf = conf.rstrip()[:-1] + f"; {rn})" if conf.rstrip().endswith(")") else f"{conf.rstrip()} ({rn})"
             if dup_drop is not None:
                 dropped["duplicate (DECISIONS)"] += 1; notes["dropped"].append((l, f"DECISIONS «duplicate», the line kept: {dup_drop[:80]}")); continue
             # an exact repeat of a line already taken, the reader's own text word for word (two readers of one page, or a
@@ -1667,7 +1745,7 @@ def assemble(src, S=None):
         if err: held.append(r); bad.append(f"HELD BACK, THE CHECK REFUSES IT ({err[:70]}): {l[:120]}")
     if held:
         rows = [r for r in rows if r not in held]
-        notes["held"] = len(held)
+        notes["held"] = len(held); notes["held_lines"] = [r[2] for r in held]
     # THE RE-LINING PINS (2026-12-03, Ezri; the editor, the dress runbook's build debt (h)): a source whose facts file
     # was re-lined after its returns (the recupel redowses' moves onto re-scrubbed text) or edited in place has
     # dowse/<source>/RELINE-PINS.tsv: each line «sha1 of the line as this assembly builds it» TAB «the line as the facts file
@@ -1697,6 +1775,13 @@ def assemble(src, S=None):
         notes["pinned"] = len(hit)
         for h in set(pins) - hit: bad.append(f"RELINE PIN MATCHED NO LINE: {h} → {pins[h][:100]}")
     rows.sort(key=lambda r: (r[0], r[1]))
+    # THE LAST STEP, OFF UNLESS ASKED FOR (--repin-lines, or «repin_lines» in the settings): after the settings and the pins, so all that is keyed on an old
+    # number has matched before; after the sort, and only the number inside a line, so no line changes its place
+    # the settings' «repin_lines»: true keeps it on for a source: without it the next assembly would bring the old numbers back
+    if REPIN_LINES or S.get("repin_lines"):
+        rp = [repin_line(r[2]) for r in rows]
+        notes["repinned"] = [(r[2], l) for r, (l, _) in zip(rows, rp) if l != r[2]]; notes["repin_count"] = collections.Counter(w for _, w in rp)
+        rows = [(r[0], r[1], l) for r, (l, _) in zip(rows, rp)]
     text = S["header"].rstrip("\n").replace("facts-format: 2", "facts-format: 3") + "\n\n" + "\n".join(r[2] for r in rows) + "\n"
     if any(re.search(r"\*\* · \{[^{}]*\} · ", r[2]) for r in rows):    # a line carries an event kind: format 4
         text = text.replace("facts-format: 3", "facts-format: 4", 1)
@@ -2123,6 +2208,26 @@ def reassembly_diff(before_text, after_text, path):
     c = collections.Counter(r[0] for r in rows)
     return len(added), c["redated"], c["new"], c["gone"]
 
+def is_page_run(source, tag):
+    """Is TAG the page look's own run? Read off the run's own undated briefs (dowse-undated.py prep --page heads them «…, the
+    page look, TAG»), in the source's folder or pooled; only where no brief is found, the old test, a tag ending in «p», with a
+    warning. DO18 (ocr/method/BUILD-DEBT-REVIEW-2026-12-17.md; the dowse runbook's «A source tag ending in «p» loses its page
+    look»; the editor 2026-12-19 11:3x): the letter alone took dowses tagged «…p» (2026-10-20p, 2026-11-22p, cupel 32's
+    prose 2026-12-15p) for page looks, so they got none."""
+    import glob as _glob
+    pats = [os.path.join(G, "dowse", source, f"undated-brief-{tag}.md"), os.path.join(G, "dowse", source, f"undated-brief-{tag}-*.md")]
+    heads = [open(p, encoding="utf-8").readline() for pat in pats for p in sorted(_glob.glob(pat))]
+    # pooled briefs are named by --out, and their header reads «pool T --out O [--page]»: O is the run's own tag, T the dowse's
+    # whose lines it reads; so TAG as O with --page is a page look, TAG as T (it had a pass after it) is not one
+    for p in sorted(_glob.glob(os.path.join(G, "dowse", "_pooled", "undated-brief-*.md"))):
+        with open(p, encoding="utf-8") as fh: top = fh.readline() + fh.readline() + fh.readline()
+        if not re.search(rf"(?:`: |, ){re.escape(source)}(?:, |\. One reader)", top): continue
+        if re.search(rf"--out {re.escape(tag)} --page`", top): heads.append(", the page look")
+        elif re.search(rf"--out {re.escape(tag)}`|pool {re.escape(tag)} --out", top): heads.append("not the page look")
+    if heads: return any(", the page look" in h for h in heads)
+    if tag.endswith("p"): print(f"  ⚠ no undated brief of {tag} found: taken for the page look by its last letter «p» (DO18)")
+    return tag.endswith("p")
+
 def after_undated_written(source, tag):
     """--after-undated-written TAG (2026-10-18): after `apply --write`, the reassembly and the harvest; the facts file's
     changed lines against the date rows written (any other is the register's, an intervention's, or a row that took a line
@@ -2150,11 +2255,19 @@ def after_undated_written(source, tag):
     changed, redated, new, gone = reassembly_diff(before_text, open(fp, encoding="utf-8").read(), dp)   # lines new or changed
     if NO_HARVEST: print("--  w2, the harvest: left to the chain")
     else: run("w2, the harvest", [os.path.join(T, "harvest-facts.py"), "--quiet"])
-    ul = os.path.join(G, "profiles", "build", f"UNDATED-{tag.rstrip('p')}-{source}.tsv")   # the source's own (d7), else the
+    page_run = is_page_run(source, tag)
+    base = tag[:-1] if page_run else tag
+    ul = os.path.join(G, "profiles", "build", f"UNDATED-{base}-{source}.tsv")   # the source's own (d7), else the
     if not os.path.exists(ul): ul = os.path.join(G, "profiles", "build", f"UNDATED-{tag}.tsv")   # shared one of earlier runs
-    if tag.endswith("p"):   # the page look's own run: no list of its own and no page look after it (2026-10-18)
+    if page_run:   # the page look's own run: no list of its own and no page look after it (2026-10-18)
         page = "none after the page look"
     else:
+        # THE KEPT ROWS RE-KEYED FIRST (2026-12-20, Ezri, build debt DR1 (c); the editor): w1's
+        # reassembly can move a line's locator, and the page brief finds its PAĜO lines by (locator, anchor) in
+        # UNDATED-KEPT.tsv, so a moved line would be left out of the page look; the chain's own route (prep_page) has
+        # re-keyed since 2026-10-28. No UNDATED-KEPT.tsv: nothing to re-key, not a stop
+        run("w3, the kept rows re-keyed", [os.path.join(T, "dowse-undated.py"), "rekey", source, "--write"],
+            ok=lambda out, code: code == 0 or "no UNDATED-KEPT.tsv" in out)
         # split at a reader's cap, as d8 splits the undated list (2026-10-25: La Belga Sonorilo's page look, 127 lines, was
         # written whole and «not launched»)
         up = run("w4, the page look's brief", [os.path.join(T, "dowse-undated.py"), "prep", source, f"{tag}p", "--page", "--list", ul,
@@ -2189,9 +2302,14 @@ def first_config(source, tag, rets):
     with open(cp, "x", encoding="utf-8") as fh: json.dump(cfg, fh, ensure_ascii=False, indent=1)
     return f"facts-config.json written from brief-config.json (a first dowse): item {item}, {len(rets)} returns"
 
+def write_repin_list(source, notes):
+    p = os.path.join(G, "dowse", source, "REPINNED-LINES.tsv")   # this tool's own output, remade with the facts file
+    open(p, "w", encoding="utf-8").write(repin_list(notes["repinned"])); print(f"wrote {os.path.relpath(p, ROOT)} ({len(notes['repinned'])} lines renumbered)")
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("source"); ap.add_argument("--replace", action="store_true"); ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--held-ok", action="store_true", help="write although a line the check now holds back was in the facts file (build debt DR3 (b))")
     ap.add_argument("--prune-fixes", metavar="TAG", help="after a redowse that replaced returns: move the quote, fact and label "
                     "fixes that match no line, and the «replace_lines» of returns no longer assembled or matching no line, "
                     "into «fixes_superseded_TAG» in the settings (kept, not applied), then stop")
@@ -2233,8 +2351,12 @@ def main():
                     "dowsed list or published pages; the harvest chain (tools/harvest-chain.py) harvests once for its stage")
     ap.add_argument("--relined-ok", action="store_true", help="assemble a source held in dowse/chains/RELINED-HOLDS.tsv (only "
                     "once its re-lining is carried into its settings: the dress runbook's build debt (h))")
+    ap.add_argument("--repin-lines", action="store_true", help="the last step, off unless asked for (2026-12-24): an «l. K» whose quotation "
+                    "stands elsewhere, once, on the same page is set to that line; no line changes its place")
     a = ap.parse_args()
-    # THE RE-LINED SOURCES HELD (2026-12-02 23:5x, Ezri; the editor: do step 2 and then step 3, because nobody knows when the next reassembly will come): 46 facts files were re-lined after their returns were filed (the recupel redowses' moves onto re-scrubbed
+    global REPIN_LINES; REPIN_LINES = a.repin_lines
+    # THE RE-LINED SOURCES HELD (2026-12-02 23:5x, Ezri; the editor: chose the second option followed by the third,
+    # because it is not known when the next reassembly will come): 46 facts files were re-lined after their returns were filed (the recupel redowses' moves onto re-scrubbed
     # text), and that is not in their settings, so a reassembly from the returns would put the old line numbers back and drop
     # edits made in the files (49,179 locators, about 1,500 fact texts; scratch c10_drift.py). Refused, every route, until
     # the re-lining is in the source's settings and its row is taken out; a dry run still runs
@@ -2417,6 +2539,7 @@ def main():
         if rev: print("  DROPPED ON UNCONFIRMED SCOPE ROWS, for the session's sign-off: " + ", ".join(f"{w} {n}" for w, n in sorted(rev.items())))
         if brt: print("  dropped on plain scope rows (a late joining or birth, no review needed): " + ", ".join(f"{w} {n}" for w, n in sorted(brt.items())))
     for b in bad: print("  UNREADABLE:", b[:200])
+    if "repin_count" in notes: print("  stale «l. K» re-pinned (--repin-lines): " + ", ".join(f"{w} {n}" for w, n in notes["repin_count"].most_common()))
     k = notes.get("kun", [])
     if k:
         print(f"«kun:» and scope: {sum(1 for x in k if x[2] == 'rotated')} lines passed to a person in scope, "
@@ -2433,6 +2556,29 @@ def main():
     if sn:
         print(f"  scope notes taken off {len(sn)} lines ({sum(1 for x in sn if not x[4])} lost their ⚠ with them; "
               f"{sum(1 for x in sn if x[4])} keep a ⚠ for another doubt), for dowse/{a.source}/SCOPE-NOTES.tsv")
+    # A LINE THAT LEAVES THE FACTS FILE BY THE CHECK (build debt DR3 (b), the dress runbook l. 224; batch 105, 2026-12-10:
+    # three lines held back at the «written» reassembly left the file with only the count to show; the editor 2026-12-19
+    # approved; Garak): a held line whose person and locator stand in the file being replaced, with half its words or more, was
+    # there before and would be lost unseen. Named here; the write refused unless --held-ok. A first dress's reader lines
+    # held for 6b were never in the file and pass as before
+    gone = []
+    if notes.get("held_lines") and os.path.exists(out):
+        LOCX = re.compile(r"[\w.-]+, (?:PDF|¶) \d+[^·]*")
+        WRD = lambda s: set(re.findall(r"\w{3,}", LOCX.sub(" ", s).lower()))
+        old = collections.defaultdict(list)
+        for ol in open(out, encoding="utf-8"):
+            if ol.startswith("- $$$"):
+                hm, lm = re.match(r"- \$\$\$ (.+?) \$\$\$", ol), LOCX.search(ol)
+                if hm and lm: old[(hm.group(1), lm.group(0).strip())].append(WRD(ol))
+        for hl in notes["held_lines"]:
+            hm, lm = re.match(r"- \$\$\$ (.+?) \$\$\$", hl), LOCX.search(hl)
+            if not (hm and lm): continue
+            w = WRD(hl)
+            if any(len(w & ow) >= 0.5 * max(1, len(w)) for ow in old.get((hm.group(1), lm.group(0).strip()), [])): gone.append(hl)
+    for hl in gone: print(f"  LEFT THE FACTS FILE, HELD BACK BY THE CHECK: {hl[:220]}")
+    if gone and not a.dry_run and not getattr(a, "held_ok", False):
+        sys.exit(f"refusing: {len(gone)} lines the check now holds back were in {os.path.relpath(out, ROOT)} and would leave it unseen "
+                 f"(listed above); mend them (dowse-6b-mend.py, a «replace_lines» entry) or write anyway with --held-ok")
     if a.dry_run: return
     if sn:   # this tool's own output, remade on every assembly with the facts file
         open(os.path.join(G, "dowse", a.source, "SCOPE-NOTES.tsv"), "w", encoding="utf-8").write(
@@ -2440,7 +2586,9 @@ def main():
     if notes.get("replace_unkeyed"):
         sys.exit(f"refusing: {len(notes['replace_unkeyed'])} «replace_lines» entries name no return (run --key-replace-lines)")
     if os.path.exists(out):
-        if open(out, encoding="utf-8").read() == text: print("unchanged:", os.path.relpath(out, ROOT)); return
+        if open(out, encoding="utf-8").read() == text:
+            if "repinned" in notes: write_repin_list(a.source, notes)
+            print("unchanged:", os.path.relpath(out, ROOT)); return
         if not a.replace: sys.exit(f"refusing to write over {os.path.relpath(out, ROOT)} without --replace")
         rel = os.path.relpath(out, ROOT)
         tracked = subprocess.run(["git", "-C", ROOT, "ls-files", "--error-unmatch", rel], capture_output=True).returncode == 0
@@ -2453,6 +2601,10 @@ def main():
             sys.exit(f"refusing: {rel} is not committed as it stands (commit it first; runbook D8)")
     open(out, "w", encoding="utf-8").write(text)
     print("wrote", os.path.relpath(out, ROOT))
+    if "repinned" in notes: write_repin_list(a.source, notes)
 
 if __name__ == "__main__":
+    # the dowse side's corpus lock against an OCR chain's rebuild (2026-12-20, build debt DR1 (b)); not for a dry run
+    if "--dry-run" not in sys.argv:
+        import corpus_locks; corpus_locks.dowse_side()
     main()

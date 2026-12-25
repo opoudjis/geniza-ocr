@@ -12,7 +12,7 @@ The page is a template: its title, preface and criteria are written by hand; the
     not yet folded in counted apart); (b) the Academy, the Delegation's committee and the Uniono's committees 1908–1918,
     and (c) the national federations' presidents and secretaries 1908–1918, both from *Progreso*'s dowse, once it is in
     (the lines of kind «ofico» whose object names those bodies);
-  - the smelt's scope (the smelt runbook S0 4a): Esperantists who joined before 1908, Idists who joined in or before 1918;
+  - the smelt's scope (the smelt runbook S0 4a): Esperantists who joined in or before 1908, Idists who joined in or before 1918;
   - each person's profile (`profiles/<stem>.md`, its count of facts) and smelt folder (`smelt/<stem>/`: an S4 file, the
     biography written). Ezri."""
 import argparse, csv, glob, os, re, sys, unicodedata
@@ -37,6 +37,10 @@ def profile(stem):
     h = re.match(r"# (.+?) — ", t); n = re.search(r"\*\*(\d[\d,]*) faktoj", t)
     return (h.group(1) if h else stem.upper(), int(n.group(1).replace(",", "")) if n else 0)
 
+def is_index(stem):
+    p = os.path.join(G, "profiles", stem + ".md")
+    return os.path.exists(p) and "indekso de kunhavata familia nomo" in open(p, encoding="utf-8").read(300)
+
 # Austria-Hungary: -ujo for both halves (the editor 2026-10-27; the 1904 Jarlibro prints «AUSTRUJO-HUNGARUJO»)
 COUNTRIES = {"Austria-Hungary": "Aŭstrujo-Hungarujo", "Belgium": "Belgujo", "Brazil": "Brazilo", "Britain": "Britujo",
              "Bulgaria": "Bulgarujo", "Canada": "Kanado", "Chile": "Ĉilio", "Denmark": "Danujo", "Finland": "Finnlando",
@@ -56,12 +60,39 @@ def country(c):
     a, b = m.group(1), m.group(2)
     return COUNTRIES.get(a, a) + (f" ({COUNTRIES.get(b, b)})" if b else "")
 
+# A BIOGRAPHY IS WRITTEN WHEN A RELEASE CARRIES IT (Miles, 2026-12-09; the editor, of the live page: doubted the live
+# page’s statement that the biography of Zinovjev was already written): an S4 file in smelt/<stem>/ counted a superseded biography too; now «verkita» is a row of the release's
+# people.csv (prosopografio-eldono/<RELEASE>/), «komencita» a smelt folder without one, «atendas» neither
+RELEASE = "0.3"
+def _released():
+    p = os.path.join(G, "prosopografio-eldono", RELEASE, "people.csv")
+    with open(p, encoding="utf-8") as fh:
+        return {r["stem"].strip() for r in csv.DictReader(fh) if (r.get("stem") or "").strip()}
+RELEASED = _released()
+
 def smelt_state(stem):
-    d = os.path.join(G, "smelt", stem)
-    if not os.path.isdir(d): return "atendas"
-    fs = os.listdir(d)
-    if any(f.startswith("S4-") or re.search(r"-s4\.tsv$", f) for f in fs): return "**biografio verkita**"
-    return "komencita"
+    if stem in RELEASED: return "**biografio verkita**"
+    return "komencita" if os.path.isdir(os.path.join(G, "smelt", stem)) else "atendas"
+
+# THE PERSON'S OWN PROFILE (Miles, 2026-12-09; the editor): a card stem
+# shared by namesakes (kuhnl, lemaire, schmidt …) names the harvest's index of the surname, which has no facts of its own;
+# the card reads the person's own profile through CARD_BUCKET in tools/bingo-card.py (the caption's or the name's match,
+# the section's name slugged), read here as data, never imported
+def _card_bucket():
+    import ast
+    src = open(os.path.join(ROOT, "tools", "bingo-card.py"), encoding="utf-8").read()
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "CARD_BUCKET" for t in n.targets):
+            return ast.literal_eval(n.value)
+    return {}
+CARD_BUCKET = _card_bucket()
+
+def own_stem(stem, text):
+    for cap_rx, sec in CARD_BUCKET.get(stem, []):
+        if re.search(cap_rx, text or ""):
+            st = slug(sec.replace("\\", ""))
+            if os.path.exists(os.path.join(G, "profiles", st + ".md")): return st
+    return stem
 
 NOT_SMELTED = {"zamenhof"}   # on the list, no biography (the editor, 2026-10-29 13:0x; below)
 
@@ -93,12 +124,19 @@ def main():
     # lacked McKenzie (added to the Lingva Komitato list later) and kept three stems the smelt renamed, so the page counted
     # 33 biographies of the release's 37. The card is 1.0.0, aligned with the prosopography 0.1; its stem column still
     # has the old three, mapped here to the profile and smelt stems.
-    CARD, RENAMED = "1.0.0", {"morin": "anselmo-morin", "atanasov": "georgi-atanasov", "cederblad": "thisell"}
+    # THE CARD OF RELEASE 0.2 (Miles, 2026-12-09; the editor): v1.1.0, with its fourth and fifth
+    # parts (Nia Diligenta Kolegaro's eminentuloj, -ndk.csv; the period press's, -gazetaro.csv), named as the card names them
+    # four more card stems that are not the profile's (2026-12-09: the page showed them at 0 facts, Twombly's biography as
+    # waiting though release 0.2 carries it)
+    CARD, RENAMED = "1.2.0", {"morin": "anselmo-morin", "atanasov": "georgi-atanasov", "cederblad": "thisell",
+                              "twombley": "twombly", "de-wahl": "wahl", "sepulveda": "sepulveda-cuadra", "blumenthal": "belmont"}
     for f, part in ((f"bingo-card-v{CARD}.csv", "la albumo de Schuck"), (f"bingo-card-v{CARD}-supplement.csv", "la suplemento"),
-                    (f"bingo-card-v{CARD}-lk1905.csv", "la Lingva Komitato antaŭ 1909")):
+                    (f"bingo-card-v{CARD}-lk1905.csv", "la Lingva Komitato antaŭ 1909"),
+                    (f"bingo-card-v{CARD}-ndk.csv", "Nia Diligenta Kolegaro"),
+                    (f"bingo-card-v{CARD}-gazetaro.csv", "la tiama gazetaro")):
         for r in rows(os.path.join(G, "bingo-card", f)):
             st0 = (r.get("stem") or "").strip()
-            st = RENAMED.get(st0, st0)
+            st = own_stem(RENAMED.get(st0, st0), f"{r.get('caption') or ''} {r.get('full_name') or ''}")
             if not st or st in seen: continue
             seen.add(st)
             pr = profile(st)
@@ -120,8 +158,21 @@ def main():
     for r in reg:
         q = re.fullmatch(r"(.+?) \((.+)\)", r["name"].strip())
         if q: givens.setdefault(q.group(1), set()).add(q.group(2))
+    # an Idist's own profile (Miles, 2026-12-09): «LEMAIRE (Charles)» is charles-lemaire.md before lemaire-charles.md and
+    # before lemaire.md, the surname's index
+    # (also «DEL BARRIO (Andrés Bravo)» → bravo-del-barrio.md, «HARVEY (George Brinton McClellan)» → george-b-m-harvey.md;
+    # a surname's index, harvest-facts.py's «indekso de kunhavata familia nomo», is never the person's own)
+    def io_stem(name):
+        q = re.fullmatch(r"(.+?)(?: \((.+)\))?", name.strip())
+        sur, given = q.group(1), q.group(2)
+        gw = given.split() if given else []
+        cands = [slug(" ".join(gw[k:]) + " " + sur) for k in range(len(gw))]
+        if len(gw) > 1: cands.insert(1, slug(" ".join([gw[0]] + [w[0] for w in gw[1:]]) + " " + sur))
+        cands += [slug(name), slug(sur)]
+        own = [st for st in cands if profile(st) and not is_index(st)]
+        return own[0] if own else next((st for st in cands if profile(st)), slug(sur))
     def io_shown(name):
-        st = slug(name.split(" (")[0]) if not profile(slug(name)) else slug(name)
+        st = io_stem(name)
         if st in shown: return shown[st]
         q = re.fullmatch(r"(.+?)(?: \((.+)\))?", name.strip())
         sur, given = q.group(1), q.group(2)
@@ -136,7 +187,7 @@ def main():
         # Idists from io.wikipedia listed as provisional pre-1919 ones: Suprayan, Takata, Walesch, Gasper): counted, not listed
         if not j: undated += 1; continue
         if j.startswith("≤") and y and int(y.group(1)) > 1918: uncertain += 1
-        st = slug(r["name"].split(" (")[0]) if not profile(slug(r["name"])) else slug(r["name"])
+        st = io_stem(r["name"])
         pr = profile(st)
         # 🟩 an Esperantist before (the editor): the register's
         # movement or its Esperanto joining date, or the person on the Esperanto list

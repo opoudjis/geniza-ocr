@@ -166,6 +166,10 @@ PRESENCE_ONLY_NAMED = {
     "AE_1909_dec_22": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, Bitarkivo's AmerikaEsperantisto_1909_v06_n05_dec kept, equal or better by issue (ocr/runs/AE-COPIES-QUALITY-2026-12-01.tsv, ocr/runs/AE-COPIES-DROP-PLAN-2026-12-01.tsv; editor's ruling, 2026-12-01)",
     # and 20:4x approved to the look's drop candidate: 1908 Feb, its 10 pages all within Bitarkivo's 36 at good quality
     "AE_1908_feb_22": "a second copy withdrawn: Esperanto-USA's copy of this Amerika Esperantisto issue, its 10 pages all within Bitarkivo's AmerikaEsperantisto_1908_v03_n01_feb at good quality (ocr/runs/AE-LOOK-2026-12-01.md, ocr/runs/AE-LOOK-2026-12-01b.md; editor's ruling, 2026-12-01)",
+    # cupel 32 (2026-12-14 23:1x, the editor; rule 19(a)): Lublin filed the Lingva Komitato's 1938 yearbook as «UEA-Jarlibro-1938»;
+    # ocr-copy-align.py found no gap against the ANNO copy (signed): the three pages only Lublin's holds are covers, the one page
+    # read better by Lublin's OCR has a vision reading in the ANNO copy
+    "UEA-Jarlibro-1938": "a second copy withdrawn: Lublin's copy of the Jarlibro de la Lingva Komitato kaj de ĝia Akademio 1938 (filed as «UEA-Jarlibro-1938»), ANNO_e4f_19380005 kept, no gap of coverage or quality (ocr/runs/OCR-COPY-ALIGN-2026-12-14-lk-jarlibro-1938.md; the editor 2026-12-14 23:1x)",
 }
 RESIDUAL_LOST = {("oficiala_aldono_4a", 1): "«PARIS» lost, edge speckle"}
 # FALSE BI-SCRIPT MARKS: pages the Russian pass marked bi-script that carry NO Russian on the image. The mark is ignored
@@ -300,6 +304,46 @@ for _p in (50, 495):
 # (and the look itself: an internal record, 2026-09-29, not published). Omitted blank backs are NOT listed
 # (nothing lost, the editor's rule); whole missing issues are series-level gaps, recorded in the register, not here.
 NOT_IN_SCAN = {
+    # cupel36, the editor 2026-12-25 10:04; ocr/method/LACUNAE.tsv
+    "NormandaStelo_1914_n076_apr": "BitArkivo's scan of Normanda Stelo, April 1914: the last page (the back cover, unnumbered; advertisements and the printer's line in the year's other issues) not in the scan: 15 PDF pages (cupel 36 C6.4.1, sources/cupel-batch-36/gap-look/; no second copy looked for; the editor 2026-12-25: recorded as missing)",
+    "NormandaStelo_1914_n077_maj": "BitArkivo's scan of Normanda Stelo, May 1914: one page of Dr Panel's study of language history, its p. 3 by arithmetic, not in the scan: PDF 12 is the back of the study's title page, PDF 13 opens mid-word (cupel 36 C6.4.1, sources/cupel-batch-36/gap-look/; no second copy looked for; the editor 2026-12-25: recorded as missing)",
+    "NormandaStelo_1914_n078_jun": "BitArkivo's scan of Normanda Stelo, June 1914: p. 6 of Dr Panel's study of language history not in the scan: PDF 8 is its p. 5, PDF 9 its p. 7, opening mid-sentence (cupel 36 C6.4.1, sources/cupel-batch-36/gap-look/; no second copy looked for; the editor 2026-12-25: recorded as missing)",
+    "norvega-esperantisto-1914-v6-n3": "the National Library of Norway's copy of Norvega Esperantisto 1914, no. 3 (June 1914): printed p. 24, the last of the issue, not in the scan: PDF 1-7 are printed 17-23, and the library's own list has 7 pages (cupel 34a C6.4.1, ocr/method/LACUNAE.tsv; no second copy known; the editor 2026-12-24 03:36, on sources/cupel-batch-34/C10-PROPOSAL.md)",
+    "norvega-esperantisto-1914-v6-n4": "the National Library of Norway's copy of Norvega Esperantisto 1914, no. 4: printed pp. 25–28, the first half of the issue with its masthead, not in the scan: PDF 1-4 are printed 29-32, and the library's own list has 4 pages (cupel 34a C6.4.1, ocr/method/LACUNAE.tsv; no second copy known; the editor 2026-12-24 03:36, on sources/cupel-batch-34/C10-PROPOSAL.md)",
+    # cupel33a, the editor 2026-12-15 13:5x (Lublin's scan skipped whole openings; ANNO-plus e4c stops at
+    # 1951, the editor's look); ocr/method/LACUNAE.tsv, RULED; the four BLANK-LIKELY openings (1963, 1964) are NOT-LOST there, not here
+    "UEA-Jarlibro-1952-I": "Lublin's copy of UEA's Oficiala Jarlibro 1952, part I: printed pp. 100–101 (the Australian delegates (Melbourne) run on into the Austrian (p. 102 opens at «Villach» with no heading)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1955-I": "Lublin's copy of UEA's Oficiala Jarlibro 1955, part I: printed pp. 256–257 (the Swedish towns run on from «Fyrunga» (p. 255) to «Karlskrona» (p. 258)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1956-I": "Lublin's copy of UEA's Oficiala Jarlibro 1956, part I: printed pp. 26–27 (the life-members' list starts before p. 28 («Eberhard», mid-alphabet)); printed pp. 208–209 (Japan (p. 207 stops mid-entry in Tôkyô) runs on into Yugoslavia (p. 210 opens at «Kamnik» with no heading)); printed pp. 222–223 (the Netherlands run on from «Delft» (p. 221) to «Heemstede» (p. 224)); printed pp. 254–255 (Sweden runs on from «Limhamn» (p. 253) to «Nybro» (p. 256)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1957-I": "Lublin's copy of UEA's Oficiala Jarlibro 1957, part I: printed pp. 14–15 (the board's portrait pages: p. 16 carries on without a heading); printed pp. 28–29 (the national associations («Landaj Asocioj») run on across the gap under the running head); printed pp. 148–149 (Denmark (p. 147, «Sall») runs on into Finland (p. 150 mid-way through Helsinki)); printed pp. 196–197 (Germany runs on from «Velbert» (p. 195) to «Warng…» (p. 198) under the running head GERMANUJO); printed pp. 204–205 (Spain runs on from «Santander» (p. 203) to p. 206); printed pp. 334–335 (the book catalogue runs on from «Teatra Korbo» (p. 333) to «Scio» (p. 336)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1958-I": "Lublin's copy of UEA's Oficiala Jarlibro 1958, part I: printed pp. 144–145 (the Belgian delegates run on across the gap (p. 142 «Huy»; p. 143 an advertisement)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1959-I": "Lublin's copy of UEA's Oficiala Jarlibro 1959, part I: printed pp. 264–265 (Denmark runs on from «Lunderskov» (p. 263) toward Ethiopia) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1960-I": "Lublin's copy of UEA's Oficiala Jarlibro 1960, part I: printed pp. 104–105 («Nova Esperanto-Literaturo» runs on from L (p. 103) to the advertisements of p. 106); printed pp. 108–109 (the periodicals table: pp. 110–111 continue a table begun on the facing pages) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1961-I": "Lublin's copy of UEA's Oficiala Jarlibro 1961, part I: printed pp. 118–119 («Nova Esperanto-Literaturo» runs on to the foot of p. 117 with no closing mark (LOST, likely)); printed pp. 144–145 (the radio-stations list runs on from «Gvatemalo» (p. 143); p. 144 LOST, p. 145 UNCLEAR (the list may end on 144)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1962-I": "Lublin's copy of UEA's Oficiala Jarlibro 1962, part I: printed pp. 138–139 (the periodicals table runs on from «Hungara Vivo» (p. 137) to «Kanada…» (p. 140)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1963-I": "Lublin's copy of UEA's Oficiala Jarlibro 1963, part I: printed pp. 340–341 (Japan (p. 339, «Takaoka») runs on into Yugoslavia (p. 342 opens at «Celje» under JUGOSLAVIO)) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    "UEA-Jarlibro-1964-I": "Lublin's copy of UEA's Oficiala Jarlibro 1964, part I: printed pp. 510–511 (the original works run on from «Szathmári» (p. 509); p. 513 opens the translated works mid-list) not in the scan: whole openings skipped (cupel 33a C6.4.1, sources/cupel-batch-33a/gap-look/VERDICTS.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-15 13:5x)",
+    # cupel33b, the editor 2026-12-20 16:5x (as cupel33a's); ocr/method/LACUNAE.tsv, RULED; the three
+    # BLANK-LIKELY places (1960-II p. 108, 1961-II pp. 10–11, 1967-I pp. 442–443) are NOT-LOST there, not here
+    "UEA-Jarlibro-1951-II": "Lublin's copy of UEA's Oficiala Jarlibro 1951, part II: printed pp. 44–45 (the table of schools teaching Esperanto runs on across the gap) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1956-II": "Lublin's copy of UEA's Oficiala Jarlibro 1956, part II: printed pp. 36–37 (the report's «Eksteraj Rilatoj» begins on p. 36 by the contents; p. 38 opens mid-sentence) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1958-II": "Lublin's copy of UEA's Oficiala Jarlibro 1958, part II: printed pp. 160–161 (the cookery glossary's sauces begin on p. 160 by the contents («Saŭcoj»)) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1959-II": "Lublin's copy of UEA's Oficiala Jarlibro 1959, part II: printed pp. 22–23 (the contents name «C.E.D.» (p. 22) and «Specialaj Servoj de U.E.A.» (p. 23)); printed pp. 32–33 (inside the accounts («Financoj», pp. 30–40 by the contents)) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1960-II": "Lublin's copy of UEA's Oficiala Jarlibro 1960, part II: printed pp. 8–9 (the contents name «Ĝenerala Regularo (aldono)» (p. 8) and the fees of 1961); printed pp. 12–13 (the list of agents who take the fees runs to the foot of p. 11; p. 14 opens the Komitato) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1962-II": "Lublin's copy of UEA's Oficiala Jarlibro 1962, part II: printed pp. 28–29 (the accounts begin before p. 30, which opens mid-table) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1964-II": "Lublin's copy of UEA's Oficiala Jarlibro 1964, part II: printed pp. 62–63 (the report runs on: p. 61 stops mid-sentence) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    # 2026-12-24 (Miles): the row of 2026-12-20 named five openings only; the folios read page by page on the scan show many more
+    "UEA-Jarlibro-1965-I": "Lublin's copy of UEA's Oficiala Jarlibro 1965, part I: 220 printed pages of some 630 not in the scan, by the folios read: pp. 100–119, 130–133, 136–137, 140–143, 152–157, 160–163, 168–173, 176–177, 180–183, 188–189, 192–193, 200–203, 208–211, 214–215, 218–221, 224–227, 230–231, 244–245, 250–251, 260–261, 264–265, 276–277, 282–285, 288–289, 292–295, 302–303, 306–307, 312–313, 316–317, 324–325, 328–331, 342–343, 348–349, 352–353, 360–361, 370–371, 374–375, 382–385, 388–389, 404–405, 414–415, 420–421, 430–439, 444–449, 456–457, 464–465, 470–471, 478–479, 482–483, 490–491, 498–501, 504–505, 508–509, 512–515, 530–531, 534–537, 540–541, 544–547, 552–557, 560–561, 564–567, 570–573, 576–577, 582–583, 590–591, 594–595, 612–615, 620–621, 624–627; nine more empty frames at the end, their pages not known. No second copy: ANNO e4c stops at 1951; another is to be looked for (LACUNAE.tsv; the editor 2026-12-20 16:5x on the first five openings)",
+    "UEA-Jarlibro-1966-I": "Lublin's copy of UEA's Oficiala Jarlibro 1966, part I: printed pp. 64–65 (the table of fees runs on: p. 66 opens at «Japanujo»); printed pp. 72–73 (the institute's programme (p. 71) runs on; the libraries begin on p. 73 by the contents); printed pp. 128–129 (the contents name «Koresponda Servo Mondskala» on p. 128) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1967-I": "Lublin's copy of UEA's Oficiala Jarlibro 1967, part I: printed pp. 266–267 (the German delegates run on); printed pp. 450–451 (the book list opens here: p. 452 is already at the Bulgarian textbooks) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1967-II": "Lublin's copy of UEA's Oficiala Jarlibro 1967, part II: printed pp. 46–47 (the report runs on: p. 45 stops mid-sentence) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1968-I": "Lublin's copy of UEA's Oficiala Jarlibro 1968, part I: printed pp. 114–115 (the list of periodicals runs on from «Nuntempa Bulgario» to «Torĉo, La»); printed pp. 136–137 (the delegates run on from Australia to Pottschach in Austria); printed pp. 272–273 (the Spanish delegates run on from Reus to Tortosa); printed pp. 496–497 (the index of advertisers begins on p. 497 by the contents) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1969-I": "Lublin's copy of UEA's Oficiala Jarlibro 1969, part I: printed pp. 422–423 (the index of special delegates runs on from «Esperanto-instruado» to «Geologio») not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1970-I": "Lublin's copy of UEA's Oficiala Jarlibro 1970, part I: printed pp. 18–19 (the table of fees runs on: p. 20 opens at «Japanujo»); printed pp. 262–263 (the delegates run on from Italy to Kameoka in Japan) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1971-I": "Lublin's copy of UEA's Oficiala Jarlibro 1971, part I: printed pp. 220–221 (the delegates run on from Yugoslavia to Sidney in Canada) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1971-II": "Lublin's copy of UEA's Oficiala Jarlibro 1971, part II: printed pp. 8–9 (the list of the Komitato breaks off at «Støp-Bowitz» (p. 7)) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1972-I": "Lublin's copy of UEA's Oficiala Jarlibro 1972, part I: printed pp. 74–75 (the Bulgarian delegates begin here: p. 76 is already at Sofia) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
+    "UEA-Jarlibro-1974-II": "Lublin's copy of UEA's Oficiala Jarlibro 1974, part II: printed pp. 54–55 (the contents name «Konkluda rimarko» and «Specialaj kulturaj agadoj» on p. 54; p. 56 opens mid-sentence) not in the scan: whole openings skipped (cupel 33b C6.4.1, sources/cupel-batch-33b/gap-look/TEXT-LOOK.md; no second copy: ANNO e4c stops at 1951; the editor 2026-12-20 16:5x)",
     "ludovikito-ludovikologiaj-biografetoj-1987": "Ludovikito's Ludovikologiaj biografetoj (1987), the book's own printed pp. 270–321 not in the scan: PDF 274 is p. 269, PDF 275 is p. 322, the afterword («postparolo») following on p. 323; two belletristic reprints the editor left out on purpose at scanning, outside the corpus's scope (the editor, 2026-11-22, cupel27b: confirmed as his skip, to be recorded as left out; the reprinted documents' own folios not checked, any gaps in them Ludovikito's own)",
     # cupel28, the editor 2026-11-28 23:5x (left out on purpose; ocr/method/LACUNAE.tsv, RULED); entered at C12
     # 2026-11-29 (Miles), missed at the lacuna's ruling
@@ -451,6 +495,17 @@ ADS_EXCLUDED = {   # the editor ruled on 2026-10-02 11:1x that the 18 are unambi
     # 57 looked at that is trade advertising only (a Konstanz weekly's subscription, a Nürnberg bakery); Correspondenz 1889
     # PDF 4 and 16, judged MUNDANE-AD but carrying Volapük boxes, kept read; the editor 2026-12-04 00:5x
     ('Vpakaled_1886', 78),
+    # CU14 (2026-12-17 14:5x, the editor to the sort of the empties looks' 103 LOST pages no line named,
+    # ocr/runs/EMPTIES-LOST-LIVE-2026-12-17.tsv): the two the looks describe as advertisement pages: Amerika Esperantisto
+    # 1917 May PDF 11 (a faint page of advertisements: a Bible, sheet music, «Esperanto by Mail»), and UEA's Jarlibro
+    # 1949-I PDF 246 (a faint «Listo de Reklamoj», the advertisers' index; vision vr89 had read it blank)
+    ('AE_1917_maj_15', 11),
+    ('UEA-Jarlibro-1949-I', 246),
+    # cupel33b (sources/cupel-batch-33b/ADS-DISTINCT.tsv, --langs esperanto: 4 pages at 5, none at 6+; read by Miles, no
+    # blind look for one page): UEA's Jarlibro 1970-II PDF 64, a whole page of trade advertising (the Čatež spa, a roadside
+    # restaurant and the Sremič tourist hotel in Slovenia, a car sticker); the BELARTO notices (1961-II PDF 13, 1962-II
+    # PDF 15) and the firms of the address list (1962-II PDF 151) kept read; the editor 2026-12-21 15:4x
+    ('UEA-Jarlibro-1970-II', 64),
 }
 # A PART exception (approved by the editor, 2026-10-08 02:4x, on a proposal, an internal record, 2026-10-08, not published, (b)): a block
 # on a page that is not in the text, while the rest of the page is (cupel5: a hand-lettered advertisement among kept
@@ -469,6 +524,10 @@ BLOCK_NOT_READ = {
     ("ANNO_e7q_19090110", 12): "the top of the right column (the same torn leaf; printed page 142),",
     ("ANNO_e7q_19100101", 11): "the line ends of the right column (the leaf torn diagonally at its edge; printed page 7),",
     ("ANNO_e7q_19100101", 12): "the line starts of the left column (the same torn leaf; printed page 8),",
+    # cupel35, G5 2026-12-24: page judged LOST, the one loss this picture; put to the editor with the batch's
+    # lines and signed with them, 17:59 (approved); the issue itself is held and signed, EsperantoTriumfonta.1921.041
+    ("banet-fornalowa-antoni-grabowski", 90): "the small picture of a newspaper's front page (Esperanto Triumfonta, no. 41, "
+        "17 July 1921; printed page 89),",
 }
 # The bi-script items whose Esperanto side is admitted on name recall (the editor 2026-10-13 21:1x; the file's header
 # names the G5): one stem per line, «#» lines a comment.
@@ -547,7 +606,20 @@ def sort_verdicts():
         if not os.path.exists(key):
             continue
         k = {l.split("\t")[0]: (l.split("\t")[2], int(l.split("\t")[3])) for l in open(key, encoding="utf-8") if l.strip()}
-        for line in open(md, encoding="utf-8"):
+        lines = open(md, encoding="utf-8").read().splitlines()
+        # CU14 (2026-12-17): a sort filed with a «## Verdicts, normalised» section is read from that section ONLY: the
+        # verbatim return filed after it used to override it, the last row winning (cupel 26b, 2026-12-04, kept off
+        # only by quoting the return with «> »). A sort without that section is read whole, as before.
+        if any(re.match(r"^## Verdicts, normalised", l) for l in lines):
+            keep, on = [], False
+            for l in lines:
+                if l.startswith("## "):
+                    on = l.startswith("## Verdicts, normalised")
+                    continue
+                if on:
+                    keep.append(l)
+            lines = keep
+        for line in lines:
             # 3 OR 4 digits: sort 2026-09-29b numbers its pages to 1751, and a 3-digit match silently skipped 1000+
             m = re.match(r"\| (\d{3,4}) \| (NOTHING|MINOR|LOST|SCRIPT) \|(.*)", line)
             if m and m.group(1) in k:
@@ -560,6 +632,60 @@ def sort_verdicts():
     return v
 
 
+EMPTIES_STATS = collections.Counter()
+
+
+def empties_verdicts(sv):
+    """CU14 (2026-12-17): the LOST verdicts of each batch's empties look (C7c.5, `sources/cupel-batch-*/look-empties/`,
+    KEY.tsv and RETURN*.md), which no line read before: a page that look called LOST was named in no line. The look
+    runs before C7c.6's re-reads and before vision, so a verdict is used ONLY where it still describes the page: no
+    G1 sort verdict for the page (the sort is later and wins), no vision reading on disk (`page-NNNN.vision.txt`),
+    and the page's text the same as the text the look saw beside the image (`NNN.txt`, whitespace aside). LOST only:
+    the look's MINOR and NOTHING are not read. Counts in EMPTIES_STATS for the console."""
+    out = {}
+    norm = lambda t: re.sub(r"\s+", " ", t).strip()
+    for d in sorted(glob.glob(os.path.join(GENIZA, "sources", "cupel-batch-*", "look-empties"))):
+        key = os.path.join(d, "KEY.tsv")
+        if not os.path.exists(key):
+            continue
+        k = {}
+        for l in open(key, encoding="utf-8"):
+            c = l.rstrip("\n").split("\t")
+            if len(c) >= 3 and c[2].isdigit():
+                k[c[0]] = (c[1], int(c[2]))
+        v = {}
+        for f in sorted(glob.glob(os.path.join(d, "RETURN*.md"))):
+            for line in open(f, encoding="utf-8"):
+                m = re.match(r"\| ?(\d{3,4}) ?\| ?(NOTHING|MINOR|LOST|SCRIPT) ?\|", line)
+                if m and m.group(1) in k:
+                    v[m.group(1)] = m.group(2)
+        for n, verdict in v.items():
+            if verdict != "LOST":
+                continue
+            c, p = k[n]
+            pd = os.path.join(ROOT, c)
+            if not os.path.isdir(pd):
+                EMPTIES_STATS["item not in the corpus"] += 1; continue
+            if (c, p) in sv:
+                EMPTIES_STATS["a G1 sort verdict wins"] += 1; continue
+            if (c, p) in ADS_EXCLUDED:
+                EMPTIES_STATS["an advertisement page, excluded by the ruling"] += 1; continue
+            # a page marked a set-off or a blank (ocr-setoff-check.py mark, on the editor's ruling) carries no print of its
+            # own: the look's readers read show-through as «faint but upright» print (2026-12-17: the Bibliografio de
+            # Esperanto 1912's 86 even pages and the Manuel 1908's 4, marked set-offs 2026-11-22, cupel 27a, counted live here)
+            if any(os.path.exists(os.path.join(pd, f"page-{p:04d}.{x}")) for x in ("setoff", "blank")):
+                EMPTIES_STATS["a set-off or blank page (marked)"] += 1; continue
+            if os.path.exists(os.path.join(pd, f"page-{p:04d}.vision.txt")):
+                EMPTIES_STATS["read by vision since"] += 1; continue
+            lt, cur = os.path.join(d, n + ".txt"), os.path.join(pd, f"page-{p:04d}.txt")
+            if not (os.path.exists(lt) and os.path.exists(cur)) or \
+                    norm(open(lt, encoding="utf-8", errors="ignore").read()) != norm(open(cur, encoding="utf-8", errors="ignore").read()):
+                EMPTIES_STATS["text changed since the look"] += 1; continue
+            out[(c, p)] = "LOST"
+            EMPTIES_STATS["USED"] += 1
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--gate", required=True); ap.add_argument("--g1", required=True); ap.add_argument("--out", required=True)
@@ -567,6 +693,9 @@ def main():
     ap.add_argument("--lift", action="append", default=[], help="build as if the editor's named PRESENCE ONLY ruling for this item "
                     "were lifted: for a TEST ledger only (an item held out until a re-read is sampled again, e.g. Internacia Scienca "
                     "Revuo 1904 after the gutter cut, 2026-10-27); the header says so; never the CURRENT ledger")
+    ap.add_argument("--empties-lost", action="store_true", help="CU14: let the empties look's still-valid LOST verdicts "
+                    "count as LOST pages (default: listed on the console only, until the editor rules on the 4 listed "
+                    "2026-12-17, ocr/method/BUILD-DEBT-REVIEW-2026-12-17.md)")
     a = ap.parse_args()
     gate = {r["corpus"]: r for r in json.load(open(a.gate))}
     g1 = {r["corpus"]: r for r in json.load(open(a.g1))}
@@ -574,6 +703,14 @@ def main():
     notc = {l.split("\t")[0] for l in open(os.path.join(GENIZA, "OCR-NOT-CORPUS.tsv"), encoding="utf-8")
             if l.strip() and not l.startswith("#") and not l.startswith("corpus\t")}
     sv = sort_verdicts()
+    ev = empties_verdicts(sv)
+    print("the empties look's LOST verdicts (CU14):", dict(EMPTIES_STATS),
+          "APPLIED" if a.empties_lost else "REPORTED ONLY (--empties-lost applies them)")
+    if a.empties_lost:
+        sv.update(ev)
+    else:
+        for (c, p) in sorted(ev):
+            print(f"  empties look LOST, in no line: {c} PDF {p}")
     g1_input = {os.path.splitext(os.path.basename(l.strip()))[0] for l in open(a.pdfs) if l.strip()}
     src = {os.path.splitext(os.path.basename(l.strip()))[0]: l.strip() for l in open(a.pdfs) if l.strip()}
     rows, cnt, pg = [], collections.Counter(), collections.Counter()

@@ -1,6 +1,6 @@
 # Runbook: publishing the prosopography
 
-*Published in `geniza-ocr` release v1.9 from the project's working file as it stood on 8 December 2026. This undated file is always a copy of the newest dated one beside it; the earlier dated files are kept unchanged. The editor's rulings are given as dated paraphrases, not in his words. The board, the QUEUE, the handovers and the other files it names that are not in this repository are the project's internal records, not published. Commands and paths are given as they were run.*
+*Published in `geniza-ocr` release v1.10 from the project's working file as it stood on 25 December 2026. This undated file is always a copy of the newest dated one beside it; the earlier dated files are kept unchanged. The editor's rulings are given as dated paraphrases, not as quotations. The board, the QUEUE, the handovers and the other files it names that are not in this repository are the project's internal records, not published. Commands and paths are given as they were run. `genizo-dl-push.py` works only with the project's own website and is not part of this repository.*
 
 *Written 2026-11-10 by Ezri, at the editor's request; streamlined 2026-11-20 (how its rules came about: the dowse's failure record, `DOWSE-FAILURE-RECORD-2026-11-04.md`, row F6). Steps 2, 4 and 5 and the record of the sources' stages are built; the «Not built yet» lines say what is not. The editor's rulings are given in paraphrase; his words are in the QUEUE and QUEUE-DONE.md.*
 
@@ -108,7 +108,7 @@ Every ID carries the person and the smelt, since a line number belongs to one fr
 ### sources.csv, one row a siglum the facts cite
 
 - **siglum**: the short code.
-- **entry**: its full entry, from `profiles/SIGLA.tsv` and the item table.
+- **entry**: its full entry as the sigla page prints it, from `profiles/SIGLA-EO.tsv`; a family's member (`GZ-LKM`, `UEADok4.1`, `UnivKong4ald`) takes its head siglum's. (Until 2026-12-25 it came from `SIGLA.tsv`'s working column, notes and all: releases 0.1 and 0.2.) **Check:** the tool prints the sigla without an entry and those whose entry holds a working note; both lists empty.
 - **in_copyright**: as step 4 settles it.
 
 **The command:** `tools/prosopography-release.py tables <tag> <version> [--skip STEM ...] [--replace]`, to `geniza/prosopografio-eldono/<version>/` (facts.csv, groups.csv, episodes.csv, sources.csv). The release's notes, in Esperanto, beside them (`NOTOJ.md`).
@@ -124,7 +124,7 @@ The other tables are wanted, after the machine tables (the editor, 2026-11-10):
 
 sources.csv is made with the machine tables (step 2).
 
-*Not built yet:* people.csv, names.csv, offices.csv, relations.csv, works.csv (undeferred  2026-12-08 by the editor; Miles builds them).
+*Built 2026-12-09 by Ezri* (undeferred 2026-12-08 by the editor; handed from Miles to Ezri by the editor the same night): `tools/prosopography-registers.py tables TAG VERSION`, described at its head. Birth and death take the card's year, and the date and place where the person's own lines agree. Relations come only from the fact kinds meeting, conflict, agreement, influence and relationship, and only where the other person has a profile. First cut for release 0.2, from the harvest of 2026-12-09 00:03–00:15: people 64, names 295, offices 1,474, relations 8,924, works 3,487.
 
 ## 4. The anchors of works in copyright
 
@@ -137,6 +137,8 @@ An anchor from a work still in copyright is not published (the editor, 2026-11-1
 - An `ask` is for the editor; his ruling goes into `COPYRIGHT.tsv`.
 
 **Check:** no facts.csv row has an anchor unless `COPYRIGHT.tsv` gives its siglum `no`, or, where it has no row for the siglum, the line's year is 1930 or earlier.
+
+*Mended 2026-12-09 (Miles; this check failed on release 0.2):* the tool found the year by matching four digits anywhere (Find a Grave's memorial number «261527620» gave 1527) and took the first year of the siglum's entry (the *Ora Libro*'s «1887–1937» gave 1887, Buček's modern *Superkatalogo* its first volume's 1887), so 545 anchors of later or modern works were in facts.csv. Now a year is a whole number; the entry, the last resort, gives its latest year, read up to its first «;» where that part has a year, with download paths and full dates taken out (the cautious side: a wrong «ask» withholds an anchor, a wrong «no» publishes one); and a volume the item table leaves undated gets its year in the tool's `ITEM_YEAR`, measured from the volume's own text (*Progreso* 8, 10, 12, 14 and 16: 1931, 1933, 1935, 1937, 1946). The tool prints the sigla whose lines took their year from the entry alone: a periodical among them wants its issues' years. Release 0.1's few such anchors stay (the editor, 2026-12-09: too few to matter). Wikimedia Commons stays free (the editor: Commons asserts no copyright).
 
 ## 5. The PDFs
 
@@ -151,7 +153,7 @@ The gists of all the persons are bound into one PDF, each full biography is a PD
 - **The cover** is page 1, unnumbered, so each printed page number is the PDF's own, as in the bingo card's book.
 - **The earlier marks of eminence in the information box** (the editor's request, 2026-11-17): a row «Antaŭaj signoj de eminenteco», a mark for each of four earlier lists, ✓ where the person is in it and × where not, since absence says something too: an article of the person's own in the Esperanto Wikipedia, an entry of their own in the *Enciklopedio de Esperanto* (1933), a biography in *Nia diligenta kolegaro* (Korĵenkov and Gorecka, 2018), a year in Alcalde's «La esperantisto de la jaro (1887–1997)» (2017), the year given. The marks come from the newest `bingo-card/EMINENTECO-<tag>.tsv`, made by `tools/eminenteco.py <tag>`, which writes its doubtful matches to `EMINENTECO-REVIEW-<tag>.md`; they are rerun whenever a person joins the card. The Wikipedia mark is read from the dump of 2026-10-01, from before the prosopography was published, so it is an independent witness; once articles draw on the prosopography, the mark is withdrawn when the editor so rules, and it is never refreshed from a later dump without his word. The book has no face with ✗, so the box prints the cross as «×».
 
-**The commands:** `tools/prosopography-pdf.py gists <tag> --version <V>` and `… bio <tag> --all --version <V>` (or named stems), to `geniza/prosopografio-pdf/`: `prosopografio-v<V>-skizaj-biografioj.pdf` and `prosopografio-v<V>-biografio-<stem>.pdf`.
+**The commands:** `tools/prosopography-pdf.py gists <tag> --version <V>` and `… bio <tag> --all --version <V>` (or named stems), to `geniza/prosopografio-pdf/`: `prosopografio-v<V>-skizaj-biografioj.pdf` and `prosopografio-v<V>-biografio-<stem>.pdf`. Run them with `python3.14`: the plain `python3` has no pypdf and stops at the import (Miles, 2026-12-09 20:0x).
 
 **Check:** each PDF opens; the page count is above zero; every person in the release has a chapter and a biography.
 
@@ -162,11 +164,15 @@ The gists of all the persons are bound into one PDF, each full biography is a PD
 - Every picture a gist names is present.
 - The copyright check of step 4 passes.
 - Step 5's PDF check passes.
+- The notes check passes (`tools/smelt-notes-check.py ‹tag›`, built 2026-12-09 after Twombly's empty notes reached 0.2's PDF): no empty note, no mark without its note.
 - The release's notes record the smelt tag, the persons, the counts of each table and the date.
 
 ## 7. Where the release goes, and its version
 
 - **The files:** the website's downloads (the editor, 2026-11-10), on the prosopography page (step 8). Each file is a row of `published/genizo/DOWNLOADS.tsv` (its path under `elsxutoj/`, `prosopografio/<version>/…`; its source in the repo; a line of Esperanto describing it), and `published/genizo/genizo-dl-push.py` sends up the changed files (`--dry` first; the upload on the editor's word).
+- **The rows are made by a tool** (built 2026-12-25, Miles, for release 0.3's 162 biographies): `python3 tools/release-downloads.py <version> --card <X.Y.Z> --tag <tag> [--write]`. It counts the tables, names each biography by its gist view's title, and refuses while a table, the notes or the card is lacking, while the tables and the PDFs hold different people, or while any PDF links to a shadow library. A table over 20 MB goes up compressed, as `.csv.zip`; that file is committed, not the `.csv` (GitHub refuses a file over 100 MB; 0.3's facts.csv has 146).
+- **A person written again under a later tag** falls out of the tables or loses their episodes there, since the tables take one tag. Where the frozen profile is the same under both, the later S3-INPUT, S3-COMPRESSED, S3-RETURN, WORKS-LIST and WORKS-RETURN are copied under the release's tag first (Davidov, 0.3).
+- **The authority registers** (built 2026-12-09, Miles; the editor approved publishing them, with a mechanical scrub): `python3 tools/register-publish-copy.py --out geniza/registroj-publikaj/<date>` writes the published copies of the fourteen registers the page «Registroj» describes (the names register, the roster and its Wikidata table, the scope register, the Ido names, the gazetteer and its forms, the calendar, the sigla and their two companions, the item table and keys, the works register). Every quotation after «the editor» to the end of its clause is taken out, the attribution and date kept (the rulings are in the runbooks, paraphrased); it prints what it took and checks that a second pass finds nothing; the columns are unchanged. First run: 8,668 quotations, most in the scope register (3,990), the names register (2,050), the item table (1,705) and the sigla (886). Their `DOWNLOADS.tsv` rows sit under `prosopografio/helpregistroj/`, their sources the dated copies: a new run means a new dated folder and the rows' sources moved to it. `genizo-dl-push.py --only PREFIX` sends only the rows under PREFIX, its index pages showing those and the files already up (built the same night, so the registers could go up before release 0.2's remade PDFs).
 - **The title** (the editor, 2026-11-11): «Prosopografio (personmenciaro) de pioniraj esperantistoj, de la projekto La Genizo de Esperanto»; the running header and footer use the short form «Prosopografio de pioniraj esperantistoj». The pioneer Idists will be a separate publication, «Prosopografio (personmenciaro) de pioniraj idistoj».
 - **The version:** the first release is the prosopography 0.1 (the editor, 2026-11-10). The bingo card's version says which version of the prosopography it is aligned to: card 1.0.0 to prosopography 0.1.
 - **The bingo card is part of the prosopography** (the editor, 2026-11-13): every release includes it. The card is rebuilt and aligned to the release, its PDF and tables go into the release's downloads beside the gists and the biographies, and no card version is published apart from a release.
@@ -181,6 +187,6 @@ A release also updates the website (the editor, 2026-11-10).
 
    Each page's date line is today's, and nothing outside the marks moves.
 2. Put the release's downloads on the prosopography page (step 7): the CSV files, the gists' PDF, the biographies' PDFs, and the bingo card's PDF. The card is not part of `tools/prosopography-release.py`: its build (`tools/bingo-book.py`) and its `DOWNLOADS.tsv` row are done by hand at each release.
-3. Push the pages by the WordPress publishing reference (`~/.claude/memory/reference_wordpress_publishing.md`) and `carney/PUBLISHING_LEARNINGS.md`; ask the editor before the batch push (the site's firewall).
+3. Push the pages by the WordPress publishing reference (a note kept in the project's memory) and `carney/PUBLISHING_LEARNINGS.md`; ask the editor before the batch push (the site's firewall).
 
 *Built 2026-12-08 (Miles):* step 2's download list on the page, `python3 tools/prosopografio-elsxutoj.py <version> --date <YYYY-MM-DD> [--dry-run]`, from the version's rows of `DOWNLOADS.tsv` (so those rows come first), between the marks «<!-- ELSXUTOJ <version>: … -->» and «<!-- /ELSXUTOJ <version> -->», which are put by hand for a new version, the newest first. Version 0.1's list is now generated (two changes from the hand list: the card's line indented, de Beaufront after Beauchemin).

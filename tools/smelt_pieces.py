@@ -75,11 +75,20 @@ def add(b, ret):
 # bill rose 24%; the editor): the pieces written as the work goes, a few minutes' thought each.
 # The first piece a single section (the warm test, 2026-10-30 15:5x: ruled by the editor still took 376 seconds
 # and one rewrite of 234,789; the editor), and in every brief, by add()
-WARM = ("\n**Skribu la pecojn dum vi laboras, ne post longa planado** (la provo ĉe Devjatnin, 2026-10-30: verkanto, kiu "
-        "pensis 12 minutojn antaŭ sia unua peco, pagis sian tutan legadon duoble, ĉar la kaŝmemoro vivas nur 5 minutojn): "
-        "legu ĉiujn dosierojn, poste pripensu **nur la unuan sekcion** kaj skribu ĝin, kaj nur ĝin, kiel la unuan pecon, "
-        "ene de kelkaj minutoj; poste la sekvajn. Inter du pecoj neniam pensu pli ol kelkajn minutojn. La planon de la tuto "
-        "vi ne bezonas fini antaŭ la unua peco: la ordon kaj la sekciojn donas la briefo.\n")
+# THE FIRST PIECE SHORT (2026-12-22 14:1x; the giants' Block 1: 9 to 11 readers of 12 still spent about 40k output
+# tokens before their first piece, outlived the cache and rewrote 110-170k of context, about a third of a launch;
+# the editor 14:06): the first piece about 10 episodes, written within two or three minutes, the whole not planned.
+WARM_OLD = ("\n**Skribu la pecojn dum vi laboras, ne post longa planado** (la provo ĉe Devjatnin, 2026-10-30: verkanto, kiu "
+            "pensis 12 minutojn antaŭ sia unua peco, pagis sian tutan legadon duoble, ĉar la kaŝmemoro vivas nur 5 minutojn): "
+            "legu ĉiujn dosierojn, poste pripensu **nur la unuan sekcion** kaj skribu ĝin, kaj nur ĝin, kiel la unuan pecon, "
+            "ene de kelkaj minutoj; poste la sekvajn. Inter du pecoj neniam pensu pli ol kelkajn minutojn. La planon de la tuto "
+            "vi ne bezonas fini antaŭ la unua peco: la ordon kaj la sekciojn donas la briefo.\n")
+WARM = ("\n**Skribu la unuan pecon frue kaj mallonge, ne post longa planado** (la provo ĉe Devjatnin, 2026-10-30, kaj la "
+        "gigantoj, 2026-12-22: legilo, kiu pensis pli ol 5 minutojn antaŭ sia unua peco, pagis sian tutan legadon duoble, ĉar "
+        "la kaŝmemoro vivas nur 5 minutojn): legu ĉiujn dosierojn, poste **ne planu la tuton**: pripensu nur la unuajn "
+        "ĉirkaŭ 10 epizodojn (aŭ la unuan sekcion, se ĝi estas pli mallonga) kaj skribu ilin tuj kiel la unuan pecon, ene "
+        "de du aŭ tri minutoj; poste la sekvajn pecojn. Inter du pecoj neniam pensu pli ol kelkajn minutojn. La ordon kaj "
+        "la sekciojn donas la briefo; planon de la tuto vi ne bezonas.\n")
 
 def copy(brief, new_brief, new_ret, warm=False):
     """A brief told to write in pieces, copied with its pieces renamed for another return (a test beside the run)."""

@@ -145,27 +145,58 @@ def main():
     def hand_entered(src):
         d = os.path.join(D, src)
         return not (os.path.isdir(d) and any(re.match(r"facts-return-.+\.md$", n) for n in os.listdir(d)))
-    keep = {r[0] for r in rows if (new_style(r[6]) or (not r[8] and hand_entered(r[0]))) and r[0] not in redo}
+    # THE STAGES (the editor, 2026-11-11;
+    # ruled that the page must also list the items with no stage yet and those at the cupel stage, but in tables of their own, the editor asked for the tables to be divided by the stage each item has now reached): from
+    # dowse/ETAPOJ.tsv (tools/source-stages.py snapshot, one per release); without it, the page as before
+    import importlib.util
+    _sp = importlib.util.spec_from_file_location("source_stages", os.path.join(ROOT, "tools", "source-stages.py"))
+    SS = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(SS)
+    hist, hunit = SS.history()
+    staged = bool(hist)
+    # EVERYTHING READ AND MERGED IS COUNTED (Miles, 2026-12-25; the editor,
+    # approved): the rule above left out 22 sources without a dedupe step or read before 18 October. They are the
+    # yearbooks, address books and bibliographies read by a tool, and books and journals read whole with an accuracy check, 19 of
+    # them in release 0.3. With the stages on file only what is in dowse/REDOWSE-SCHEDULED.tsv stays out
+    keep = {r[0] for r in rows if (staged or new_style(r[6]) or (not r[8] and hand_entered(r[0]))) and r[0] not in redo}
     def siglum_of(key):
         for rx, row, _ in sigla.load():
             if rx.search(key): return row["siglum"] if row.get("status") == "signed" else None
         return None
+    # A TEXT'S SIGLUM BY THE STAGES' OWN RULE (the same day): SS.unit_of tries the item's key, its name and the name without
+    # «.numbered». By the key alone the page dropped, without a word, 2,501 ¶-numbered copies (their key stands on the plain
+    # text) and every work whose match is written for the file's name (Lest2018, Priv1949): some 9M words
+    _signed = {row["siglum"] for _, row, _ in sigla.load() if row.get("status") == "signed"}
+    _tr = SS.table()
+    def item_siglum(it):
+        u = SS.unit_of(it, _tr)
+        return u if u in _signed else None
     agg = {}
     for it, key, src, _h in items:
         if src not in keep: continue
-        s = siglum_of(key) if key else None
-        if not s: continue
-        a = agg.setdefault(s, {"items": set(), "years": [], "lines": 0, "srcs": set()})
+        s = item_siglum(it)
+        if not s: continue   # (a text without a siglum: the row «aliaj fontoj sen siglo», below)
+        a = agg.setdefault(s, {"items": set(), "years": [], "lines": 0, "srcs": set(), "by_item": collections.Counter()})
         a["items"].add(it); a["srcs"].add(src)
         y = re.search(r"(1[6-9]\d\d|20\d\d)", table.get(it, {}).get("year") or "")
         if y: a["years"].append(int(y.group(1)))
-    for src in keep:   # the fact lines, each by its own locator's siglum
+    _bykey = {(r.get("key") or "").strip(): it for it, r in table.items() if (r.get("key") or "").strip()}
+    _stage = {it: l[-1][1] for it, l in hist.items() if l}
+    nosig = collections.Counter()   # the fact lines of the texts without a siglum, by text
+    def line_item(k):
+        """the text a locator's key names: a key «….numbered», or one whose ¶-numbered copy is the one read, the numbered text"""
+        it = _bykey.get(k) or _bykey.get(k[:-len(".numbered")] if k.endswith(".numbered") else k)
+        n_ = it + ".numbered" if it else None
+        if n_ and n_ in _stage and SS.ORDER.index(_stage[n_]) >= SS.ORDER.index(_stage.get(it, "blank")): return n_
+        return it
+    for src in keep:   # the fact lines, each by its own locator's siglum (and its item, for the sinter count below)
         fp = os.path.join(G, "profiles", "by-source", f"{src}-dowse.md")
         for l in open(fp, encoding="utf-8"):
             if not l.startswith("- $$$"): continue
             m = re.search(r" · ([A-Za-z0-9._-]+), (?:PDF \d|¶ ?\d|l\. ?\d)", l)
-            s = siglum_of(m.group(1)) if m else None
-            if s in agg: agg[s]["lines"] += 1
+            li = line_item(m.group(1)) if m else None
+            s = (item_siglum(li) if li else siglum_of(m.group(1))) if m else None
+            if s in agg: agg[s]["lines"] += 1; agg[s]["by_item"][li] += 1
+            elif li and not s: nosig[li] += 1
     yrs = lambda ys: "—" if not ys else (str(min(ys)) if min(ys) == max(ys) else f"{min(ys)}–{max(ys)}")
     # A MONOGRAPH'S YEAR OF PUBLICATION (Miles, 2026-11-11; the editor: the «Jaroj» column of Legitaj fontoj never
     # empty for a monograph, since it gives the year of publication): where the item table gives no year, the year its signed
@@ -184,19 +215,11 @@ def main():
     BEGIN, END = "<!-- LIST BEGIN: written by tools/dowse-done.py after every harvest; edit above or below, not here -->", "<!-- LIST END -->"
     INTRO = ["# Legitaj fontoj", "", "_Kiuj fontoj estas jam legitaj por la prosopografio._", "",
              "La legiloj legis ĉiun paĝon de la jenaj fontoj kaj skribis ĉiun fakton, kiun ili donas pri la personoj de la amplekso "
-             "(la esperantistoj aliĝintaj antaŭ 1908, la idistoj aliĝintaj antaŭ 1931; la biografioj traktas la idistojn "
+             "(la esperantistoj aliĝintaj ĝis 1908 inkluzive, la idistoj aliĝintaj antaŭ 1931; la biografioj traktas la idistojn "
              "aliĝintajn antaŭ 1919). Fonto ne en ĉi tiu listo ankoraŭ ne estas legita: kion ĝi diras, ankoraŭ mankas en la "
              "profiloj. La sigloj: `siglaro.md`.", ""]
-    # THE STAGES (the editor, 2026-11-11;
-    # the blank and cupel sources listed too, each stage in a table of its own, by each source's current stage): from
-    # dowse/ETAPOJ.tsv (tools/source-stages.py snapshot, one per release); without it, the page as before
-    import importlib.util
-    _sp = importlib.util.spec_from_file_location("source_stages", os.path.join(ROOT, "tools", "source-stages.py"))
-    SS = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(SS)
-    hist, hunit = SS.history()
-    staged = bool(hist)
-    # THE SINTER TABLE HOLDS ONLY WHAT HAS REACHED SINTER (Miles, 2026-11-11; the editor: Blan1999 listed among the sinter
-    # sources while at the cupel stage; the fix approved): a facts file appears as soon as a harvest chain assembles a source,
+    # THE SINTER TABLE HOLDS ONLY WHAT HAS REACHED SINTER (Miles, 2026-11-11; the editor: asked why Blan1999 was
+    # listed among the sinter sources when it was still at the cupel stage, then approved): a facts file appears as soon as a harvest chain assembles a source,
     # before its harvest, so a source whose every item has a stage and none is at sinter goes to its own stage's table below,
     # not here; the word count follows
     if staged:
@@ -204,19 +227,78 @@ def main():
         # A RUN IN TWO TABLES (the editor 2026-11-18 13:0x, to:
         # showed annoyance and asked that such items be counted under both headings, marked as partial in both tables): a run whose items stand at more than one stage
         # now is listed, and counted, in each of its stages' tables, its Etapo marked «(parte)» in each
+        # A SECOND COPY DOES NOT SPLIT A RUN (Miles, 2026-12-09; the editor: ruled that a source is marked as partial
+        # only when its run is split between phases): an item whose COPIES «same_text» group (tools/ocr-dowse.py, read as a literal, not run) holds a
+        # copy further on is the same text already read: it neither marks its run «(parte)» nor is listed below sinter
+        import ast
+        _src = open(os.path.join(ROOT, "tools", "ocr-dowse.py"), encoding="utf-8").read()
+        _cop = next(ast.literal_eval(n.value) for n in ast.parse(_src).body
+                    if isinstance(n, ast.Assign) and any(getattr(t, "id", "") == "COPIES" for t in n.targets))
+        _O = SS.ORDER.index
+        _second = {i for e in _cop for g in e.get("same_text", []) for i in g
+                   if i in _now and any(_O(_now.get(j, "blank")) > _O(_now[i]) for j in g if j != i)}
+        # A TEXT AND ITS ¶-NUMBERED COPY ARE ONE TEXT (Miles, 2026-12-09; the editor: questioned why Cosmogl was shown
+        # as at the cupel stage only, when it had been dowsed): the readers read «‹item›.numbered» (sources/ocr-work/), so its plain text «‹item›» stayed at cupel and
+        # the run showed in the cupel table as well (1,406 pairs: KorĵSez 390, Cosmogl 227, EoWikip 130 …); of a pair the
+        # copy not further on is left out, the plain one where they stand level
+        for i in list(_now):
+            if i.endswith(".numbered") and i[:-len(".numbered")] in _now:
+                b = i[:-len(".numbered")]
+                _second.add(b if _O(_now[b]) <= _O(_now[i]) else i)
+        # A TEXT THAT WAITS FOR NO READER IS NOT «ANKORAŬ NE LEGITA» (Miles, 2026-12-25; the editor: pointed out that
+        # some texts had been left out deliberately and that those should not be counted): dowse/NOT-TO-READ.tsv's second copies, texts left out on purpose and texts
+        # that are not corpus, while they still stand at cupel by the snapshots, are neither listed nor counted
+        _second |= {i for i, v in SS.not_to_read().items() if v in SS.UNCOUNTED and _now.get(i) == "cupel"}
         _ustages = collections.defaultdict(set)
-        _tr = SS.table()
-        for it, s_ in _now.items(): _ustages[SS.unit_of(it, _tr)].add(s_)
+        for it, s_ in _now.items():
+            if it not in _second: _ustages[SS.unit_of(it, _tr)].add(s_)
         part = lambda u: " (parte)" if len(_ustages.get(u, ())) > 1 else ""
         for s in [s for s, a in agg.items() if all(it in _now for it in a["items"]) and not any(_now[it] == "sinter" for it in a["items"])]:
             del agg[s]
         _live = {src for a in agg.values() for src in a["srcs"]}
         keep = {k for k in keep if k in _live}
+        # THE SINTER TABLE COUNTS ITS SINTER ITEMS, EACH ONCE (Miles, 2026-12-09; the editor: had understood the
+        # current bibliographies to rest on 58 million words at the sinter phase, asked why 77 million were now
+        # reported, and suspected double counting, then approved): the heading summed each facts file's reading list, so a run's items still below sinter
+        # (counted again in their own tables) and an item read by more than one source (the Enciklopedio three times) were
+        # counted twice or more. Now a row's eroj and faktoj, and the heading's eroj, vortoj and faktoj, are those of its items
+        # at sinter now (an item with no stage recorded counts), each item once; a fact line whose locator names no item counts
+        # (a reading list's name that is neither in the item table nor a text file's exact name is the same text under another
+        # name, «uea-jarlibro-1920» for UEA-Jarlibro-1920: not counted a second time; the disk itself ignores capitals)
+        _files = {f[:-4] for sub in ("ocr-preferred", "born-digital-text", "ocr-work") for f in os.listdir(os.path.join(G, "sources", sub)) if f.endswith(".txt")}
+        _at = lambda i: (_now[i] == "sinter" if i in _now else i in table or i in _files) and i not in _second
+        # AND EVERY TEXT AT SINTER HAS A ROW (Miles, 2026-12-25): one that no source's reading list names (read by a tool or by
+        # hand, dowse/NOT-TO-READ.tsv) joins its siglum's row; those without a siglum stand together in one row a kind,
+        # «aliaj fontoj sen siglo», as in the tables below sinter
+        smin = collections.defaultdict(list)
+        _named = {i for a in agg.values() for i in a["items"]}
+        for i in sorted(({i for i, _k, src, _h in items if src not in redo} |{i for i, s_ in _now.items() if s_ == "sinter"}) - _named):
+            if not _at(i): continue
+            s = item_siglum(i)
+            if not s:   # (only one whose stage is on file: a new text not yet in a snapshot waits for the next one)
+                if i in _now: smin[(table.get(i, {}).get("kind") or "").strip()].append(i)
+                continue
+            a = agg.setdefault(s, {"items": set(), "years": [], "lines": 0, "srcs": set(), "by_item": collections.Counter()})
+            a["items"].add(i)
+            y = re.search(r"(1[6-9]\d\d|20\d\d)", table.get(i, {}).get("year") or "")
+            if y: a["years"].append(int(y.group(1)))
+        for a in agg.values():
+            a["sitems"] = {i for i in a["items"] if _at(i)}
+            a["slines"] = sum(c for i, c in a["by_item"].items() if i is None or _at(i))
+        _sw = {}
+        _smin = [i for v in smin.values() for i in v]
+        _nmin = len({SS.unit_of(i, _tr) for i in _smin})
+        for i in {i for a in agg.values() for i in a["sitems"]} | set(_smin):
+            p = next((x for x in (os.path.join(G, "sources", sub, i + ".txt") for sub in ("ocr-preferred", "born-digital-text", "ocr-work")) if os.path.exists(x)), "")
+            _sw[i] = len(open(p, encoding="utf-8", errors="replace").read().split()) if p else 0
     P = [BEGIN, "",
          (("## Etapo sinter: legitaj kaj kunfanditaj en la profilojn\n\n") if staged else "")
-         + f"**{len(agg)} fontoj, {sp(sum(len(a['items']) for a in agg.values()))} eroj (numeroj, volumoj, libroj), "
-         f"{sp(sum(r[4] for r in rows if r[0] in keep))} vortoj, {sp(sum(a['lines'] for a in agg.values()))} faktoj.**"
-         + (f" Ankoraŭ ne listigitaj: {out_n} fontoj legitaj per la pli frua metodo aŭ relegotaj." if out_n else ""), "",
+         + (f"**{sp(len(agg) + _nmin)} fontoj, {sp(len(_sw))} eroj (numeroj, volumoj, libroj), "
+            f"{sp(sum(_sw.values()))} vortoj, {sp(sum(a['slines'] for a in agg.values()) + sum(nosig[i] for i in _smin))} faktoj.**" if staged else
+            f"**{len(agg)} fontoj, {sp(sum(len(a['items']) for a in agg.values()))} eroj (numeroj, volumoj, libroj), "
+            f"{sp(sum(r[4] for r in rows if r[0] in keep))} vortoj, {sp(sum(a['lines'] for a in agg.values()))} faktoj.**")
+         + ((f" Ankoraŭ ne listigitaj: {out_n} relegotaj fontoj." if staged else
+             f" Ankoraŭ ne listigitaj: {out_n} fontoj legitaj per la pli frua metodo aŭ relegotaj.") if out_n else ""), "",
          ("| Siglo | Fonto | Speco | Jaroj | Eroj | Faktoj | Etapo |" if staged else "| Siglo | Fonto | Speco | Jaroj | Eroj | Faktoj |"),
          ("|---|---|---|---|---|---|---|" if staged else "|---|---|---|---|---|---|")]
     import unicodedata
@@ -236,7 +318,9 @@ def main():
     def with_bp(title, its):
         c = collections.Counter(b for b in ((table.get(i, {}).get("bpeape") or "").strip() for i in its) if b.isdigit())
         if not c: return title
-        b = c.most_common(1)[0][0]
+        # a tie goes to the lower number: the items are a set, and most_common's order for a tie followed the set's, which
+        # changes from run to run (KongGaz flipped between 8121 and 10523, 2026-12-09)
+        b = min(c.items(), key=lambda kv: (-kv[1], int(kv[0])))[0]
         tag = " (BPEAPE " + (f"[{b}](https://bibliotekoj.org/bpeape.pdf#page={BP_PAGE[b]})" if b in BP_PAGE else b) + ")"
         m = re.search(r"\*[^*]+\*", title)
         return title[:m.end()] + tag + title[m.end():] if m else title + tag
@@ -279,9 +363,17 @@ def main():
             sy = [int(m.group(1)) for it in a["items"] if (table.get(it, {}).get("kind") or "").strip() == "SECONDARY"
                   for m in [re.search(r"(1[6-9]\d\d|20\d\d)", table.get(it, {}).get("year") or "")] if m]
             if sy and min(sy) > 1914: kind = "primara; sekundara post 1914"
-        P.append(f"| {s} | {with_bp(with_lang(eo.get(s, s), a['items']), a['items'])} | {kind} | {yrs(a['years'] or sigyear(s))} | {len(a['items'])} | {sp(a['lines'])} |"
-                 + (f" {SS.etapo(a['items'], hist) or '—'}{part(s)} |" if staged else ""))
+        P.append(f"| {s} | {with_bp(with_lang(eo.get(s, s), a['items']), a['items'])} | {kind} | {yrs(a['years'] or sigyear(s))} | {len(a['sitems'] if staged else a['items'])} | {sp(a['slines'] if staged else a['lines'])} |"
+                 # THE SINTER TABLE'S LABEL FROM ITS SINTER ITEMS (Miles, 2026-12-09; the editor: VpbZen, 110 of its 312 items at
+                 # sinter, read «0.1 cupel 0.2 dowse (parte)» here, the stages of its other items): a split run's label in this table
+                 # is worked out from its items at sinter now, as the tables below each take their own stage's items
+                 + (f" {SS.etapo([i for i in a['items'] if _now.get(i) == 'sinter'] or a['items'], hist) or '—'}{part(s)} |" if staged else ""))
     if staged:
+        for k in sorted(smin):   # (the texts at sinter without a siglum, a row a kind)
+            its = smin[k]; nt = len({SS.unit_of(i, _tr) for i in its})
+            ys = [int(m.group(1)) for i in its for m in [re.search(r"(1[6-9]\d\d|20\d\d)", table.get(i, {}).get("year") or "")] if m]
+            P.append(f"| — | aliaj fontoj sen siglo: {sp(nt)} {'titolo' if nt == 1 else 'titoloj'} | {KIND.get(k, '—')} | {yrs(ys)} | "
+                     f"{sp(len(its))} | {sp(sum(nosig[i] for i in its))} | {SS.etapo([i for i in its if i in _now], hist) or '—'} |")
         # the sources below sinter, one table a stage, each source by its siglum or title key, its items at that stage now
         now = {it: l[-1][1] for it, l in hist.items() if l}
         HEAD = {"dowse": "## Etapo dowse: legitaj, ankoraŭ ne kunfanditaj en la profilojn",
@@ -302,7 +394,8 @@ def main():
         _wc = {}
         def words(it):
             if it not in _wc:
-                p = next((x for x in (os.path.join(G, "sources", sub, it + ".txt") for sub in ("ocr-preferred", "born-digital-text"))
+                # (a ¶-numbered copy, «‹item›.numbered», is kept in ocr-work/: 2026-12-09)
+                p = next((x for x in (os.path.join(G, "sources", sub, it + ".txt") for sub in ("ocr-preferred", "born-digital-text", "ocr-work"))
                           if os.path.exists(x)), "")
                 _wc[it] = len(open(p, encoding="utf-8", errors="replace").read().split()) if p else 0
             return _wc[it]
@@ -336,7 +429,7 @@ def main():
         for stage in ("dowse", "cupel", "blank"):
             groups, minor = collections.defaultdict(list), collections.defaultdict(list)
             for it, s in now.items():
-                if s != stage: continue
+                if s != stage or it in _second: continue   # a second copy of a text further on (above)
                 u = SS.unit_of(it, trows)
                 if u in signed: groups[u].append(it)
                 else: minor[KIND.get((table.get(it, {}).get("kind") or "").strip(), "—")].append(it)

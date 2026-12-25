@@ -3,6 +3,13 @@
 2026-10-17 18:0x,; to Ezri's plan, approved).
 
     tools/workflow-agents.py <run id> [<run id> …] [--write]     (several runs of one batch: one write)
+    … [--config-dir DIR …] [--append]
+
+--config-dir DIR (repeatable; 2026-12-17, the dowse runbook's build debt of 2026-12-10, batches 102 and 104; Miles, the
+editor to the debt review's step 3, DO16): the runs' journals are looked for under each settings folder named as well as the
+default (CLAUDE_CONFIG_DIR, else ~/.claude), so a source whose runs lie in two folders is written in ONE call; each run's journal
+must be found in exactly one. --append: an agents table that exists is ADDED TO, as the smelt's are: a return already in
+it under the same agent is skipped, under another agent refuses the whole run (a later block of a source read again).
 
 A workflow labels each reader with the return it is to be filed as, a path under geniza/ («geniza/dowse/<source>/
 facts-return-<date>-<N>.md»). This tool reads the run's journal (~/.claude/projects/<this project>/*/subagents/
@@ -11,21 +18,24 @@ workflows/<run id>/journal.jsonl: one «started» record per agent, with its id 
   `dowse-facts-assemble.py --after-readers <date>` files and takes its «returns» from;
 - a grouped reader «…/facts-return-<tag>-gA-B.md» (2026-10-20) goes to agents-<tag>.tsv as one row per part its brief
   facts-brief-<tag>-gA-B.md lists in «La legiloj», each with the same agent id and «group gA-B» in the note;
+- a smelt return «geniza/smelt/<stem>/<…>-<tag>[…].md» (2026-12-13, the smelt on Picard, tools/smelt-launch.py) goes to
+  smelt/<stem>/agents-<tag>.tsv, the person's table of the smelt, ADDED TO (a smelt's stages share it); a return already
+  in it under another agent refuses the whole run;
 - any other return goes to agents-<run id>.tsv in its own folder, for `dowse-file-returns.py`.
 Each line: «<agent id> TAB <label> TAB workflow <run id>». Agents whose label is not a geniza/ .md path are listed and
 skipped. Without --write it prints what it would write. Write-set: those agents files only, create-only (an existing
-one refuses the whole run, nothing written). Reads the journal, and a grouped reader's brief. Ezri, 2026-10-17."""
+one refuses the whole run, nothing written), the smelt's tables excepted (added to). Reads the journal, and a grouped reader's brief. Ezri, 2026-10-17."""
 import json, os, re, sys
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GENIZA = ROOT / "published" / "heterophony-resources" / "geniza"
-# CLAUDE_CONFIG_DIR, where set, names the account whose runs are read (2026-10-20: the second account's session keeps
-# its transcripts under ~/.claude-second; run the tool with CLAUDE_CONFIG_DIR=$HOME/.claude-second for its workflows)
+# CLAUDE_CONFIG_DIR, where set, names the settings folder whose runs are read (2026-10-20)
 PROJECT = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / str(ROOT).replace("/", "-")
 
 
+SMELT_TABLES, APPEND = set(), set()   # the smelt's agents tables met in this run; those that exist, added to
 CACHE_READ = [0]   # the cache reads, summed apart (2026-10-18: where a large brief re-read at every turn shows)
 SPLIT = []         # (output tokens, visible characters, has a thinking block) per message
 
@@ -82,16 +92,24 @@ def cost(run_dir, only=None):
 
 def main():
     skip = {sys.argv.index("--agents") + 1} if "--agents" in sys.argv else set()   # the value of --agents
-    args = [a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and i not in skip]
+    cfgs = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--config-dir" and i + 1 < len(sys.argv)]
+    skip |= {i + 1 for i, a in enumerate(sys.argv) if a == "--config-dir"}
+    projects = [PROJECT] + [Path(c).expanduser() / "projects" / str(ROOT).replace("/", "-") for c in cfgs]
+    # --only <source folder> (Miles, 2026-12-09, batch 94: a launch read the end of one source and the start of the next,
+    # wf_77640bf4-2e2, Jahrhundert 211-220 and Carlevaro 1-18): only that folder's agents files are written, so a source
+    # whose groups are all read is filed while its neighbour's stay unwritten until its own last run
+    only_dir = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+    if only_dir: skip.add(sys.argv.index("--only") + 1)
+    args =[a for i, a in enumerate(sys.argv[1:], 1) if not a.startswith("--") and i not in skip]
     # SEVERAL RUNS (2026-10-23, Picard's batch of 2026-10-22 in two runs, the check and the rest): their rows go into the
     # same agents files in one write, since the files are create-only and a second call would refuse
     if not args or not all(re.fullmatch(r"wf_[0-9a-z-]{6,}", a) for a in args) or ("--cost" in sys.argv and len(args) != 1):
         sys.exit(__doc__)
     journal = {}
     for run in args:
-        journals = list(PROJECT.glob(f"*/subagents/workflows/{run}/journal.jsonl"))
+        journals = [j for pr in projects for j in pr.glob(f"*/subagents/workflows/{run}/journal.jsonl")]
         if len(journals) != 1:
-            sys.exit(f"{len(journals)} journals for {run}")
+            sys.exit(f"{len(journals)} journals for {run} (looked under {', '.join(str(pr) for pr in projects)})")
         journal[run] = journals[0]
     if "--cost" in sys.argv:   # reads only
         run = args[0]
@@ -127,6 +145,9 @@ def main():
             continue
         m = re.fullmatch(r"facts-return-(.+)-(\d+)\.md", dest.name)
         tsv = dest.parent / (f"agents-{m.group(1)}.tsv" if m and dest.parent.parent.name == "dowse" else f"agents-{run}.tsv")
+        st = re.search(r"-(\d{4}-\d{2}-\d{2}[a-z]*)(?=[-.])", dest.name) if dest.parent.parent.name == "smelt" else None
+        if st:   # THE SMELT ON PICARD (2026-12-13): the person's agents file of the tag, added to
+            tsv = dest.parent / f"agents-{st.group(1)}.tsv"; SMELT_TABLES.add(tsv)
         out[tsv].append(f"{aid}\t{label}\tworkflow {run}")
     # A RETURN CLAIMED BY TWO RUNS (2026-10-23, Picard's Lingvo Internacia 1906–1914: the first run's 60 idle legiloj and
     # the relaunch's 60 for the same 180 parts): the later run on the command line wins, its row in the earlier's place
@@ -138,15 +159,32 @@ def main():
         if len(by) < len(lines):
             print(f"{os.path.relpath(p, ROOT)}: {len(lines) - len(by)} rows of an earlier run replaced by a later run's")
         out[p] = list(by.values())
-    exists = [p for p in out if p.exists()]
+    if only_dir:
+        for p in [p for p in out if p.parent.name != only_dir]:
+            print(f"  left out (--only {only_dir}): {os.path.relpath(p, ROOT)}: {len(out[p])} agents"); del out[p]
+        if not out: sys.exit(f"refused, nothing written: no agents for {only_dir}")
+    for p in [p for p in out if (p in SMELT_TABLES or "--append" in sys.argv) and p.exists()]:   # the smelt's tables (and with --append any): added to, never a return twice
+        have = {}
+        for l in open(p, encoding="utf-8"):
+            r = l.rstrip("\n").split("\t")
+            if len(r) > 1 and not r[0].startswith("#"): have[r[1]] = r[0]
+        clash = [l for l in out[p] if l.split("\t")[1] in have and have[l.split("\t")[1]] != l.split("\t")[0]]
+        if clash:
+            sys.exit(f"refused, nothing written: {os.path.relpath(p, ROOT)} already has another agent for: "
+                     + ", ".join(l.split("\t")[1] for l in clash))
+        out[p] = [l for l in out[p] if l.split("\t")[1] not in have]
+        APPEND.add(p)
+    exists = [p for p in out if p.exists() and p not in APPEND]
     if exists:
         sys.exit("refused, nothing written: exists: " + ", ".join(os.path.relpath(p, ROOT) for p in exists))
     for p, lines in sorted(out.items()):
-        print(f"{os.path.relpath(p, ROOT)}: {len(lines)} agents")
+        if not lines:   # a smelt table that already has every row
+            print(f"{os.path.relpath(p, ROOT)}: nothing new"); continue
+        print(f"{os.path.relpath(p, ROOT)}: {len(lines)} agents" + (" (added to the smelt's table)" if p in APPEND else ""))
         if "--write" in sys.argv:
             if not p.parent.is_dir():
                 sys.exit(f"refused: no folder {p.parent}")
-            with open(p, "x", encoding="utf-8") as fh:
+            with open(p, "a" if p in APPEND else "x", encoding="utf-8") as fh:
                 fh.write("\n".join(lines) + "\n")
     for s in skipped:
         print(f"  skipped (label not a geniza/ return): {s}")

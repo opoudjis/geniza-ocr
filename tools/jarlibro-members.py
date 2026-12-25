@@ -19,7 +19,7 @@ search over these pages) on the printed surname, borne out by the profile (the h
 forename); else held, into the review. Lines: {aperoj: Tutmonda Jarlibro Esperantista YEAR}; {loĝado: ‹town›}, the address
 where printed; {profesio: …} for an occupation in Esperanto. Dated by the yearbook's year. Writes, with --write, refusing to
 overwrite: dowse/tutmonda-jarlibro-esperantista/facts-return-TAG-members.md, members-TAG.tsv, MEMBERS-REVIEW-TAG.md. Ezri."""
-import argparse, collections, csv, glob, importlib.util, os, re, sys
+import argparse, collections, csv, glob, importlib.util, os, re, sys, unicodedata
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("dx", os.path.join(ROOT, "tools", "directory-extract.py"))
 DX = importlib.util.module_from_spec(spec); spec.loader.exec_module(DX)
@@ -105,6 +105,8 @@ HEADJUNK = re.compile(r"\.[\s;:|\]\[.'’\d]{1,6}$")
 STREETNAME = re.compile(r"(?:^|[\s,])(?:r|rue|bd|boul|av|pl|quai|cours|allée|chemin|impasse|place|route|str|ul|road|street)\.?\s+"
                         r"(?:de\s+la\s+|de\s+l['’]|du\s+|des\s+|de\s+|d['’])?([A-ZÀ-Ž][\wÀ-ž'’-]+(?:[ -][A-ZÀ-Ž][\wÀ-ž'’-]+){0,2})")
 # … and a heading ending on a street's word is no town («Mistersamuelsgatan», run p's sample)
+STREETLINE = re.compile(r"^\W{0,3}(?:\d{1,4}(?:\s*(?:bis|ter))?[a-z]?\s*,\s*\S|(?:r|av|bd|boul|pl|faub|ch|rte)\.\s*\S|(?:rue|via|calle|bd)\s+\S)")
+NAMEAFTERNUM = re.compile(r"^\W{0,3}\d{1,4}[a-z]?\s*,\W{0,3}\d?[A-ZÀ-Ž][a-zà-žĉĝĥĵŝŭ'’-]{2,}(?:\s+(?:[A-ZÀ-Ž][a-zà-ž]{0,3}\.|\()|\s+[A-ZÀ-Ž][a-zà-žĉĝĥĵŝŭ]{2,}\s*,|\s*,\s*\d)")
 STREETWORD = re.compile(r"(?:gatan|gata|gade|gasse|straße|strasse|str|vej|vägen|ulica|road|street|lane|rue)\.?$", re.I)
 COUNTRYW = re.compile(r"(?:UJO|IO|ANDO|ONO|IKO|ALO|ILO|AĴO|LANDO|RESPUBLIKO|INSULOJ|AMERIKO|AFRIKO|AZIO|EŬROPO|OCEANIO|USONO|KANADO)\b")
 DEST = os.path.join(DX.G, "dowse", "tutmonda-jarlibro-esperantista")
@@ -132,7 +134,7 @@ PERIOD = {"granda britanujo": "Britio", "granda britujo": "Britio", "britanujo":
 # (KEYED BY LINE, so a recupel that renumbers a volume moves them: the re-cut of 2026-11-15, cupel24a-d, renumbered 1904 and
 # 1905; every key there was mapped from the superseded text to the new by its page and words, scratch jm_rekey.py, one by
 # eye on a re-cut page, 1904 «PHILIPPINES (ILES)» 26102 → 27431. Not built yet: the keys by page and words, as TOWN_AT is)
-BYLINE = {
+BYLINE_LINES_OLD = {
           # the re-cut of 2026-11-15 split 1904 PDF 163's running head («MADAGASKARO — N» atop the left column: Canada's
           # last towns filed under Madagascar) and left its headings garbled («ASKARN», «p MALAKA'O», «MALLIA (MALLU-ILALUI»);
           # the Malacca heading was never read in any year («MALAKAU (MALACCA)» 1905, «MALAK #0» 1906: J. Emeric of Kuala
@@ -184,11 +186,33 @@ BYLINE = {
           # … and the running heads over the last towns of the country before («LUXEMBOURG — BULGARUJO 55» over Belgium's
           # Virton and Ypres, «HUNGARUJO 135» over Holland's Rotterdam, «HOLANDUJO 99» over Spain's Elche), the stray
           # «p HOLA» over Spain's Valgañon: no heading
+          (1904, 38883): False,   # «ISUJO», SVISUJO's second half (1904 PDF 231): Islando over Switzerland's Geneva … (DO10)
           (1904, 10044): False, (1904, 25139): False, (1907, 17321): False, (1905, 34558): False, (1906, 15515): False}
 # (year, line) → the country from that line on, the line itself read as ever: where the columns ran together and the
 # country begins at a town, its heading elsewhere (1906 PDF 121: «… BULGARUJO» among Brazil's last towns, Bulgaria from
 # Boĵuriŝte; PDF 282: Holland's last towns after the Canaries, from Rhenen)
-COUNTRY_AT = {(1906, 15580): "Bulgario", (1906, 46420): "Nederlando", (1906, 47910): "Kanado", (1904, 26719): "Kanado", (1904, 27209): "Peruo"}
+COUNTRY_AT_LINES_OLD = {(1906, 15580): "Bulgario", (1906, 46420): "Nederlando", (1906, 47910): "Kanado", (1904, 26719): "Kanado", (1904, 27209): "Peruo",
+              # DO10 of the build-debt review of 2026-12-17 (Miles, the editor 22:2x): the blocks under a wrong country
+              # found by testing each town against its country by the gazetteer, each page looked at line by line (scratch
+              # do10_heads.py on run 2026-11-23tj). 1904 PDF 85: Finland's last towns under «FRANC.», Konakry between
+              (1904, 11840): "Gvineo", (1904, 11843): "Finnlando",
+              # 1905 PDF 103, in strips: Finland under «FRANCA GUINEO», Konakry, France (Agde), Finland again (Uleaborg …),
+              # Guinea's Karoussa, then «CUJO»: France (Guinea's entries without a town read, 14949–14980, left as they were)
+              (1905, 14834): "Finnlando", (1905, 14862): "Gvineo", (1905, 14902): "Francio", (1905, 14926): "Finnlando",
+              (1905, 14982): "Gvineo", (1905, 14985): "Francio",
+              # 1905 PDF 288 on: the United States' towns (Benzonia, Birmingham, Cleveland … Oakland) under Sud-Afriko, their
+              # heading only in the running head («… UNUIGITAJ ŜTATOJ AMERIKAJ 261», read as Tunizio)
+              (1905, 49209): "Usono",
+              # 1906 PDF 286 in strips: Italy's last towns (Torino; Vercelli, Vicenza), Japan, Canada («KA» … «NADO»)
+              (1906, 47044): "Italio", (1906, 47059): "Japanio", (1906, 47092): "Kanado", (1906, 47117): "Italio",
+              (1906, 47130): "Japanio", (1906, 47164): "Kanado",
+              # 1906 PDF 359: Russia's last towns (Zamostje … Zysmory) under «SENEGALO —»; Senegal from «SENEGALO VA»
+              (1906, 59908): "Rusio", (1906, 60014): "Senegalo",
+              # 1906 PDF 360: Tombouctou under «SUDANO FRANCA (AFRIKO)», unread; Sweden's towns from Aborrtrask, its heading lost
+              # («UUJU»), all under Serbio
+              (1906, 60043): "Franca Sudano", (1906, 60050): "Svedio",
+              # 1907 PDF 69: Algeria's last towns under «MADAGASKAI», Funchal (Madeira), Pretoria under Senegalo
+              (1907, 12134): "Alĝerio", (1907, 12148): "Portugalio", (1907, 12157): "Sud-Afriko", (1907, 12163): "Senegalo"}
 # (year, PDF page) → (the heading's line as read, a pattern; town; region): a town heading past every rule, broken over two
 # lines with the margin's junk before it and its bracket misread («LV” Warszava Varsovio, Warschau]» / «(Polujo).», 1904 PDF
 # 220; «Waarszava Varsovio, Warschau]» / «(Polujo).», 1906 PDF 356; the same in 1905 PDF 273 once Miles's re-cut of
@@ -222,7 +246,15 @@ NOT_TOWN_AT = {(1904, 230): [r"^\W*Peterson\.\W*$"], (1904, 231): [r"^\W*Canette
                (1905, 284): [r"^\W*Nicole\.\W*$"], (1906, 372): [r"^\W*Martin\s*\(F"],
                # «La Condamine» at the end of a Monaco address, wrapped to a line of its own: Monaco's members from
                # Chauvet on filed under a town «Condamine» (Ezri 2026-11-21, the seven pages' mend)
-               (1905, 217): [r"^\W*(?:p\s+)?Condamine\.\W*$"], (1906, 294): [r"^\W*(?:p\s+)?Condamine\.\W*$"]}
+               (1905, 217): [r"^\W*(?:p\s+)?Condamine\.\W*$"], (1906, 294): [r"^\W*(?:p\s+)?Condamine\.\W*$"],
+               # LYON'S ADDRESSES WRAPPED after a blank line, read as towns (DO10 of the build-debt review of 2026-12-17;
+               # Miles, the editor 22:2x): «Croix-» / «toucle.» (Croix-Rousse) 1904 PDF 113, the town «Croix» over 306
+               # of Lyon's members to PDF 115; «Montchat.» (… 133, chemins des Pins, Montchat) 1906 PDF 181, over 518 to
+               # PDF 185; «Hugo.» (r. Victor- / Hugo) 1906 PDF 185, over about 30
+               (1904, 113): [r"^\W*Croix-\W*$", r"^\W*toucle\.\W*$"], (1906, 181): [r"^\W*Montchat\.\W*$"], (1906, 185): [r"^\W*Hugo\.\W*$"],
+               # 1904 PDF 179: two of Jalta's members, «Berlin (So Elisaveta Mihajlovna).», «Gladkova (Siv Varvara …)», read as
+               # towns over 23 of Jalta's members, and «Umerova.» (an address's «dom Umerova») over 40 more (DO10)
+               (1904, 179): [r"^\W*Berlin\s*\(S", r"^\W*Gladkova\s*\(S", r"^\W*Umerova\.\W*$"]}
 # (year, PDF page) → [(pattern, country, town, region, heading)]: THE PAGES PRINTED IN BANDS. A country's heading runs across
 # the page and its towns fill both columns beneath it, so the cut, reading each column top to bottom, interleaves the bands:
 # 1904 PDF 155 Holland's top, Hungary's top, Holland's foot, Hungary's foot (Winterswijk, Zwolle, Zwijndrecht under Hungary,
@@ -234,6 +266,8 @@ NOT_TOWN_AT = {(1904, 230): [r"^\W*Peterson\.\W*$"], (1904, 231): [r"^\W*Canette
 # read as ever (an entry, or a town heading). The bands from the look images of Miles's re-cut,
 # sources/ocr-work/gutter-2026-11-20-jarlibro/look/ (Ezri 2026-11-21, the editor 2026-11-20)
 SWITCH_AT = {
+    # DO10 (2026-12-18, Miles): 1904 PDF 167 read anew by ocr-gutter-cut.py --lists --reorder, its heading «RUMANUJO» read «ANUJO»
+    (1904, 167): [(r"^\W*(?:RUM)?ANUJO\W*$", "Rumanio", "", "", True)],
     (1904, 155): [(r"^\W*Buda\s*Pest\.?\W*$", None, "Budapest", "", True),
                   (r"^\W*Begemann\b", "Nederlando", "Utrecht", "", False),
                   (r"^\W*Waatergraafsmeer\b", None, "Watergraafsmeer", "", True), (r"^\W*dam\.\W*$", None, "Watergraafsmeer", "", True),
@@ -316,15 +350,393 @@ def gz_known(t, country):
     if k not in _TOWN: _TOWN[k] = bool(GZ.resolve(t, country)[0])
     return _TOWN[k]
 
+# THE TWO TABLES ABOVE, RE-KEYED BY THE LINE'S OWN TEXT (DO10, Miles, 2026-12-19; the editor):
+# BYLINE_LINES_OLD and COUNTRY_AT_LINES_OLD were keyed by the line's number in the text of 2026-11-15 to 2026-12-17; chain
+# 2026-12-18-cu27c re-cut the volumes and moved the lines (by -37 to +177 a page), so in run 2026-12-18tk most rows fell on
+# other lines: a person's line read as a heading (its town ended, the members after it «held: sen urbo»), the heading left
+# unread, and a «False» row dropping a person's line. Each row is now (year, page, the line's text) -> value, resolved on
+# the text at each run (line_rows); a row whose text no line of its page holds, or more than one, is printed and not applied.
+# The old tables are kept for their notes. The new line of each found by the page's offset between runs 23tj and tk
+# (entries matched by name and address), each looked at (scratch rekey.py, gen_rows.py)
+BYLINE_AT = {
+    (1904, 59, '^\\s*5\\ AUDINALIU\\ \\|\\s*$'): 'Aŭstralio',   # was l. 7220
+    (1904, 66, '^\\s*BELGA\\s*$'): '',   # was l. 8378
+    (1904, 66, '^\\s*ITITINO\\s*$'): 'Brazilo',   # was l. 8448
+    (1904, 67, '^\\s*BELUUJU\\ \\|\\s*$'): 'Belgio',   # was l. 8555
+    (1904, 75, '^\\s*LUXEMBOURG\\ —\\ BULGARUJO\\ 55\\ \\|\\s*$'): False,   # was l. 10044
+    (1904, 84, '^\\s*DAY\\s*$'): 'Danio',   # was l. 11670
+    (1904, 84, '^\\s*N\\ FINLANDUJO\\ 1\\s*$'): 'Finnlando',   # was l. 11756
+    (1904, 151, '^\\s*INUJO\\s*$'): 'Hispanio',   # was l. 24588
+    (1904, 154, '^\\s*\\|\\ HOLANNITNO\\s*$'): 'Nederlando',   # was l. 24972
+    (1904, 155, '^\\s*HUNGARUJO\\ 135\\ \\|\\s*$'): False,   # was l. 25139
+    (1904, 155, '^\\s*IRUJO\\s*$'): 'Hungario',   # was l. 25256
+    (1904, 158, '^\\s*TADO\\s*$'): 'Kanado',   # was l. 25711
+    (1904, 163, '^\\s*:\\ MADAGASKARO\\ —\\ MA\\)\\s*$'): False,   # was l. 26646
+    (1904, 163, '^\\s*MADAGAS\\s*$'): 'Madagaskaro',   # was l. 26673
+    (1904, 163, "^\\s*MALAKA'O\\ \\(N\\s*$"): 'Malajzio',   # was l. 26683
+    (1904, 163, '^\\s*MALTA\\ \\(MAL\\s*$'): 'Malto',   # was l. 26687
+    (1904, 163, '^\\s*ASKARO\\s*$'): 'Madagaskaro',   # was l. 26745
+    (1904, 163, '^\\s*LTO\\-MALTE\\)\\s*$'): 'Malto',   # was l. 26755
+    (1904, 166, '^\\s*PEI\\s*$'): 'Peruo',   # was l. 27125
+    (1904, 166, '^\\s*PHILIPPIN\\s*$'): 'Filipinoj',   # was l. 27202
+    (1904, 166, '^\\s*NES\\ \\(ILES\\)\\s*$'): 'Filipinoj',   # was l. 27308
+    (1904, 173, '^\\s*ISUJO\\s*$'): False,   # was l. 28268
+    (1904, 196, '^\\s*PERS\\s*$'): False,   # was l. 32656
+    (1904, 206, '^\\s*TIRANO\\.\\ PSDENRANTISMTA\\s*$'): False,   # was l. 34563
+    (1904, 231, '^\\s*SVIS\\s*$'): 'Svislando',   # was l. 38790
+    (1904, 231, '^\\s*ISUJO\\ \\|\\s*$'): False,   # was l. 38883
+    (1904, 234, '^\\s*UNUIGITAJ\\ ŜT\\s*$'): 'Usono',   # was l. 39237
+    (1905, 74, '^\\s*AŬST\\s*$'): '',   # was l. 9724
+    (1905, 74, '^\\s*RATIN\\s*$'): 'Aŭstralio',   # was l. 9736
+    (1905, 75, '^\\s*AŬSTRIO\\ j\\s*$'): 'Aŭstrio',   # was l. 9759
+    (1905, 93, '^\\s*IRTIO\\s*$'): 'Bulgario',   # was l. 13166
+    (1905, 102, '^\\s*\\|\\ II\\ NLANUUJU\\ y\\s*$'): 'Finnlando',   # was l. 14766
+    (1905, 103, '^\\s*CUJO\\s*$'): 'Francio',   # was l. 14985
+    (1905, 108, '^\\s*TKAJ\\s*$'): False,   # was l. 16074
+    (1905, 178, '^\\s*\\&\\ ULRMANUJU\\s*$'): 'Germanio',   # was l. 30062
+    (1905, 197, '^\\s*HINDUJO\\ —\\ ĤINU\\s*$'): 'Vjetnamio',   # was l. 33250
+    (1905, 197, '^\\s*NUJO!\\s*$'): 'Hispanio',   # was l. 33354
+    (1905, 204, '^\\s*p\\ HOLA\\s*$'): False,   # was l. 34558
+    (1905, 206, '^\\s*\\[7\\ AHUNMUANUJU\\s*$'): 'Hungario',   # was l. 34811
+    (1905, 207, '^\\s*ITALUJO\\s*$'): 'Italio',   # was l. 35024
+    (1905, 214, '^\\s*MALAKAU\\ \\(MALACCA\\)\\s*$'): 'Malajzio',   # was l. 36257
+    (1905, 215, '^\\s*I\\ MEKSIKUJO\\ pe\\ \\|\\s*$'): 'Meksiko',   # was l. 36459
+    (1905, 219, '^\\s*PORTO\\ RICCO\\ \\(via\\s*$'): 'Porto-Riko',   # was l. 37176
+    (1905, 220, '^\\s*PAORTIGATNMIN\\s*$'): 'Portugalio',   # was l. 37196
+    (1905, 221, '^\\s*ISUJO\\s*$'): False,   # was l. 37345; 'Rusio' till DO10 (2) (Garak, 2026-12-19): «RI» / «ISUJO» / «195», the running head (… RUMANUJO — RUSUJO 195), over Romania's last members (Ornstein in Galatz, as 1906 prints him; Ripiceni); Russia's heading is «RMIKSMIN Li» below (SWITCH_AT)
+    (1905, 275, '^\\s*!\\ SVEDUJO\\ 4\\s*$'): 'Svedio',   # was l. 47542
+    (1905, 285, '^\\s*SVI\\s*$'): 'Svislando',   # was l. 48810
+    (1905, 286, '^\\s*TRAN:\\s*$'): 'Sud-Afriko',   # was l. 49119
+    (1905, 286, '^\\s*SVAALO\\s*$'): 'Sud-Afriko',   # was l. 49133
+    (1906, 95, '^\\s*AUSTRIO\\-HUNGARUJO\\ 51\\ 1\\s*$'): 'Aŭstrio',   # was l. 10922
+    (1906, 108, '^\\s*—\\ DULLUUJU\\s*$'): 'Belgio',   # was l. 13411
+    (1906, 121, '^\\s*T\\ da\\ Vo»\\ BULGARUJO,\\ nu\\s*$'): False,   # was l. 15515
+    (1906, 130, '^\\s*LI\\ DANUJO\\ I\\s*$'): 'Danio',   # was l. 17143
+    (1906, 132, '^\\s*YSULOJ\\ \\(AZIO\\)\\s*$'): 'Filipinoj',   # was l. 17426
+    (1906, 132, '^\\s*\\|\\ FINLANUUJU\\ H\\s*$'): 'Finnlando',   # was l. 17435
+    (1906, 175, '^\\s*ANCUJO\\s*$'): 'Francio',   # was l. 26056
+    (1906, 234, '^\\s*\\|\\ GFKMANUJU\\ 1\\s*$'): 'Germanio',   # was l. 37426
+    (1906, 264, '^\\s*CIAN\\s*$'): False,   # was l. 42969; 'Vjetnamio' till DO10 (1) (Garak, 2026-12-19): a band's fragment between Athens's members, Skandalis and Vlavianos (r. Zinonos; Athenes in 1905), never Vietnam's heading, which is «HINUU-HINUJU» below (SWITCH_AT)
+    (1906, 264, '^\\s*MI\\ MLTA\\ TILJ\\ LIO\\)\\s*$'): 'Hindio',   # was l. 43046
+    (1906, 266, '^\\s*HISPANUTIO\\s*$'): 'Hispanio',   # was l. 43350
+    (1906, 286, '^\\s*ER\\ PP\\ RENTE\\ VENTE\\ TIO\\ IIEIETRTFEDTETITOTINTTO\\ =\\s*$'): 'Japanio',   # was l. 47041
+    (1906, 291, '^\\s*\\(COLOMBIA\\)\\s*$'): 'Kolombio',   # was l. 47931
+    (1906, 291, '^\\s*ANDA\\ DUKLANDO\\)\\s*$'): 'Luksemburgio',   # was l. 47936
+    (1906, 291, '^\\s*MA\\ D\\ A\\ À\\ S\\ KA\\ RU\\ \\|\\s*$'): 'Madagaskaro',   # was l. 47944
+    (1906, 291, '^\\s*MALAK\\ \\#0\\s*$'): 'Malajzio',   # was l. 47951
+    (1906, 292, '^\\s*a\\ MARNKIIN\\ /MAaRAC,;:\\ i\\s*$'): 'Maroko',   # was l. 48137
+    (1906, 292, '^\\s*MEKSIKUJO\\ i\\ \\|\\s*$'): 'Meksiko',   # was l. 48148
+    (1906, 296, '^\\s*EGE\\ PERDO\\s*$'): 'Peruo',   # was l. 48671
+    (1906, 297, '^\\s*FUNIU\\s*$'): 'Portugalio',   # was l. 48899
+    (1906, 369, '^\\s*SVE\\s*$'): 'Svedio',   # was l. 61555
+    (1906, 371, '^\\s*QWIGITTN\\ \\|\\s*$'): 'Svislando',   # was l. 61976
+    (1906, 375, '^\\s*JCEANIO\\)\\s*$'): '',   # was l. 62677
+    (1906, 376, '^\\s*j\\ TINTIZIN\\s*$'): 'Tunizio',   # was l. 62738
+    (1906, 376, '^\\s*UNU1ULLAJ\\ DIALUJ\\ AMEHKIHKAJ\\ 1\\s*$'): 'Usono',   # was l. 62852
+    (1907, 69, '^\\s*L\\ ARGENTINA\\s*$'): 'Argentino',   # was l. 12180
+    (1907, 72, '^\\s*\\|\\ MEKSIKUJ\\s*$'): 'Meksiko',   # was l. 12569
+    (1907, 72, '^\\s*UNUIGIT,\\s*$'): 'Usono',   # was l. 12582
+    (1907, 78, '^\\s*BELGUJU\\s*$'): 'Belgio',   # was l. 13508
+    (1907, 80, '^\\s*DAN\\s*$'): 'Danio',   # was l. 13814
+    (1907, 80, '^\\s*\\|\\ KIMNMNANUUJU\\s*$'): 'Francio',   # was l. 13861
+    (1907, 84, '^\\s*ERAN\\s*$'): False,   # was l. 14429
+    (1907, 98, '^\\s*ANITTA\\s*$'): 'Germanio',   # was l. 16942
+    (1907, 99, '^\\s*BRITUJO\\.\\ 97\\s*$'): False,   # was l. 17072
+    (1907, 100, '^\\s*INUJO\\s*$'): 'Hispanio',   # was l. 17239
+    (1907, 101, '^\\s*HOLANDUJO\\ 99\\ \\|\\s*$'): False,   # was l. 17321
+    (1907, 101, '^\\s*\\(DUJO\\s*$'): 'Nederlando',   # was l. 17459
+    (1907, 103, '^\\s*e\\ RUM/\\s*$'): 'Rumanio',   # was l. 17571
+    (1907, 103, '^\\s*ANUJO\\s*$'): 'Rumanio',   # was l. 17603
+    (1907, 104, '^\\s*\\|\\ SVENTIN\\ :\\s*$'): 'Svedio',   # was l. 17828
+    (1907, 106, '^\\s*\\|\\ TNRKIOIO\\s*$'): 'Turkio',   # was l. 18160
+    (1907, 107, '^\\s*\\|\\ NOVA\\ Z\\s*$'): 'Nov-Zelando',   # was l. 18221
+    (1907, 107, '^\\s*ELANDO\\s*$'): 'Nov-Zelando',   # was l. 18245
+    # DO10 (1) (Garak, 2026-12-19): lines read as entries that are no member's: a running head, a cross-reference, a
+    # continent's bracket in the middle of Brazil (its towns from Campinas on, 1906 PDF 119-120, under no country)
+    (1904, 163, '^\\W*IALAKA.S\\s+—\\s+MALTA\\s+143\\W*$'): False,
+    (1907, 77, 'YiWidu\\s+Rusujon\\s+en\\s+E'): False,
+    (1906, 119, '^\\W*\\(SUD-AMERIKO\\)\\W*$'): False,
+}
+COUNTRY_AT_AT = {
+    (1904, 85, '^\\s*Konakry\\.\\s*$'): 'Gvineo',   # was l. 11840
+    (1904, 85, '^\\s*Marienhamm\\.\\s*$'): 'Finnlando',   # was l. 11843
+    (1904, 163, '^\\s*\\#\\ Toronto\\ \\(Ontario\\)\\.\\s*$'): 'Kanado',   # was l. 26719
+    (1904, 166, '^\\s*ERUO\\s*$'): 'Peruo',   # was l. 27209
+    (1905, 103, '^\\s*Laishia\\.\\s*$'): 'Finnlando',   # was l. 14834
+    (1905, 103, '^\\s*Konakry\\.\\s*$'): 'Gvineo',   # was l. 14862
+    (1905, 103, '^\\s*Agde\\ \\(Hérault\\)\\.\\s*$'): 'Francio',   # was l. 14902
+    (1905, 103, '^\\s*Reinius\\ \\(Fi\\?\\ Edith\\),\\ telegrafistino\\.\\s*$'): 'Finnlando',   # was l. 14926
+    (1905, 103, '^\\s*Karoussa\\.\\s*$'): 'Gvineo',   # was l. 14982
+    (1905, 103, '^\\s*CUJO\\s*$'): 'Francio',   # was l. 14985
+    (1905, 288, '^\\s*Benzonia\\ \\(Mich\\.\\)\\.\\s*$'): 'Usono',   # was l. 49209
+    (1906, 121, '^\\s*Boĵuriŝte\\ \\(Sofigsko\\)\\.\\s*$'): 'Bulgario',   # was l. 15580
+    (1906, 282, '^\\s*Rhenen\\ \\(Utrecht\\)\\.\\s*$'): 'Nederlando',   # was l. 46420
+    (1906, 286, '^\\s*Torino\\.\\s*$'): 'Italio',   # was l. 47044
+    (1906, 286, '^\\s*Awaji\\.\\ :\\s*$'): 'Japanio',   # was l. 47059
+    (1906, 286, '^\\s*Assa\\.\\s*$'): 'Kanado',   # was l. 47092
+    (1906, 286, '^\\s*Vercelli\\.\\s*$'): 'Italio',   # was l. 47117
+    (1906, 286, '^\\s*Osaka\\.\\s*$'): 'Japanio',   # was l. 47130
+    (1906, 286, '^\\s*Beebe\\-Plain\\ \\(Quebec\\)\\.\\s*$'): 'Kanado',   # was l. 47164
+    (1906, 291, '^\\s*Trappe\\ \\(la\\.\\s*$'): 'Kanado',   # was l. 47910
+    (1906, 359, '^\\s*Zamostje\\ \\(Lublin\\ gub\\.\\)\\.\\s*$'): 'Rusio',   # was l. 59908
+    (1906, 359, '^\\s*SENEGALO\\ VA\\s*$'): 'Senegalo',   # was l. 60014
+    (1906, 360, '^\\s*Tombouctou\\.\\s*$'): 'Franca Sudano',   # was l. 60043
+    (1906, 360, '^\\s*Aborrtrask\\.\\s*$'): 'Svedio',   # was l. 60050
+    (1907, 69, '^\\s*Philippeville\\ \\(Constantine\\)\\.\\s*$'): 'Alĝerio',   # was l. 12134
+    (1907, 69, '^\\s*\\|\\ Funcnal\\.\\s*$'): 'Portugalio',   # was l. 12148
+    (1907, 69, '^\\s*TRANSV\\s*$'): 'Sud-Afriko',   # was l. 12157
+    (1907, 69, '^\\s*Kayes\\ \\(Sénégal\\)\\.\\s*$'): 'Senegalo',   # was l. 12163
+}
+
+
+# THE BLOCKS STILL HELD FOR NO TOWN after the re-keying (DO10 (4), Miles, 2026-12-19; the editor):
+# each block of run 2026-12-18tk's «held: sen urbo» looked at on its page (scratch do10_blocks_ctx.py, do10_heads.py): a
+# heading the parse did not take (its junk, an unclosed or wrapped bracket, a line too short for the first-town rule), or a
+# town carried over a running head's fragment («INGUJO . 89», «ĈILIO (CHILI) 85», «GRANDA 1»); the town by the page's
+# own heading, or by the streets of the town before (Le Havre's rue de Séry and rue Jules-Lecesne; Aberdeen's Union Street
+# and Holburn Street; Manchester's Chorlton-on-Medlock, Openshaw, Crumpsall; Budapest's Attila-körút; Varna's continued
+# alphabet; Lima's Bodegones). A sixth item: the heading run into the first entry, cut off up to the end of that pattern
+for _k, _v in {
+        (1904, 59): [(r"Bechyni\s+u\s+Tabora", "Aŭstrio", "Bechyně", "Bohemujo", True)],
+        (1904, 109): [(r"^\W*Sauvage,\s*41,\s*r\.\s*de\s*Sery", None, "Le Havre", "", False)],
+        (1904, 189): [(r"Malo\s+Ar[ĥh]angelsk\s*\(gub\.\s*Orel", "Rusio", "Malo-Arĥangelsk", "Orel gub.", True),
+                      (r"SOSDOVSKOJE\s+SEIO", None, "Malo-Sosnovskoje", "Perm gub.", True),
+                      (r"Lovi[ĉc]\s+Lovitch", None, "Łowicz", "Varsovia gub.", True),   # wrapped: «Loviĉ Lovitch| (gub.» … «Warszava).»
+                      (r"^\W*\d?\s*Lublin\s*\[Lubelsk", None, "Lublin", "Lublin gub.", True)],
+        (1904, 207): [(r"Rahni-Lesov", "Rusio", "Rahni-Lesovyje", "Podolsk gub.", False, r"\(Podolskaia\s+ab\.\)\s*")],
+        (1905, 92): [(r"Batataes\s*\(S", "Brazilo", "Batataes", "São Paulo", True)],
+        (1905, 93): [(r"^\W*Ajtos\.\W*$", "Bulgario", "Ajtos", "", True)],
+        (1905, 102): [(r"^\W*(?:kiu\s+)?Abo\.\W*$", "Finnlando", "Abo", "", True)],
+        (1905, 184): [(r"^\W*Grand\s*\(Fi", "Britio", "Aberdeen", "", False)],
+        (1905, 185): [(r"^\W*l?\s*Smith\s+John,\s*241", "Britio", "Aberdeen", "", False)],
+        (1905, 219): [(r"^\W*Bazurko", "Peruo", "Lima", "", False)],
+        (1906, 95): [(r"^\W*Ber[ée]nyi\s+Bela", None, "Budapest", "", False)],
+        (1906, 129): [(r"^\W*Kova[ĉc]ef\s+M\.\s*S", "Bulgario", "Varna", "", False)],
+        (1906, 132): [(r"^\W*Abo\.\W*$", "Finnlando", "Abo", "", True)],
+        (1906, 159): [(r"Chalon-sur-Sa[ôo]ne\s*\(Sa", None, "Chalon-sur-Saône", "Saône-et-Loire", True),
+                      (r"^\W*Loire\)\.\W*$", None, "Chalon-sur-Saône", "Saône-et-Loire", True)],   # the bracket's wrapped end
+        (1906, 257): [(r"Thomason\s+T\.\s*B", "Britio", "Manchester", "", False)],
+        (1906, 292): [(r"\[Acultcingo\]", "Meksiko", "Acultzingo", "Verakruco", True),
+                      (r"^\W*Altotonga,\s*Jalacingo", None, "Altotonga", "Verakruco", True)],
+        (1906, 298): [(r"Abakanski\s+Zavod", "Rusio", "Abakanskij Zavod", "Jenisejsk gub.", True),
+                      (r"Abatskoje\s+Selo", None, "Abatskoje", "Tobolsk gub.", True)]}.items():
+    SWITCH_AT.setdefault(_k, []).extend(_v)
+# THE 54 STILL HELD FOR NO TOWN IN RUN 2026-12-19tl (DO10 (1), Garak, 2026-12-19; handed over by Miles 15:06): each looked at on its
+# page and against the same member in the other volumes (scratch do10_held_ctx.py). A heading the parse did not take («‘Anderlecht,
+# près Bruxelles.», «East Maitland (N. S. W.).», «Melbourne Victoria).», «Campinas Sao Paolo).», «Gunĉjulin st. (Kitajskoj …»), or
+# lost, its town from the other volumes (Rasponi and Rocchi at Riolunato, 1904; Vendorf and Veremecko at Minsk, 1904 and 1906,
+# before Minusinsk; Yamada at Okayama, 1905) or the entry's own address (Emeric, Kuala Lipis); and 1906 PDF 264, where «CIAN»
+# had put Greece's last members, Guadeloupe, French Guiana and British India's first towns under Vietnam
+for _k, _v in {
+        (1904, 67): [(r"Anderlecht,\s*pr[eè]s\s+Bruxelles", None, "Anderlecht", "", True)],
+        (1904, 75): [(r"^\W*LUXEMBOURG\s*\(GRANDA\s+DUKLANDO\)", "Luksemburgio", "Luxembourg", "", True)],
+        (1904, 163): [(r"Emeric\s+J\.,\s*Kuala\s+Lepis", None, "Kuala Lipis", "Pahang", False)],
+        (1905, 74): [(r"^\W*East\s+Maitland\s*\(N\.\s*S\.\s*W\.\)", None, "East Maitland", "N. S. W.", True)],
+        (1905, 209): [(r"Rasponi\s+Pellegrino", None, "Riolunato", "", False)],
+        (1905, 243): [(r"Vendorf\s+Oskar", None, "Minsk", "", False)],
+        (1906, 119): [(r"^\W*Campinas\s+Sao\s+Paolo\)", "Brazilo", "Campinas", "São Paulo", True)],
+        # (Brazil's country kept to its end, two more headings: «Sao Paolo.», a heading only while no country stood, and
+        # Bulgaria's, «DUMUZTLIVLUYU», whose first towns, Ajtos to Berkovitca, had no country before)
+        (1906, 121): [(r"^\W*Sao\s+Paolo\.\W*$", None, "São Paulo", "", True),
+                      (r"^\W*DUMUZTLIVLUYU", "Bulgario", "", "", True)],
+        (1906, 264): [(r"^\W*E\s+UUAUYLLUU", "Gvadelupo", "", "", True),
+                      (r"^\W*Saintes\s*\(Terre\s+de\s+Haut\)", None, "Saintes", "Terre de Haut", True),
+                      (r"^\W*GUYANE\s+FRAN", "Franca Gvajano", "", "", True),
+                      (r"^\W*Placer\s+de\s+VElys", None, "Placer de l'Élysée", "Mana", True),
+                      (r"HINUU-HINUJU", "Vjetnamio", "", "", True),
+                      (r"^\W*Giadinh\s+pr[eè]s\s+Saigon", None, "Giadinh", "", True),
+                      (r"UTNNIITOA", "Hindio", "", "", True), (r"^\W*ALAIN\s+MM\s+VUU", None, None, None, True),
+                      (r"^\W*Alatur\s*\(South\s+Malabar\)", None, "Alatur", "South Malabar", True),
+                      (r"^\W*Allahabad,", None, "Allahabad", "", True)],
+        (1906, 266): [(r"^\W*Gun[ĉc]julin\s+st\.", None, "Gunĉjulin", "Kitajskaja Vostoĉnaja jel. dor.", True),
+                      (r"^\W*jel\.?\s+dor\)\.\W*$", None, None, None, True)],
+        (1906, 286): [(r"^\W*NUJO\W*$", "Japanio", "Okayama", "", True)],
+        (1907, 107): [(r"^\W*Melbourne\s+Victoria\)", None, "Melbourne", "Victoria", True)]}.items():
+    SWITCH_AT.setdefault(_k, []).extend(_v)
+# OTHER BLOCKS UNDER A WRONG COUNTRY (DO10 (2), Garak, 2026-12-19, on the editor's ruling): a gazetteer test
+# on this tool's entries (scratch do10_country2.py: runs of two or more towns the gazetteer does not hold in the country in force
+# but in one other, and single towns of six entries or more; the noise of the period's borders, Bohemia under Austria, left),
+# each block looked at on its page (do10_blockctx.py): a country's heading misread or a band of another country read in.
+# Alsace-Lorraine 1904 as Germany, as 1905 and 1906 file Strasbourg and Metz
+for _k, _v in {
+        (1904, 58): [(r"ALSACO-TNOTART", "Germanio", "", "", True)],
+        # British India: Baroda, Bombay, Calcutta, Colombo under Vietnam; two of Saigon's (Rignot, r. Nationale; Zamora,
+        # Khan-Hoi: alphabetical after Paz, Khan-Hoï) read in under Colombo from the column before; «NDIA-INDES)», the
+        # heading's other half, and Colombo's list again (Wackrill, Wylie, Barnes Place as Barnard's)
+        (1904, 151): [(r"HINDUJO\s*\(I1", "Hindio", "", "", True),
+                      (r"^\W*Rignot\s+A\.", "Vjetnamio", "Saigon", "", False),
+                      (r"^\W*NDIA-INDES\)\W*$", "Hindio", "Colombo", "Ceylon", True)],
+        # Austria's last Moravian and Bohemian towns read into Antwerp's list, «UJO (x)» Belgium again
+        (1905, 84): [(r"^\W*Zidenice\s+u\s+Brna", "Aŭstrio", "Zidenice u Brna", "Moravio", True),
+                     (r"^\W*UJO\s*\(x\)\W*$", "Belgio", "Anvers", "", True)],
+        # Greece «CREUMIN», Guadeloupe and French Guiana under Britain (as 1906 PDF 264)
+        (1905, 196): [(r"^\W*CREUMIN\W*$", "Grekio", "", "", True), (r"^\W*GUADELOUPE\W*$", "Gvadelupo", "", "", True),
+                      (r"^\W*GUYANE\s+FI\W*$", "Franca Gvajano", "", "", True)],
+        # Germany's tail after Britain's first heading: Wiesbaden's last two (Erbacher Straße, Körnerstraße), Wolfenbüttel to
+        # Zulz; then «BRITUJO» and Aberdeen's list again (Union, Holburn, Bonnymuir)
+        (1906, 241): [(r"^\W*Henrich\s+Karl\b", "Germanio", "Wiesbaden", "", False),
+                      (r"^\W*BRITUJO\W*$", "Britio", "Aberdeen", "", True)],
+        # two columns under headings set across both, cut by the column split: «KANAD|O (Canada)» … «UNUIGIT|AJ ŜTATOJ»; the
+        # left column (Canada to the United States' Brooklyn) is read first, then the right, whose half-headings fell under
+        # Brooklyn. Each half-heading puts its country back; Colombia's right column goes on with Barranquilla's list
+        # (Bonilla, Dufeau | Fernandez … Pernett, then «Bogota.»), Cuba's with Havana's (Benejan, Depasse | Medina … Ortiz);
+        # Canada (Winnipeg), Costa Rica (San Jose), Mexico (Nogales) and the United States (Brookline) open on a town
+        (1907, 72): [(r"^\W*\S{0,2}\s*\(Canada\)", "Kanado", "", "", True),
+                     (r"^\W*\S{0,2}\s*\(Colombia\)", "Kolombio", "Barranquilla", "", True),
+                     (r"^\W*\S{0,2}\s*\(Costa-Rica\)", "Kostariko", "", "", True),
+                     (r"^\W*\S{0,2}\s*\(Cuba\)", "Kubo", "Habana", "", True),
+                     (r"^\W*\S{0,2}\s*\(Mexique\)", "Meksiko", "", "", True),
+                     (r"^\W*AJ\s+ŜTATOJ\W*$", "Usono", "", "", True),
+                     (r"^\W*San\s+Jose\.\W*$", None, "San Jose", "", True)],   # Costa Rica's one town, not taken for one
+        # Cochinchina under Japan; Turkey in Asia (Aidin, Alep) under none; «HUNGARUJO», the running head over the rest of
+        # Austria-Hungary's one list (Kral. Vinohrady, Praha, Plzen), read as Hungary
+        (1907, 77): [(r"^\W*KO[ŜS]IN[ĤH]INUJO\s*\(Cochinchine", "Vjetnamio", "", "", True),
+                     (r"^\W*i?\s*Aidin\.\W*$", "Turkio", "Aidin", "", True),
+                     (r"^\W*HUNGARUJO\W*$", "Aŭstrio", "", "", True),
+                     # Cochinchina's first town run into its member's line
+                     (r"^\W*Cap\s+St-Jacques\.", None, "Cap St-Jacques", "", False, r"^\W*Cap\s+St-Jacques\.\s*")],
+        # under Austria the gazetteer does not hold Zombor (Hungary's), so the heading after Nantes d'Avignonet's open
+        # address was taken into it with Jovanovitz's entry
+        (1907, 78): [(r"^\W*Zombor\s*\(Hung\.\)", None, "Zombor", "Hung.", True)],
+        # Holland «HOLAT» (Amsterdam, Den Haag) inside Spain's list; Spain again at Puerto de Cabras; «(DUJO» Holland again,
+        # Den Haag's list going on (Eggleton's Colombusstraat, Van der Ende's Obrechtstraat: Den Haag's streets; alphabetical
+        # after Bruijn)
+        (1907, 101): [(r"^\W*HOLAT\W*$", "Nederlando", "", "", True),
+                      (r"^\W*Puerto\s+de\s+Cabras", "Hispanio", "Puerto de Cabras", "Canarias", True),
+                      (r"^\W*ventura,\s*Canarias\)\.?\W*$", None, None, None, True),
+                      (r"^\W*\(DUJO\W*$", "Nederlando", "Den Haag", "", True)]}.items():
+    SWITCH_AT.setdefault(_k, []).extend(_v)
+# … AND THE BLOCKS UNDER ONE WRONG TOWN (DO10 (2), Garak, 2026-12-19 19:3x): a heading lost, so a whole country's list stood
+# under the town before, or a member's line or an address's end read as a town over the members after it
+for _k, _v in {
+        # Romania's last (Galatz: Ornstein, as 1906 prints him; Ripiceni, Deligne of Botosani) under the running head's
+        # «ISUJO» (… RUMANUJO — RUSUJO 195), then «Sukerfabrikejo», Deligne's address, read as a town; «RMIKSMIN Li» Russia's
+        (1905, 221): [(r"^\W*Sukerfabrikejo\W*$", None, None, None, True), (r"^\W*RMIKSMIN\b", "Rusio", "", "", True),
+                      (r"^\W*Abatskoje\s+Selo", None, "Abatskoje", "Tobolsk gub.", True),   # as 1906 PDF 298
+                      (r"^\W*\(gub\.\s*Tobolsk\)\.\W*$", None, None, None, True)],
+        # Chile's heading garbled («ULILIU (UHILI)»): Copiapo and Santiago under Bulgaria
+        (1906, 129): [(r"^\W*ULILIU\s*\(UHILI\)", "Ĉilio", "", "", True)],
+        # Guinea's heading cut, «FRANCA» | «GUINEO» (the running head «FRANCA GUINEO — FRANCUJO 89»), Konakry's list
+        # interleaved with Finland's last towns (Wasa, Wiborg, Willähti) from the column before, all under France (as 1905
+        # PDF 103); «Delage.», «Thibaut.», «Toutain.» Konakry's members read as towns (below); «FRANCGUJU» France's heading
+        (1906, 133): [(r"^\W*FRANCA\W*$", "Gvineo", "", "", True), (r"^\W*Wasa\.\W*$", "Finnlando", "Wasa", "", True),
+                      (r"^\W*GUINEO\W*$", "Gvineo", "Konakry", "", True), (r"^\W*FRANCGUJU\b", "Francio", "", "", True)],
+        # the Canaries' Santa Cruz de Tenerife after Iceland's heading, which the column order put above it; Iceland's list
+        # opens at «Bôggvisladir pr. Akuveyri» (near Akureyri)
+        (1906, 283): [(r"^\W*Santa\s+Cruz\s+de\s+Tenerife\.", "Hispanio", "Santa Cruz de Tenerife", "Canarias", True),
+                      (r"^\W*B\Sggvisladir\s+pr\.\s+Akuveyri", "Islando", "Bôggvisladir pr. Akuveyri", "", True)],
+        # Lisbon's list going on (rua dos Remedios, da Junqueira, da Madalena) after «'UALUJU», under Samana, the Dominican
+        # Republic's one town, read in from the column before (its heading cut, «REPUBLICA» | «DOMINICANA»: the country is
+        # not in the gazetteer, so Maldonado is left under Portugal for a ruling); the Azores' «Sao Jorge (Isla de)», a town
+        # not taken, so the 27 members after it, Romania's among them, stood under «Pinto (D Jose Joaquin)», Rezende's member
+        (1906, 297): [(r"^\W*REPUBLICA\W*$", "Dominika Respubliko", "", "", True),   # Samana's Maldonado (below)
+                      (r"^\W*'?UALUJU\W*$", "Portugalio", "Lisboa", "", True),
+                      (r"^\W*Sao\s+Jorge\s+\(Isla\s+de\)", None, "Sao Jorge", "Acores", True)],
+        # Romania's heading under Portugal; Turnu Magurele read as a member
+        (1906, 298): [(r"^\W*\S{0,2}\s*RUMANUJO\W*$", "Rumanio", "", "", True),
+                      (r"^\W*Turni\s+Magurele\.\W*$", None, "Turnu Magurele", "", True)],
+        # «URUGVAJO —», the running head's first half (… VENEZUELA'O 349), over the United States' last towns; «NRIGVATN»
+        # Uruguay's own heading, then Montevideo; Margarita Island, Venezuela's, read before Venezuela's heading
+        (1906, 379): [(r"^\W*URUGVAJO\s*—\W*$", None, None, None, True),
+                      (r"^\W*Vermillion\s+\(S\.\s*Dakota\)", None, "Vermillion", "S. Dakota", True),
+                      (r"^\W*NRIGVATN\b", "Urugvajo", "Montevideo", "", True),
+                      (r"^\W*Vas\s+uv\W*$", None, None, None, True),
+                      (r"^\W*Margarita\s+Isla\.\W*$", "Venezuelo", "Margarita Isla", "", True)],
+        # two columns under headings cut by the column split, as PDF 72: Chile's «ĈI|» (Santiago: Biault, De Robert), then
+        # Brazil's right column («NATTANT»: Rio de Janeiro's going on, Umbuzeiro, Vieira, after Souza Barros) and its towns
+        # not taken (Rio Grande de Sul, San Luiz de Maranhão, Santa Thereza, Santos, São Paulo); Chile's «LIO» (Santiago:
+        # Orellana, Sepulveda), Guadeloupe («1TATDT», Basse Terre, Moule, St-Barthelemy) and Guatemala («UUATEMALA»,
+        # Antigua), all under Santiago and Brazil's last towns
+        (1907, 71): [(r"^\W*ĈI\W*$", "Ĉilio", "", "", True), (r"^\W*NATTANT\W*$", "Brazilo", "Rio de Janeiro", "", True),
+                     (r"^\W*Rio\s+Grande\s+de\s+Sul\.\W*$", None, "Rio Grande de Sul", "", True),
+                     (r"^\W*San\s+Luiz\s+de\s+Maranh\S+\.\W*$", None, "San Luiz de Maranhão", "", True),
+                     (r"^\W*Santa\s+Thereza\.\W*$", None, "Santa Thereza", "", True),
+                     (r"^\W*Santos\s+\(S\.\s*Paulo\)\.\W*$", None, "Santos", "S. Paulo", True),
+                     (r"^\W*S\S+o\s+Paulo\.\W*$", None, "São Paulo", "", True),
+                     (r"^\W*LIO\W*$", "Ĉilio", "Santiago", "", True),
+                     (r"^\W*1TATDT\W*$", "Gvadelupo", "", "", True), (r"^\W*\$?\s*UUAULLUUTLO\W*$", None, None, None, True),
+                     (r"^\W*Basse\s+Terre\.\W*$", None, "Basse Terre", "", True),
+                     (r"^\W*UUATEMALA\W*$", "Gvatemalo", "", "", True)],
+        # «A Paris,» read as a member's line: Paris's whole list (Alexandre … Mohr, about 160) under Parc-Saint-Maur; «Burq.»,
+        # the end of Mohr Maurice's «5, r.» (rue Burq), read as a town over the rest
+        (1907, 91): [(r"^\W*(?:\S{1,2}\s+)?Paris,\W*$", None, "Paris", "", True)],
+        (1907, 92): [(r"^\W*Burq\.\W*$", None, None, None, True)],
+        # «Magenta.», an address's end read as a town, «…, 92, ru» / «Magenta.» (Villeurbanne's 31 after it) and «…,
+        # étrangères,» / «Magenta.» (Paris's 7): read as nothing (as a member's line it took in the next member's); in 1906
+        # «Villeurbanne, pres Lyon (Rhone).» read as a member, so its list stood under Villers-Cotterets, and «de la
+        # Renaissance.» (Charton's address) and «Dalbert.» (a member) read as towns
+        (1906, 232): [(r"^\W*Magenta\.\W*$", None, None, None, True),
+                      (r"^\W*Villeurbanne,\s+pres\s+Lyon", None, "Villeurbanne", "Rhône", True),
+                      (r"^\W*(?:de\s+)?(?:la\s+)?Renaissance\.\W*$", None, None, None, True)],
+        (1907, 93): [(r"^\W*Magenta\.\W*$", None, None, None, True)],
+        # THE DOMINICAN REPUBLIC AND DOMINICA (Miles 20:2x, forwarded by the editor, PIV's name;
+        # British Dominica «Dominiko», a country of its own, as Malto and Porto-Riko). Dr B. Maldonado of Samana: the 1905
+        # numbered list «10819. SAMANA, Republica Dominicana» (1905 PDF 54), the indexes «Maldonado B. Samanä (Rep.»
+        # (1905 PDF 379), «Maldonado (Dre) Samara (Dom» (1906 PDF 490). Under Portugal on 1905 PDF 220 and 1906 PDF 297
+        # (the heading cut, «REPUBLICA» | «DOMINICANA»), under Denmark on 1906 PDF 131 with Dominica's Brooks and Penn
+        # (agriculture school), the right column then Denmark's again after the running head «…RESPUBLIKO — EGIPTUJO 87»
+        # (Nykøbing, Odense …); on 1905 PDF 220 Lisbon's list goes on after him (Bonito, Almada; rua dos Remedios)
+        (1905, 220): [(r"^\W*REPUBLICA\W*$", "Dominika Respubliko", "", "", True),
+                      (r"^\W*Bonito\s+Jos", "Portugalio", "Lisboa", "", False)],
+        (1906, 131): [(r"^\W*DOMINICA\s*\(W\W*$", "Dominiko", "", "", True),
+                      (r"^\W*DOMINICANA\s+RESPUB", "Dominika Respubliko", "", "", True),
+                      (r"^\W*XESPUBLICO\s*—\s*EGIPTOJO", "Danio", "", "", True)]}.items():
+    SWITCH_AT.setdefault(_k, []).extend(_v)
+# a member's line read as a town: «Landes.» among Algiers's L-names (r. de Mogador, 85 members after it); «“Bouillon.»,
+# a second Bouillon after the first's entry (Saint-Servan's 24); «Pinto (D Jose Joaquin).», Rezende's member; Konakry's
+# «Delage.», «Thibaut.», «Toutain.»
+for _k, _v in {(1905, 70): [r"^\W*Landes\.\W*$"], (1906, 220): [r"^\W*Bouillon\.\W*$"],
+               (1906, 133): [r"^\W*Delage\.\W*$", r"^\W*Thibaut\.", r"^\W*Toutain\."], (1906, 232): [r"^\W*Dalbert\.\W*$"],
+               (1906, 297): [r"^\W*Pinto\s+\(D\s+Jose\s+Joaquin\)"]}.items():
+    NOT_TOWN_AT.setdefault(_k, []).extend(_v)
+# AN ADDRESS'S LAST LINE AFTER A BLANK LINE, READ AS A TOWN (DO10 (3), Garak, 2026-12-19 22:2x; the editor chose corrections by
+# row, made one page at a time): the entry before left on a house number and comma, a hyphen or a street's word, the blank line after it, then the
+# street's name alone, which the town test takes («…, 104,» / «Courcelles.», bd de Courcelles: 283 of Paris's 1904 members
+# under it). A general rule (the members after going on with the alphabet of those before) sorts most but misses Courcelles,
+# the OCR's order there being Delineau before Delcamp, and «a number and comma also end German entries before a real
+# heading» (the runbook): so a row each, read on the page (scratchpad m3b.py, ctx3.py). The line read as nothing, the town
+# in force kept. And Frankfurt's heading «Frankfurt a Mein.», which the gazetteer does not know, read as a member: its list
+# stood under Flensborg in 1905 and 1906, and in 1906 from Fulda on under «Oberrad.» (Fries's Wasserhofstrasse, 23, Oberrad)
+for _k, _v in {
+        (1904, 124): [(r"^\W*Courcelles\.\W*$", None, None, None, True)],                 # «…, 104,» / bd de Courcelles (Paris)
+        (1906, 205): [(r"^\W*Germain\.\W*$", None, None, None, True)],                    # «…, 157, bd St-» / «Germain.» (Paris)
+        (1904, 166): [(r"^\W*Escuela\.\W*$", None, None, None, True)],                    # «Malambito, 156,» / «Escuela.» (Lima)
+        (1905, 219): [(r"^\W*Escuela\.\W*$", None, None, None, True)],
+        (1906, 268): [(r"^\W*Mayor\s+\(Gracia\)\.\W*$", None, None, None, True)],         # «…, 81,» / calle Mayor (Gracia), Barcelona
+        (1905, 177): [(r"^\W*(?:de\s+)?Vergennes\.\W*$", None, None, None, True)],             # «…, 12, =» / «de Vergennes.» (Versailles)
+        (1905, 216): [(r"^\W*Miguel\.\W*\w?\W*$", None, None, None, True)],               # «…, 1° San 4» / «Miguel.» (Orizaba)
+        (1905, 129): [(r"^\W*Berlier\.\W*$", None, None, None, True)],                    # «…, 38, r. .» / «Berlier.» (Dijon)
+        (1906, 186): [(r"^\W*Levant\.\W*$", None, None, None, True)],                     # «…, 28, rue du» / «Levant.» (rue du Levant)
+        (1905, 180): [(r"^\W*Frankfurt\s+a\s+Mein\.\W*$", None, "Frankfurt am Main", "", True)],
+        (1906, 236): [(r"^\W*Frankfurt\s+a\s+Mein\.\W*$", None, "Frankfurt am Main", "", True),
+                      (r"^\W*Oberrad\.\W*$", None, None, None, True)]}.items():
+    SWITCH_AT.setdefault(_k, []).extend(_v)
+
+def line_rows(y, pages):
+    """BYLINE_AT and COUNTRY_AT_AT resolved on this text: ({(y, n): value}, {(y, n): value})"""
+    res = []
+    for table in (BYLINE_AT, COUNTRY_AT_AT):
+        got = {}
+        for (yy, p, pat), v in table.items():
+            if yy != y: continue
+            hit = [n for n, t in pages.get(p, []) if re.search(pat, t)]
+            if len(hit) == 1: got[(y, hit[0])] = v
+            else: print(f"  a line row not applied: {y} PDF {p} {pat!r}: {len(hit)} lines", file=sys.stderr)
+        res.append(got)
+    return res
+
 def entries(item, a, b):
     """[{pdf, line, country, town, region, text}] of the members' run, wrapped lines joined; and the headings read."""
     pages = DX.page_lines(item)
     y = int(re.search(r"_(\d{4})0005$", item).group(1))
+    BYLINE, COUNTRY_AT = line_rows(y, pages)   # re-keyed by the line's text (DO10, 2026-12-19)
     out, heads, country, town, region, cur, gap, town_at, doubt, pend = [], [], "", "", "", None, True, 0, False, None
+    after_country = False   # the line before was a country's heading (DO10, 2026-12-18: below, at the town)
     for p in range(a, b + 1):
         for ix, (n, l) in enumerate([(n0, x) for n0, l0 in join_regions(pages.get(p, [])) for x in split_runon(l0)]):
             s = l.strip()
             if not s: gap = True; continue
+            ac, after_country = after_country, False
             t = DX.lead(s)
             # the margin's letters and figure before an entry («Vi 4 Zawadski M., Kanonia ul., 28.», 1904 PDF 222), left
             # off where what follows has the entry's shape (2026-11-15)
@@ -370,6 +782,7 @@ def entries(item, a, b):
                 cur = None
                 heads.append((p, n, "town" if sw[2] else "country", f"{country} / {town or '—'} ← «{t}» (SWITCH_AT{', a heading' if sw[4] else ''})"))
                 if sw[4]: RAW[(y, n)] = t; continue
+                if len(sw) > 5 and re.search(sw[5], t): t = t[re.search(sw[5], t).end():]   # the heading run into the entry, cut off
             if ix <= 4 and (y, n) not in BYLINE:
                 rc = running_countries(t)
                 if rc:
@@ -377,6 +790,13 @@ def entries(item, a, b):
                         pend = (rc[0], p)
                         heads.append((p, n, "country", f"{rc[0]} ← «{t}» (the running head)"))
                     continue
+            # MALTA'S ADDRESSES WRAPPED (DO10 (1), Garak, 2026-12-19): Malta prints no town headings, so a short line that
+            # completes the open entry's address with its town is that entry's («Couv. St. Francesco, '» / «Rabato.», «Min.» /
+            # «Oss., Rabato.», «Flo» / «riana.»), never a heading: in 1904 «Rabato.» after Cauchi's entry took the 23 members
+            # after it, from Birkirkara, Vittoriosa, Hamrum, Valetta
+            if country == "Malto" and cur is not None and len(t.split()) <= 3 and not malta_find(cur["text"]) \
+                    and malta_find(cur["text"] + " " + t):
+                cur["text"] = cur["text"] + " " + t; continue
             if (RUNHEAD.search(t) or OJ.junk(t)) and (y, n) not in BYLINE: continue   # (a heading named in BYLINE is read though it looks like junk: «MA D A À S KA RU |», 1906 PDF 291)
             c = re.sub(r"[^A-ZÀ-ŽĈĜĤĴŜŬ -]", "", t).strip()
             # a country's heading has a country's word (run n: the margin's «Cr Rts As Ets» taken for one), or is a line in
@@ -391,15 +811,15 @@ def entries(item, a, b):
                 # … but one with a country's word ends the town in force, the country named or not («(ANARIAJ INSULOJ)»,
                 # 1906 PDF 282: Rodriguez of the Canaries kept Zwijndrecht's town; the accuracy check of 2026-11-01)
                 # (a strong word only: «IO» and the like in the margin's junk ended Lyon's town on 1904 PDF 113)
-                if new is None and re.search(r"(?:UJO|LANDO|INSULOJ)\b", c): town, region, town_at, doubt = "", "", len(out), False
+                if new is None and re.search(r"(?:UJO|LANDO|INSULOJ)\b", c): town, region, town_at, doubt, after_country = "", "", len(out), False, True
                 if new is False or new is None: cur = None; continue
                 if new is not None:
                     cur = None
                     # (a heading in brackets ends the town though it names the country in force: «(ANARIAJ INSULOJ)»
                     # under «ISLAS CANARIAS», which the re-cut column order put above the Dutch towns, 1906 PDF 282)
                     if new == country and tc.lstrip(" \\|").startswith("("): town, region, town_at, doubt = "", "", len(out), False
-                    if new == country: continue
-                    country, town, region, town_at, doubt, pend = new, "", "", len(out), False, None; heads.append((p, n, "country", f"{new or '(kontinento)'} ← «{c}»")); continue
+                    if new == country: after_country = True; continue
+                    country, town, region, town_at, doubt, pend = new, "", "", len(out), False, None; heads.append((p, n, "country", f"{new or '(kontinento)'} ← «{c}»")); after_country = True; continue
             # A LINE AFTER AN ENTRY NOT ENDED is its address run on, never a heading (the first look, 1905 PDF 72: «Hinglais,
             # …, 28, route» / «de Sétif.», «Kopf, …, 6, r.» / «Caraman.» taken for towns): the entry's text without its
             # closing mark at all, or ending on a hyphen or a street's abbreviation; a final comma is often the OCR's period
@@ -440,6 +860,19 @@ def entries(item, a, b):
                         and (gz_known(mo.group("town").strip(" ."), country) or REGABBR.fullmatch(mo.group("reg"))):
                     open_ = False
             m = TOWNH.match(th) if not open_ and not any(re.search(x, t) for x in NOT_TOWN_AT.get((y, p), ())) else None
+            # THE LINE STRAIGHT AFTER A COUNTRY'S HEADING IS ITS FIRST TOWN (DO10, 2026-12-18; Miles, the editor asked for the other
+            # 46 blocks to be examined in the meantime): of the 432 members held for no town (run 23tj, Malta's left out), most stood under a first town
+            # refused: the gazetteer's gaps («Buenos Aires» not in Argentina, «Santa Fe» and «Abo» too short, «Santa Cruz de
+            # Tenerife» not in Spain), the margin's junk before it («7” Auckland.», «„ Bâle [Basel].», «: Alger.,»), a state read
+            # as initials («Areias (S. Paulo).»). There the print always sets a town: a heading-shaped line, its junk before and
+            # its comma after left off, square brackets read as round, is taken (no entry is open after a country's heading)
+            mac = None
+            if ac and cur is None and not any(re.search(x, t) for x in NOT_TOWN_AT.get((y, p), ())):
+                th2 = re.sub(r"[,;:]+\s*$", ".", re.sub(r"^[^\wÀ-ž]{0,4}(?:\d[^\wÀ-ž]{0,3})?\s*", "", th)).replace("[", "(").replace("]", ")")
+                mac = TOWNH.match(th2)
+                if mac and ("," in (th2[:mac.start("reg")] if mac.group("reg") is not None else th2) or re.search(r"\d", th2)): mac = None
+                if mac: m, th = mac, th2
+            if country == "Malto": m = None   # no town headings in Malta (DO10 (1), above): each entry's town from its address
             cand = m.group("town").strip(" .") if m else ""
             if m and m.group("reg") is None and (STREETWORD.search(cand) or (
                     GZ.fold(cand) in {GZ.fold(s) for e in out[town_at:] for s in STREETNAME.findall(e["text"])}
@@ -466,8 +899,9 @@ def entries(item, a, b):
                                       MARGIN.sub("", cur["text"].rstrip(" ;|]'’\"”"))))):
                 cur["text"] += " " + t
                 continue
+            cand = m.group("town").strip(" .") if m else ""
             if m and "," not in (th[:m.start("reg")] if m.group("reg") is not None else th) and not re.search(r"\d", th) \
-                    and is_town(cand, m.group("reg"), country):
+                    and (mac is not None or is_town(cand, m.group("reg"), country)):
                 # the margin's dash or bar after the town left off («Alger -», 1904 PDF 57)
                 # the margin's capitals before the town left off («KI Beckenham», «LD Mulhouse», «Ê Biskra»; run p's
                 # sample: Howard «borne out» by the town «KI»)
@@ -487,6 +921,14 @@ def entries(item, a, b):
             # an entry begins after a blank line, or where the one before has ended («Bautheac P., notairia skribisto,»
             # runs on only when it ends in a comma or hyphen), or with the surname-and-comma shape
             starts = (was_gap or cur is None or ENTRY.match(t) or not cur["text"].rstrip().endswith((",", "-"))) and not open_
+            # A STREET'S LINE NEVER BEGINS AN ENTRY (DO10 (3), Garak, 2026-12-19; the editor): a line that
+            # opens on a house number and comma («2, r. Arago.», «42, r. de Varennes.», «12, Eldon Place, …») or on a
+            # street's abbreviation in small letters («r. de Pons.», «via Urbana, 33.») is the address of the entry before,
+            # a blank line between or not, the entry before ended with its period or not (Cartier E., …, «eksjuĝisto de la
+            # komerca juĝejo.» / «2, r. Arago.», 1905 PDF 69): set up as an entry of its own it was a member with no name
+            # (… but never a member with the margin's number before him: «11, Baranger, 13, quai Fossé.», «4, Kyhler Nath., …»,
+            # «7, “Martin Paul, …»: a name with its initials, forename, bracket, or comma and house number after the figure)
+            if cur is not None and STREETLINE.match(t) and not NAMEAFTERNUM.match(t) and not os.environ.get("JM_NO_STREETLINE"): starts = False
             if cur is not None and not starts or (cur is not None and t[:1].islower()):
                 cur["text"] = (cur["text"][:-1] + t) if cur["text"].endswith("-") and t[:1].islower() else cur["text"] + " " + t
                 continue
@@ -538,6 +980,13 @@ def bare(s):
     """A name's letters only, folded: «garcia-oltra», «Garcia Oltra» → «garciaoltra»."""
     return re.sub(r"[\W_]", "", DX.norm(s))
 
+# a name's letters with their accents set aside, and the letters NFD does not take apart read as their base (ł as l: else
+# «Głuchowski» meets the stray profile g-uchowski, «Łopatina» opatina)
+AFOLD = str.maketrans({"ł": "l", "ø": "o", "đ": "d", "ð": "d", "þ": "th", "æ": "ae", "œ": "oe", "ß": "ss", "ı": "i"})
+def afold(s):
+    s = unicodedata.normalize("NFD", s.lower().translate(AFOLD))
+    return re.sub(r"[\W\d_]", "", "".join(c for c in s if not unicodedata.combining(c)))
+
 def join(hits, item, p, surname, given, town):
     """(label, verdict, how, candidates): a strong hit on the surname, borne out by the profile."""
     ph = hits.get((item, p), {})
@@ -550,7 +999,19 @@ def join(hits, item, p, surname, given, town):
                 if bare(pp) == bare(surname): cands[pp] = "exact"
     # the search's «exact» is a roster name with the surname as one of its parts: the whole name only (the sample of run
     # p: «Martin A.» of Thiers went to SAINT-MARTIN, «Salvador Pérez» to SALVADOR FERRER)
-    cands = {pp: ("parto" if t == "exact" and DX.norm(pp) != DX.norm(surname) and bare(pp) != bare(surname) else t) for pp, t in cands.items()}
+    cands = {pp: ("parto" if t == "exact" and DX.norm(pp) != DX.norm(surname) and bare(pp) != bare(surname)
+                  and (os.environ.get("JM_NO_AFOLD") or afold(pp) != afold(surname)) else t) for pp, t in cands.items()}
+    # AN ACCENTED SURNAME'S OWN NAME IS EXACT (DO10, Garak, 2026-12-19 23:2x; the editor): the search keys
+    # its words without accents and calls kepinski «exact» for «Kępiński», but the test above, accents kept, took it for a
+    # part form («parto»), and where the search said «near» the join kept it so; «one exact name over its near forms»
+    # (exact_over_forms) never chose it: 205 entries held «du personoj» in runs tn and pa (Kępiński beside kaminski, Müller
+    # beside miller, Lefèvre beside lefebvre, Dobrzański beside dobrzanska; scratchpad m6.py), and a lone one held «near
+    # formo». The roster name that is the printed surname, accents aside, counts as exact. Measured on pola-1909 (the
+    # 11-18da hits): joined 256 → 340, «parto formo» 88 → 0, no join lost; a legilo on 40 of the new joins, the bearing
+    # facts shown: 36 yes, 2 no (both by the town route: Anna Türk to Julio's profile, Mańkowski of Kraków), 2 undecided
+    # (the editor 23:5x)
+    if not os.environ.get("JM_NO_AFOLD"):
+        cands = {pp: ("exact" if t == "near" and afold(pp) == afold(surname) else t) for pp, t in cands.items()}
     # … unless the surname and the next word make the roster name whole: a double surname («Garcia Oltra Santiago» is
     # GARCIA-OLTRA, not GARCIA borne out by «Santiago», run u's check)
     nxt = re.match(r"[A-ZÀ-Ž][\wÀ-ž'’-]+", given.strip("( "))
@@ -562,6 +1023,7 @@ def join(hits, item, p, surname, given, town):
     prefer = whole[0] if whole else ""
     if whole: cands = {whole[0]: "exact", **{pp: t for pp, t in cands.items() if t == "exact" and bare(pp) == bare(surname)}}
     name = f"{surname}, {given}" if given else surname
+    DX.WHY.clear(); DX.CTX = DX.entry_text(item, p, surname)   # the address beside the name (Ezri, 2026-12-20)
     borne = {pp: DX.borne_out(pp, name, surname, town) for pp in cands}
     # a name that is the town's own bears out nothing by the town («Flavigny (Abbaye de)» at Flavigny, run q's sample)
     if DX.norm(surname) == DX.norm(town): borne = {pp: ("" if b.startswith("la urbo") else b) for pp, b in borne.items()}
@@ -580,7 +1042,7 @@ def join(hits, item, p, surname, given, town):
         strong = [pp for pp, b in alt.items() if b]
         if len(strong) == 1: ok, borne[strong[0]] = strong, alt[strong[0]]
     # one exact name over its near forms (directory-extract.py exact_over_forms; «parto» is already set apart above)
-    ok = DX.exact_over_forms(ok, cands)
+    ok = DX.headings(DX.exact_over_forms(ok, cands), cands, surname)   # (the headings: Ezri, 2026-12-20)
     # (the whole name borne out over the plain surname; then ONE EXACT SURNAME OVER ITS PARTS, 2026-11-19: CODORNIU and the
     # stray CODORNIU-Y-STARICO both borne out by «Ricardo» were held as two people)
     if len(ok) > 1 and prefer in ok: ok = [prefer]
@@ -628,13 +1090,24 @@ OFFICES = [("prezidanto", r"Prezidanto"), ("vicprezidanto", r"Vic-?prezidanto"),
            ("komitatano", r"Komitatanoj?"), ("revizoro", r"Revizoroj?"), ("ano de la instruista komisio", r"La Instruista Komisio"),
            # (2026-10-31, item 7: offices not known ran on into the officer before them, Kraków's «Vickasisto», «Mastrinoj»)
            ("vickasisto", r"Vic-?kasisto"), ("mastro", r"Mastro"), ("mastrino", r"Mastrinoj?"),
-           ("konsul-agento", r"Konsul-?Agento"), ("anstataŭanto", r"Anstataŭantoj?"),
+           ("konsul-agento", r"Konsulo?-?Agento")   # (and «Konsulo-Agento», Majkowski's Jan Sas Dobrzański: DO10 (5), 2026-12-19)
+          , ("anstataŭanto", r"Anstataŭantoj?"),
            ("ano de la revizia komisio", r"Komisio Revizia,?|Revizia Komisio")]
 OFFICE_RE = re.compile(r"(?:^|(?<=[\s.;]))(" + "|".join(p for _, p in OFFICES) + r")\s*[:.]")
 PTITLES = re.compile(r"^(?:(?:D-ro|Dro|Prof\.|Prof-o|Inĝ\.|Mag\.|Pastro|S-ro|S-ino|F-ino|de|Filoz\.|med\.|Excmo,?|Sr\.|S-ro\.|D[.,]|»|v|\d)\s*)+")
 
 def office_of(label):
     return next(o for o, p in OFFICES if re.fullmatch(p, label))
+
+# A COMMITTEE OFFICER'S NAME OF THREE WORDS (DO10 (5), Garak, 2026-12-19; the editor): officers_pola takes the
+# first two words for forename and surname, so «Marja Kelles Krauz» became «Kelles Marja, Krauz.»; the three in the book's
+# 61 officers (scratchpad m5.py), and Majkowski's «Konsulo-Agento: Jan Sas Dobrzański», a row each, keyed by the PDF page and
+# the text officers_pola gives (a rule would also take an address for a name: «Fraenkel Natalja, Dystylarnia, Tyniec»)
+POLA_NAMES = {
+    (28, 'Kelles Marja, Krauz, str. Swoboda, dom „Oset".'): 'Kelles-Krauz Marja, str. Swoboda, dom „Oset".',
+    (25, "Andrzej Stefan, Dobrzański, juristo, Rynek 4."): "Dobrzański Stefan Andrzej, juristo, Rynek 4.",
+    (45, "Stanisław S-r, Szwede, (Lubelska 70)."): "Szwede Stanisław, S-ro, (Lubelska 70).",
+    (26, "Sas Jan, Dobrzański."): "Dobrzański Jan Sas."}
 
 def officers_pola(para, body):
     """[(office, the entry's text)] of a Polish committee paragraph («Prezidanto: D-ro … Aleksander Danziger …»)."""
@@ -698,12 +1171,13 @@ def entries_pola(item, a, b):
     pages = DX.page_lines(item)
     # committee: 0 the members, 1 after a society's heading, 2 inside its committee paragraph
     out, heads, country, town, region, cur, head, committee = [], [], "", "", "", None, None, 0
-    soc, para = "", None
+    soc, para, used = "", None, set()
     def ended(t): return t.rstrip().endswith(".") or bool(re.search(r"\(str\.\s*\?\s*№\s*\?\)$", t.rstrip()))
     def joined(x, t): return (x[:-1] + t) if x.endswith("-") and t[:1].islower() else x + " " + t
     def flush():
         # the committee's officers as entries of their own (see OFFICES)
         for office, text in officers_pola(para["text"], soc):
+            if (para["p"], text) in POLA_NAMES: used.add((para["p"], text)); text = POLA_NAMES[(para["p"], text)]
             out.append({"pdf": para["p"], "line": para["n"], "country": country, "town": town, "region": region, "text": text,
                         "doubt": False, "office": office, "body": f"{soc} en {town}" if town and town.lower() not in soc.lower() else soc})
     for p in range(a, b + 1):
@@ -742,6 +1216,9 @@ def entries_pola(item, a, b):
             cur = {"pdf": p, "line": n, "country": country, "town": town, "region": region, "text": s, "doubt": False}
             out.append(cur)
     if para is not None: flush()
+    # (the rows of POLA_NAMES guarded: a row no officer's text meets stops the tool, the text having changed under it)
+    if item == "reu-pola-adresaro-1909" and (a, b) == (1, 65) and set(POLA_NAMES) - used:
+        sys.exit("jarlibro-members.py: POLA_NAMES rows met by no officer (re-key them): " + "; ".join(f"PDF {p} «{t}»" for p, t in sorted(set(POLA_NAMES) - used)))
     # «Piątkowska Helena—lia edzino» («his wife», after her husband's entry): the note out of the forename
     for e in out: e["text"] = re.sub(r"\s*[—–]\s*(?=(?:lia|ŝia|ilia)\b)", ", ", NOADDR.sub("", e["text"]).strip())
     return out, heads
@@ -1196,7 +1673,7 @@ def parse_kausch(text):
     others = [x.strip() for x in re.split(r"[,;]", rest) if re.search(r"\d", x)]
     return m.group("sur"), m.group("given").strip(), occ + others
 
-# TEMEROV'S SIX LISTS OF VOLAPÜKISTS (2026-11-28; the editor: he doubted the Temerov lists needed Picard, since they are plain lists checked only for overlap with the known Esperantists, and said they should be handled like the Volapük address book, then approved to this parser): the born-digital tables of volapuk.temerov.org (signed ABSENCE-ADMISSIBLE, items
+# TEMEROV'S SIX LISTS OF VOLAPÜKISTS (2026-11-28; the editor: he doubted the Temerov lists needed readers, since they are plain lists checked only for overlap with the known Esperantists, and said they should be handled like the Volapük address book, then approved to this parser): the born-digital tables of volapuk.temerov.org (signed ABSENCE-ADMISSIBLE, items
 # temerov-lised-julanas, -tidanas, -tidalas, -profasoranas, -xamanas, -klubas; sources/born-digital-text/). A section a
 # year («=== section N: Yel 1887id ===»), a row a paragraph. The diplomas: «Nüm Nem Zif Län Dät Noet» (number, name, town,
 # land in Volapük, month and year, note: the occupation, then the holder's other diplomas, which their own lists give);
@@ -1517,6 +1994,66 @@ def roster_hits(item, roster="ROSTER-FULL-CROSS-ARC-2026-10-29.txt"):
             by[DX.norm(key or label)][label] = "exact"
     return {(item, 1): by}
 
+# MALTA PRINTS NO TOWN HEADINGS (DO10 of the build-debt review of 2026-12-17; Miles, the editor 22:5x): its
+# members stand in one list under the country, each address ending in the member's town («92, St. Gaetano, Hamrum», «Couv. St.
+# Francesco, Rabato», «Banco di Malta, Valetta»), so 161 of run 2026-11-23tj's 595 entries held for no town were Malta's (1906
+# PDF 292, 1905 PDF 215, 1904 PDF 163). The town: the last word of the address's last two chunks that is one of the islands'
+# towns, as printed
+MALTA = {GZ.fold(t) for t in """Valetta Valletta Sliema Hamrum Hamrun Rabato Rabat Misida Msida Zebbug Birkirkara Birchircara
+Bircircara Floriana Cospicua Senglea Vittoriosa Qormi Curmi Zeitun Zejtun Mosta Naxxar Attard Lia Lija Balzan Pieta Gzira Tarxien
+Paola Zabbar Marsa Dingli Siggiewi Mellieha Notabile Gozo Victoria Luqa Luka Birgu Bormla Isla Kalkara Zurrieq Gharghur Ghaxaq
+Marsaxlokk Marsascala Mgarr Mqabba Qrendi Safi Kirkop Gudja Zebbug""".split()}
+
+MALTA_FORM = {}
+for _t in """Valetta Valletta Sliema Hamrum Hamrun Rabato Rabat Misida Msida Zebbug Birkirkara Birchircara Bircircara Floriana Cospicua
+Senglea Vittoriosa Qormi Curmi Zeitun Zejtun Mosta Naxxar Naxaro Attard Lia Lija Balzan Pieta Gzira Tarxien Paola Zabbar Marsa Dingli
+Siggiewi Mellieha Notabile Gozo Victoria Luqa Luka Birgu Bormla Isla Kalkara Zurrieq Gharghur Ghaxaq Marsaxlokk Marsascala Mgarr
+Mqabba Qrendi Safi Kirkop Gudja""".split(): MALTA_FORM.setdefault(GZ.fold(_t), _t)
+MALTA_FORM.update({GZ.fold("Julian"): "St-Julian", GZ.fold("Cospriena"): "Cospicua"})   # «St-Julian» as printed; the OCR's «Cospriena»
+# a street whose town the volumes print beside it, for an address that names the street alone: «79, St Ursola, Valetta» (Bonici,
+# 1904-1906) for Bonnici-Mallia's «79, str. St-Ursola»; «Str. Conte Ruggero, Rabato» (Cauchi, 1905-1906) for Bianchi's «conte
+# Ruggero, 66». Strada Cristoforo and rue d'Argens are printed with no town: left
+MALTA_STREET = {GZ.fold("Ursola"): "Valetta", GZ.fold("Ruggero"): "Rabato"}
+MALTA |= set(MALTA_FORM)
+# «DOCKYARD, MALTA» IS COSPICUA (DO10 (1); the editor 15:1x, the dockyard's town, though the address prints none):
+# nine members, Dillon, Gati, Tortell, Vella, Zahrue, Padovani …; 1904's «Gate E ande Decker Malta» is the Gati Emanuel of
+# 1906's «Dockyard Malta»
+MALTA_DOCKYARD = True
+
+def _one_off(a, b):
+    """Whether a and b are one edit apart (a letter misread, lost or added)."""
+    if a == b: return True
+    if abs(len(a) - len(b)) > 1: return False
+    if len(a) == len(b): return sum(x != y for x, y in zip(a, b)) == 1
+    if len(a) > len(b): a, b = b, a
+    return any(b[:i] + b[i + 1:] == a for i in range(len(b)))
+
+def malta_find(text):
+    """The Maltese town an address names, its last (DO10 (1), Garak, 2026-12-19): a word wrapped with a hyphen joined («Ra- E» /
+    «bato.», «Ra-» / «ato.»), two pieces read apart joined («Flo riana»), one letter misread («Miside», «Raato», «Voletta») for a
+    town of six letters or more, the Italian «Naxaro»; the list's own form. '' if none."""
+    t = re.sub(r"(\w)-\s+(?:[^\w\s]{0,2}[A-Z]?[^\w\s]{0,2}\s+)?(?=[a-z])", r"\1", text)
+    ws = re.findall(r"[A-Za-zÀ-ž'’]+", t)
+    for i in range(len(ws) - 1, -1, -1):
+        for w in ((ws[i - 1] + ws[i]) if i else None, ws[i]):
+            if not w or not w[:1].isupper(): continue
+            f = GZ.fold(w)
+            if f in MALTA_FORM: return MALTA_FORM[f]
+            if len(f) >= 5:   # (a town of six letters or more: «Maria» of «Gesu Maria» is not Marsa)
+                near = [k for k in MALTA_FORM if len(k) >= 6 and _one_off(f, k)]
+                if len(near) == 1: return MALTA_FORM[near[0]]
+    if MALTA_DOCKYARD and re.search(r"\b(?:Dockyard|Decker)\W+Malta\b", t): return "Cospicua"
+    for w in reversed(ws):
+        if GZ.fold(w) in MALTA_STREET: return MALTA_STREET[GZ.fold(w)]
+    return ""
+
+def malta_town(e, rest, given=""):
+    """MALTA PRINTS NO TOWN HEADINGS: the town of the member's own address, then of the name's field where the parse put the
+    address there («Calleja (F'"” G) via San Antonio. 3-4. Rabato.», «Tonna (Rev. … Notabile.»)."""
+    w = malta_find(" ".join(x for x in rest if x.strip())) or malta_find(given)
+    if w: e["town"] = w; return True
+    return False
+
 def judge(a, hits, item, e, bparse):
     """(surname, the rest of the name, the chunks, label, verdict, how, candidates) of one entry."""
     sur, given, rest = bparse(e["text"])
@@ -1530,7 +2067,7 @@ def judge(a, hits, item, e, bparse):
     elif WIFE.match(given.strip()): verdict = "held: sinjorino (edzino)"
     # a firm, its partners after «et» («Dupuis et Lussier, advokatoj», «Spineux et Cie»: the samples of p and q)
     elif re.match(r"^(?:et|&|kaj|and|und|y|e|u\.)\s", given): verdict = "held: firmao"
-    elif not e["town"]: verdict = "held: sen urbo"
+    elif not e["town"] and not (a.book == "tutmonda" and e.get("country") == "Malto" and malta_town(e, rest, given)): verdict = "held: sen urbo"
     # a doubtful town bears nothing out (Garcia «borne out» by «Vicente», run t's sample)
     else:
         # (nor the congress's town, which half the roster's profiles name: Boulogne)

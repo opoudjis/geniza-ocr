@@ -124,6 +124,10 @@ def main():
                          "pages the candidate rule cannot see (approved by the editor as suggested, 2026-09-28 01:06: Kovno "
                          "Esperanto, Ruslanda Esperantisto, …). The accept rule is unchanged, so a mixed page is "
                          "never swapped whole; its Russian reading feeds ocr-layout-mixed / ocr-garbage-filter.")
+    ap.add_argument("--skip-since", type=float, default=None,
+                    help="RESUME (CU17, 2026-12-17): skip an item whose RUSSIAN.json was written at or after this time "
+                         "(seconds since the epoch): tools/cupel-russian.sh passes its step's first start, so a run "
+                         "started again reads only the items not yet finished")
     a = ap.parse_args()
     force = set(a.all_pages.lstrip("=").split(",")) if a.all_pages else set()
     known = set()
@@ -139,6 +143,9 @@ def main():
             continue
         if force and stem not in force:
             continue
+        rj = os.path.join(a.root, stem, "RUSSIAN.json")
+        if a.skip_since is not None and os.path.exists(rj) and os.path.getmtime(rj) >= a.skip_since:
+            print(f"  done before the restart: {stem}"); continue
         # THE LANGUAGE TABLE FILTERS (2026-10-03): the Russian model reads only texts the table lists with a Cyrillic
         # language. Not in the table → refused: declare the item's languages (DECLARED in ocr-text-languages-table.py)
         # and rebuild the table first (the 28 Sep chain read 220 items by script detection alone).

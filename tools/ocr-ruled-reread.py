@@ -33,6 +33,10 @@ A ruled reading is still a machine reading: it is looked at before the ruling is
 """
 import os, re, sys, json, argparse, subprocess, tempfile, glob
 from PIL import Image
+# The temp folder by its real path (built 2026-12-17, Miles, the editor to the debt review's step 2, CU9; as
+# ocr-reocr-best.py and ocr-smallcaps-reread.py since 2026-12-11): inside the sandbox TMPDIR is a link, and Tesseract
+# handed a file under it reads nothing.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
@@ -110,6 +114,7 @@ def main():
                                                    "geniza", "sources", "ocr-rendersearch"))
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    refused = []
     for row in open(a.rulings, encoding="utf-8"):
         if not row.strip() or row.startswith("#"):
             continue
@@ -145,6 +150,12 @@ def main():
         was5 = recognised5(oldt, lex) if oldt is not None else None
         print(f"{corpus} p.{page}: psm6 was {was} ({was5} of 5+ letters) · " +
               " · ".join(f"psm{p} {score[p]} ({score5[p]})" for p in PSMS) + f"  → psm {best}")
+        # a reading of 0 words is no result (CU9): refused, nothing written, and the run ends non-zero; a dry run that
+        # reads 0 at every setting is a fault until shown otherwise (the runbook's «If a step fails»)
+        if not WORD.findall(cands[best]):
+            print(f"  REFUSED {corpus} p.{page}: 0 words at every setting; nothing written")
+            refused.append(f"{corpus}:{page}")
+            continue
         if not a.dry_run:
             open(os.path.join(d, f"page-{page:04d}.ruled.txt"), "w", encoding="utf-8").write(cands[best])
             json.dump({"pdf": pdf, "page": page, "lang": lang, "ppi": PPI, "rotate": rotate,
@@ -152,6 +163,8 @@ def main():
                        "recognised_before": was, "recognised_5plus": score5,
                        "recognised_before_5plus": was5}, open(os.path.join(d, f"page-{page:04d}.ruled.json"),
                                                        "w", encoding="utf-8"), indent=1)
+    if refused:
+        sys.exit(f"{len(refused)} pages refused, 0 words read: {', '.join(refused)}")
 
 
 if __name__ == "__main__":

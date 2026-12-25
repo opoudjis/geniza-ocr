@@ -33,6 +33,12 @@ file    Files a return: `page-NNNN.vision.txt` in the item's folder for every bl
         key, appended to --record; a line in `<run dir>/FILED.tsv`. A batch with no return is logged in
         `FAILED-BATCHES.txt`. --as-add: as `page-NNNN.vision-add.txt` instead, appended to the OCR, for a return that
         cut text to «[...]» (a reader's output limit): a partial page must not stand in for the whole.
+        (2026-12-17, CU4) A page with a vision reading already is KEPT, not filed again (rule 5), and named; a «NOT
+        READABLE» block is filed as nothing, as «NOT SEEN» is; two tags for one page in a return are filed as one reading.
+        --join: for the second half of a page read in halves (--crop bottom, its own batch), the return joined after the
+        first half's reading, the lines the halves share kept once.
+render  (2026-12-17, CU5) refuses a stored image under 200 px a side (the 1×1 stub of vr76) and lists it in
+        RENDER-REFUSED.tsv: render it again with --via-render.
 """
 import os, re, sys, argparse, tempfile, shutil, collections
 import concurrent.futures as fut
@@ -72,6 +78,9 @@ def interior_boost(g):
     return g.point(lambda v: 0 if v <= lo else 255 if v >= hi else (v - lo) * 255 // (hi - lo))
 
 
+MIN_SIDE = 200   # px: a stored image narrower or shorter than this is no page (CU5)
+
+
 def render(a):
     sys.path.insert(0, HERE)
     import ocr_page_images as OPI
@@ -102,7 +111,16 @@ def render(a):
             for b, tag, p in by[c]:
                 if p not in im: continue
                 os.makedirs(os.path.join(a.dir, b), exist_ok=True)
-                g = grey(Image.open(im[p]), a.channel)
+                src = Image.open(im[p])
+                # a stored image too small to be a page (vr76, 2026-12-10: a 1×1 white stub saved as the page's image, and
+                # the reader returned NONE for a page of print): refused, not rendered, and listed in RENDER-REFUSED.tsv;
+                # render it again with --via-render (built 2026-12-17, Miles, the editor to the debt review, CU5)
+                if min(src.size) < MIN_SIDE:
+                    print(f"REFUSED {c} p{p} ({b} {tag}): stored image {src.size[0]}×{src.size[1]} px, under {MIN_SIDE}; render it with --via-render", flush=True)
+                    with open(os.path.join(a.dir, "RENDER-REFUSED.tsv"), "a", encoding="utf-8") as f:
+                        f.write(f"{b}\t{tag}\t{c}\t{p}\t{src.size[0]}x{src.size[1]}\n")
+                    continue
+                g = grey(src, a.channel)
                 if a.crop:   # the top or bottom 55% at the scan's own resolution, the halves overlapping by a tenth
                     w, h = g.size
                     g = g.crop((0, 0, w, h * 55 // 100) if a.crop == "top" else (0, h * 45 // 100, w, h))
@@ -134,27 +152,51 @@ def file_return(a):
     txt = open(ret, encoding="utf-8").read()
     key = {l.split("\t")[0]: l.rstrip("\n").split("\t") for l in open(os.path.join(a.dir, b, "KEY.tsv")) if l.strip()}
     blocks = dict(re.findall(r"=== (\d\d) ===\n(.*?)(?=\n=== (?:\d\d|NOTES) ===|\Z)", txt, re.S))
-    wrote = 0; nones = []; missing = [t for t in key if t not in blocks]
-    for tag, body in blocks.items():
+    wrote = 0; nones = []; kept = []; missing = [t for t in key if t not in blocks]
+    # (built 2026-12-17, Miles, the editor to the debt review's step 2, CU4; the cupel runbook's C11a)
+    # the blocks gathered by page first: a dense page read in two halves (render --crop top, then bottom, two tags for one
+    # page) is filed as ONE reading, the halves in tag order, the lines the halves share (they overlap by a tenth) once
+    pages = collections.OrderedDict()
+    for tag, body in sorted(blocks.items()):
         if tag not in key: continue
         if body.strip() == "NONE": nones.append(tag); continue
         # a page the reader could not see (vr45 b061, 2026-11-13: «NOT SEEN» had been written as the page's vision
-        # reading, over the OCR): nothing filed; the length check lists it for a reader of its own
-        if body.strip().upper().startswith("NOT SEEN"): nones.append(tag + ":not-seen"); continue
-        _, c, p = key[tag][:3]; p = int(p); d = os.path.join(R, c)
+        # reading, over the OCR), or could not read for faded print («NOT READABLE», vr88, cupel 32, 2026-12-14: marked
+        # «NOT SEEN» by hand then): nothing filed; the length check lists it for a reader of its own
+        head = body.strip().upper()
+        if head.startswith("NOT SEEN"): nones.append(tag + ":not-seen"); continue
+        if head.startswith("NOT READABLE"): nones.append(tag + ":not-readable"); continue
+        _, c, p = key[tag][:3]
+        pages.setdefault((c, int(p)), []).append(body.strip())
+    for (c, p), parts in pages.items():
+        d = os.path.join(R, c)
         if os.path.exists(os.path.join(d, f"page-{p:04d}.hand.txt")) or os.path.exists(os.path.join(d, f"page-{p:04d}.ruled.txt")): continue
         # --as-add (2026-10-25, small capitals round 1b, b010): a return that cut the prose to «[...]» (a reader's output
         # limit) is no whole page: it is filed as `page-NNNN.vision-add.txt`, appended to the chosen reading, the OCR kept
         kind = "vision-add" if a.as_add else "vision"
-        open(os.path.join(d, f"page-{p:04d}.{kind}.txt"), "w", encoding="utf-8").write(body.strip() + "\n"); wrote += 1
+        out = os.path.join(d, f"page-{p:04d}.{kind}.txt")
+        # a page that has a vision reading already is not filed again (rule 5): kept, and named; with --join (the second
+        # half of a page read in two, a batch of its own) the return is joined after the reading there
+        if os.path.exists(out) and not a.join: kept.append(f"{c}:{p}"); continue
+        if a.join:
+            if not os.path.exists(out): kept.append(f"{c}:{p}:no-first-half"); continue
+            parts = [open(out, encoding="utf-8").read().strip()] + parts
+        text = parts[0]
+        for nxt in parts[1:]:
+            a_l, b_l = text.split("\n"), nxt.split("\n")
+            k = next((k for k in range(min(15, len(a_l), len(b_l)), 0, -1)
+                      if [x.strip() for x in a_l[-k:]] == [x.strip() for x in b_l[:k]]), 0)
+            text = "\n".join(a_l + b_l[k:])
+        tmp = out + ".tmp"
+        open(tmp, "x", encoding="utf-8").write(text + "\n"); os.replace(tmp, out); wrote += 1
     if not os.path.exists(a.record):
         open(a.record, "w", encoding="utf-8").write(f"# Vision transcriptions — {os.path.basename(os.path.abspath(a.dir))}\n\n"
                                                     "Returned text verbatim, batch by batch (tools/ocr-vision-batch.py file).\n\n")
     with open(a.record, "a", encoding="utf-8") as f:
         f.write(f"## {b}\n\nKey (tag → corpus, page):\n\n```\n" + "".join(f"{k}\t{v[1]}\t{v[2]}\n" for k, v in sorted(key.items()))
                 + "```\n\n### Returned text, verbatim\n\n" + txt.strip() + "\n\n")
-    with open(os.path.join(a.dir, "FILED.tsv"), "a") as f: f.write(f"{b}\t{ret}\t{wrote}\t{','.join(nones)}\t{','.join(missing)}\n")
-    print(f"{b}: {len(blocks)} blocks · {wrote} filed · NONE {nones} · missing {missing}")
+    with open(os.path.join(a.dir, "FILED.tsv"), "a") as f: f.write(f"{b}\t{ret}\t{wrote}\t{','.join(nones)}\t{','.join(missing)}\t{','.join(kept)}\n")
+    print(f"{b}: {len(blocks)} blocks · {wrote} filed · NONE {nones} · missing {missing}" + (f" · KEPT, a vision reading there already: {kept}" if kept else ""))
 
 
 if __name__ == "__main__":
@@ -169,6 +211,7 @@ if __name__ == "__main__":
                     help="render: draw the page with pdftoppm (as a viewer does) instead of extracting its stored image")
     ap.add_argument("--interior-boost", action="store_true",
                     help="render: the boost image stretched by the page's middle, not the whole scan (a black frame, faint ink)")
+    ap.add_argument("--join", action="store_true", help="file: join each page's return after its vision reading there (the second half of a page read in two halves)")
     ap.add_argument("--as-add", action="store_true", help="file: as page-NNNN.vision-add.txt (lines added to the OCR), for a return that cut text to «[...]»")
     a = ap.parse_args()
     if a.mode == "render" and not a.pdfs: sys.exit("render needs --pdfs")

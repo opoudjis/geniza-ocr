@@ -64,3 +64,47 @@ def cyrillic(item):
 def label(item):
     n = nonlatin(item)
     return "/".join(sorted(x.capitalize() for x in n)) if n else ""
+
+
+# THE DECLARATION AND THE MAIN LANGUAGE (CU16, 2026-12-17, Miles; the build-debt review, the editor's ruling): the tools that
+# stood on a hand list (C7a's GERMAN_EO, the --main passes' list, the column passes' fixed «deu») or on the table's first
+# language (the page-language check, R174: a batch declared French is still Esperanto in the current gate until its own
+# gate) ask here. The declarations are tools/ocr-text-languages-table.py's DECLARED, found by its own declared_key
+# (an exact name, else the longest prefix). The table itself is unchanged: where a Latin-script declared main and the
+# gate's measure disagree, the gate's order stands there (the editor, 2026-10-14).
+TESS_CODE = {"esperanto": "epo", "french": "fra", "german": "deu", "czech": "ces", "polish": "pol", "catalan": "cat",
+             "dutch": "nld", "spanish": "spa", "swedish": "swe", "italian": "ita", "danish": "dan", "english": "eng",
+             "portuguese": "por", "slovak": "slk", "estonian": "est", "hungarian": "hun", "tagalog": "fil",
+             "russian": "rus", "ukrainian": "ukr", "bulgarian": "bul", "latvian": "lav", "lithuanian": "lit",
+             "finnish": "fin", "norwegian": "nor", "croatian": "hrv", "slovenian": "slv", "romanian": "ron",
+             "greek": "ell", "latin": "lat"}
+
+
+def _builder():
+    if "b" not in _T:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location("ocr_text_languages_table", os.path.join(HERE, "ocr-text-languages-table.py"))
+        m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+        _T["b"] = m
+    return _T["b"]
+
+
+def declared(item):
+    """The item's declared languages in order, main first, «-cited» ones left out; None if nothing declares it."""
+    B = _builder(); k = B.declared_key(item)
+    return None if k is None else tuple(x for x in B.DECLARED[k][0] if not x.endswith("-cited") and not x.endswith("?"))
+
+
+def main(item):
+    """The item's main language: the declared main where a declaration names one, else the table's first licensed
+    language; None if neither knows the item."""
+    d = declared(item)
+    if d:
+        return d[0]
+    t = _table().get(item)
+    return next((x for x in t if not x.endswith(("-cited", "?"))), None) if t else None
+
+
+def code(lang):
+    """Tesseract's model code for a language («french» → «fra»), or None where we have none."""
+    return TESS_CODE.get(lang)

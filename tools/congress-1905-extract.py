@@ -3,7 +3,10 @@
 editor 2026-11-13 through Miles; both lists taken
 out of dowse/unuopaj-tekstoj-a-1868-1906's readers, Miles 2026-11-14). Ezri, 2026-11-14.
 
-    tools/congress-1905-extract.py --hits HITS.tsv --tag TAG [--write] [--show N]
+    tools/congress-1905-extract.py --hits HITS.tsv --tag TAG [--gazetteer BUILD] [--write] [--show N]
+
+--gazetteer BUILD (DO11, Miles 2026-12-17): the {loĝado} lines take the town from the gazetteer's build (its forms of source
+K05, this list's towns under the headings in Esperanto, COUNTRY_EO), as tools/adresaro-extract.py does; without, as printed.
 
 THE NOMARO, sources/ocr-preferred/Nomaro de la kongresanoj 1905.txt: the printed list of the congress-goers by country
 (17 headings, FRANCE … SUISSE), one entry a line, town, name and address in tab-separated columns:
@@ -43,6 +46,15 @@ DATE, DNOTE = "1905-08", "⟦la dato de la kongreso⟧"
 KONG = "Unua Universala Kongreso de Esperanto, Bulonjo-ĉe-Maro, 1905"
 COUNTRIES = ["FRANCE", "ALLEMAGNE", "AUTRICHE", "BULGARIE", "BELGIQUE", "ESPAGNE", "POLOGNE", "HOLLANDE", "PÉROU", "MEXIQUE",
              "SUÈDE", "TURQUIE", "FINLANDE", "GRANDA BRITUJO", "ITALIE", "RUSSIE", "SUISSE"]
+# THE HEADINGS IN ESPERANTO, for the gazetteer (DO11 of the build-debt review of 2026-12-17; Miles, the editor 21:3x):
+# tools/gazetteer.py reads a country by its Esperanto key, so «RUSSIE», «ITALIE», «SUISSE» printed no country it knew, and
+# «Rome», «Berne», «Varna» stood ambiguous; the period's names, as the other directories print them
+COUNTRY_EO = {"FRANCE": "Francujo", "ALLEMAGNE": "Germanujo", "AUTRICHE": "Aŭstrujo", "BULGARIE": "Bulgarujo", "BELGIQUE": "Belgujo",
+              "ESPAGNE": "Hispanujo", "POLOGNE": "Pollando", "HOLLANDE": "Nederlando", "PÉROU": "Peruo", "MEXIQUE": "Meksikujo",
+              "SUÈDE": "Svedujo", "TURQUIE": "Turkujo", "FINLANDE": "Finnlando", "GRANDA BRITUJO": "Granda Britujo", "ITALIE": "Italujo",
+              "RUSSIE": "Rusujo", "SUISSE": "Svisujo"}
+def country_eo(c):
+    return COUNTRY_EO.get(c, c)
 # the titles before a name (the Nomaro's French and its Esperanto second part; the OCR's «MIle», «M[me?]»)
 TITLE = re.compile(r"^(?:(?:M\.|MM\.|Mme|Mlle|MIle|M\[me\?\]|Mme\.|Mlle\.|Sro|Srino|Sino|Fino|Pino|Simo|S-ro|S-ino|S-rino|F-ino|le|Le|Dr|Dre|Dro|D-ro|Prof\.?|Abbé|l'abbé|Rev\.?|Pastro|Miss|Mrs|Mr\.?|Lieutt|Lino|kaj)\s+)+")
 WOMAN = re.compile(r"^(?:Mme|Mlle|MIle|M\[me\?\]|Sino|Srino|Fino|Pino|Simo|S-ino|S-rino|F-ino|Miss|Mrs|Lino)\b")
@@ -191,19 +203,29 @@ def anchor(t):
     aw = t.split()[:12]
     return " ".join(aw + ["⟨fino⟩"] * max(0, 6 - len(aw)))
 
-def lines_for(hp, ident, shown, loc, anc, town, street, numtxt, src):
+def lines_for(hp, ident, shown, loc, anc, town, street, numtxt, src, tshown=None, tnote=""):
     conf = f"📣 (sen fontindiko; {DNOTE}; ⟦identigo: {ident}⟧{numtxt})"
     out = [f"- $$$ {hp} **{DATE}** · {{kongreso: {KONG}}} · {shown} estas en la {src} de la Unua Universala Kongreso de Esperanto (Bulonjo-ĉe-Maro, 1905). · {anc} · {loc} · [?] · {conf}"]
     if town:
+        # the town by the gazetteer where --gazetteer names a build (DO11): the Esperanto name in the key, the national
+        # name beside it in the sentence, the article in the note, as tools/adresaro-extract.py; else as printed
+        tshown = tshown or town
         where = f", {street}" if street else ""
-        out.append(f"- $$$ {hp} **{DATE}** · {{loĝado: {town}}} · {shown} loĝas en {town}{where}, laŭ la {src} de la Unua Universala Kongreso de Esperanto. · {anc} · {loc} · [?] · {conf}")
+        tc = conf[:-1] + f"; {tnote})" if tnote else conf
+        out.append(f"- $$$ {hp} **{DATE}** · {{loĝado: {town}}} · {shown} loĝas en {tshown}{where}, laŭ la {src} de la Unua Universala Kongreso de Esperanto. · {anc} · {loc} · [?] · {tc}")
     return out
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--hits", required=True); ap.add_argument("--tag", required=True); ap.add_argument("--write", action="store_true")
     ap.add_argument("--show", type=int, help="print the Nomaro entry of this number and its index match, and stop")
+    ap.add_argument("--gazetteer", help="the gazetteer build whose towns the lines take (profiles/gazetteer/GAZETTEER-FORMS-TAG.tsv, "
+                                        "source K05); without it the towns stay as printed")
     a = ap.parse_args()
+    GZ, gz = None, {}
+    if a.gazetteer:
+        s_ = importlib.util.spec_from_file_location("gazetteer", os.path.join(ROOT, "tools", "gazetteer.py"))
+        GZ = importlib.util.module_from_spec(s_); s_.loader.exec_module(GZ); gz = GZ.forms(a.gazetteer)
     nom, idx = nomaro(), index()
     got, loose = align(nom, idx)
     if a.show:
@@ -244,8 +266,14 @@ def main():
         shown = (e["title"] + " " if e["title"] else "") + e["name"]
         street = e["rest"] if STREETISH.search(e["rest"] or "") else ""
         numtxt = f"; ⟦n-ro {num} de la presita listo, laŭ la indekso de UK-anoj⟧" if num else ""
+        tk, tshown, tnote = e["town"], None, ""
+        g = gz.get(("K05", e["town"], country_eo(e["country"]), "")) if e["town"] else None
+        if g and g["article"]:
+            tk, tshown, tnote = GZ.town_line(g, e["town"]); cnt["towns by the gazetteer"] += 1
+        elif e["town"] and gz:
+            cnt["towns as printed (the gazetteer joined none)"] += 1
         lines += lines_for(pr[2], f"{pr[0]}, laŭ {how} en la profilo", shown, f"{NKEY}, PDF {e['page']}, l. {e['line']}", anchor(e["text"]),
-                           e["town"], street, numtxt, "nomaro de la kongresanoj")
+                           tk, street, numtxt, "nomaro de la kongresanoj", tshown, tnote)
     # the index entries with no Nomaro entry: joined on their own, by initials or forename only (no town is printed)
     DX.SELF_KEY = UKEY
     for x in loose:

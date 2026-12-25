@@ -50,7 +50,7 @@ def table():
     """-> (ledger file name, {item: (osr, posta_mundi, reason)} for the PRESENCE ONLY items, {key: item})"""
     global _T
     if _T is None:
-        leds = sorted(glob.glob(os.path.join(G, "ocr", "runs", "OCR-ABSENCE-LEDGER-*.tsv")), key=os.path.basename)
+        leds = sorted(glob.glob(os.path.join(G, "ocr", "runs", "OCR-ABSENCE-LEDGER-*.tsv")), key=lambda f: os.path.basename(f)[:-4])   # without «.tsv»: «…-cupel36» before «…-cupel36-2b» (2026-12-25, Ezri: the unfinished first ledger was taken, and a whole signed journal marked)
         if not leds: sys.exit("presence_only: no ocr/runs/OCR-ABSENCE-LEDGER-*.tsv")
         k2i, i2k = {}, {}
         with open(os.path.join(G, "OCR-ITEM-TABLE.tsv"), encoding="utf-8") as fh:

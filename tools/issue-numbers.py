@@ -38,16 +38,19 @@ HAND = os.path.join(G, "profiles", "ISSUE-NUMBERS-HAND.tsv")
 
 # «N-ro», «N:o», «No», «Nr.», «Nro», «Nero», and the OCR's «N9», «N?», «N?9», «N'», «Ne», «N.» for «N°»
 # (and the supplement's «Kromfolio de « LINGVO INTERNACIA », n-ro 6 (Junio) 1912», «n-roj 8-12»)
-NUMBER = r"(?:\bN(?:-?ro|ero|r|o|:o|[9?'’\"“”°ºe.:]{1,2})|\bn-roj?)\.?\s*(\d{1,2})\??\.?(?:\s*[-—–]\s*(\d{1,2})\b)?"
+# (1) A MASTHEAD OF THREE NUMBERS (built 2026-12-17, Miles, the editor to the debt review's step 2: «N-ro 8-9-10 (224-226)»,
+# 1912.6 PDF 31, had been read 8-9): the first and the LAST taken, the middle one optional
+NUMBER = r"(?:\bN(?:-?ro|ero|r|o|:o|[9?'’\"“”°ºe.:]{1,2})|\bn-roj?)\.?\s*(\d{1,2})\??\.?(?:\s*[-—–]\s*\d{1,2}(?=\s*[-—–]\s*\d))?(?:\s*[-—–]\s*(\d{1,2})\b)?"
 # (Lingvo Internacia's «.0» files, the year's front matter and covers, are labelled by the year alone, SIGLA-PLACES's first
 # rule: not read; Pola Esperantisto's first volume, Lwów 1906-1907, not numbered by the month: «Februaro 1907 … No. 4»)
 JOURNALS = [
     dict(siglum="LInt", configs=["lingvo-internacia", "lingvo-internacia-1906-1914"], stem=r"^Lingvo Internacia (1[89]\d\d)\.([1-9]\d*)$",
          masthead=None,   # the config's «dating» pattern
-         whole=r"\((\d{2,3})(?:\s*-\s*(\d{2,3}))?\)", not_monthly={1899, 1905, 1906}, max_number=24),
+         whole=r"\((\d{2,3})(?:\s*-\s*\d{1,3}(?=\s*-\s*\d))?(?:\s*-\s*(\d{1,3}))?\)", not_monthly={1899, 1905, 1906}, max_number=24,
+         runhead=r"(?i)^\W*\d{1,4}\W+Lingvo\s+Internacia\W{0,3}N\W?r?o\.?\s*(\d{1,2})\b"),
     dict(siglum="PolEsp", configs=["pola-esperantisto-1906-1914", "pola-esperantisto-1908-anno-2"], stem=r"^ANNO_e1c_(19\d\d)(\d{4})$",
          masthead=r"(?i)\bJaro\b[^\n]{0,14}?\bN\W{0,2}[ro]?[o.]?\s*\d|WARSZAWA\W{1,4}VARSOVIO",
-         whole=None, not_monthly={1906, 1907}, max_number=24),
+         whole=None, not_monthly={1906, 1907}, max_number=24, runhead=None),
 ]
 WINDOW = 12
 YEAR = re.compile(r"\b(18[89]\d|19[0-2]\d)\b")
@@ -85,6 +88,8 @@ def read_journal(j, parse, hand):
     """Rows [item, pdf, year, number, basis, words] and the problems, for one journal."""
     files = texts(j)   # (first: it takes Lingvo Internacia's masthead from its config)
     mrx, nrx = re.compile(j["masthead"]), re.compile(NUMBER)
+    rhx = re.compile(j["runhead"]) if j.get("runhead") else None
+    runheads = {}   # (stem, pdf) → (year, number, the line): the running head «‹page› Lingvo Internacia N-ro ‹n›» (3)
     wrx = re.compile(j["whole"]) if j["whole"] else None
     heads = []   # every masthead in order: dict(stem, pdf, year, n, w, m, words)
     npages, base, run = {}, {}, 0   # each piece's pages, and where it starts in the run of all the pieces (for the issues' lengths)
@@ -94,6 +99,10 @@ def read_journal(j, parse, hand):
         npages[stem] = max([int(pieces[i]) for i in range(1, len(pieces) - 1, 2)] or [0]); base[stem] = run; run += npages[stem]
         for i in range(1, len(pieces) - 1, 2):
             ls = pieces[i + 1].split("\n")[:WINDOW]
+            if rhx:
+                for l in [x for x in ls if x.strip()][:2]:
+                    mh = rhx.search(l)
+                    if mh: runheads[(stem, int(pieces[i]))] = (fy, int(mh.group(1)), l.strip()[:60]); break
             for k, l in enumerate(ls):
                 hit = mrx.search(l)
                 if not hit: continue
@@ -108,6 +117,11 @@ def read_journal(j, parse, hand):
                 md = parse(w.replace("Ĵ", "J"))
                 # (a year the OCR misread, «(Novembro 1942)», «4942», «19144» in 1912 and 1914: the month with the file's year)
                 if not md or md[0] != y: md = parse(re.sub(r"\b[14]9[0-4]\d{1,2}\b", str(y), w.replace("Ĵ", "J")))
+                # (2) A YEAR GARBLED INTO LETTERS (built 2026-12-17: «N-ro 5 193 Marto 1gu8», 1908.2 PDF 47, was N-ro 3; the
+                # month did not read, so the misread number stood alone and was taken): a four-character word that begins
+                # with 1 and mixes digits with the letters the OCR puts for them, after a month's name, read as the file's year
+                if not md or md[0] != y:
+                    md = parse(re.sub(r"\b1[0-9gqoOuUlIiszSZ]{3}\b", lambda t: str(y) if re.search(r"[A-Za-z]", t[0]) else t[0], w.replace("Ĵ", "J")))
                 m = (md[1], md[2]) if md and md[0] == y and y not in j["not_monthly"] else None
                 # a line the pattern takes that reads nothing, below a page's first four lines, or with a year far from
                 # the file's, is not a masthead («Vjaro 1780. Schiller tiam eliris…»; «Uppsala. La abonoj estas enskribataj…»)
@@ -128,7 +142,10 @@ def read_journal(j, parse, hand):
         h["w"] = None
         if h["whole"] and h["year"] in off:
             a = h["whole"][0] - off[h["year"]]
-            b = h["whole"][1] - off[h["year"]] if h["whole"][1] and h["whole"][1] > h["whole"][0] else None
+            w1 = h["whole"][1]
+            if w1 and w1 < h["whole"][0]:   # «(237-9)»: the last part's missing digits are the first's (2026-12-17)
+                k = len(str(w1)); w1 = int(str(h["whole"][0])[:-k] + str(w1))
+            b = w1 - off[h["year"]] if w1 and w1 > h["whole"][0] else None
             if 1 <= a <= j["max_number"]: h["w"] = (a, b if b and a < b <= j["max_number"] else None)
     # the readings resolved, in order: the candidates that read; agreeing, or one: that one; disagreeing: the one between
     # the number before (resolved) and the next masthead's first reading in the year
@@ -237,7 +254,39 @@ def read_journal(j, parse, hand):
             cur = (h["year"], num, pos(h), reach(h))
         capped(stem, npages[stem])
         last = stem
-    return rows, probs, len(files), len(heads)
+    return rows, probs, len(files), len(heads), runheads, [s for s, _p in files]
+
+
+def runhead_rows(rows, runheads, stems):
+    """(3) A MASTHEAD NOT READ BEFORE A PAGE THE REGISTER KEEPS (built 2026-12-17, Miles, the editor to the debt
+    review's step 2; 1903.3's N-ro 7 and 1903.5's N-ro 10 had labelled their pages with the number before, unflagged): the
+    running heads checked against the number in force at their page. A running head one past that number, in the same
+    year, is the next issue: a row «kurantkapo» at its first such page, or at the page before where that page carries no
+    running head of the old number (the masthead's page, whose top the OCR missed). Any other disagreement is listed only.
+    Rows (any basis, by hand too) and runheads are of one journal; returns (new rows, problems)."""
+    new, probs = [], []
+    by = collections.defaultdict(list)
+    for r in rows: by[r[0]].append(r)
+    for stem in stems:
+        rs = sorted(by.get(stem, []), key=lambda r: int(r[1]))
+        heads = sorted((p, v) for (st, p), v in runheads.items() if st == stem)
+        seen = set()
+        for p, (fy, n, line) in heads:
+            cur = None
+            for r in rs + new:
+                if r[0] == stem and int(r[1]) <= p and (cur is None or int(r[1]) >= int(cur[1])): cur = r
+            if cur is None or cur[3] == "?": continue
+            lo, hi = int(cur[3].split("-")[0]), int(cur[3].split("-")[-1])
+            if lo <= n <= hi or (stem, n) in seen: continue
+            seen.add((stem, n))
+            if n == hi + 1 and int(cur[2]) == fy:
+                prev = runheads.get((stem, p - 1))
+                at = p if (prev and prev[1] == hi) or p - 1 <= int(cur[1]) else p - 1
+                new.append([stem, at, fy, str(n), "kurantkapo", f"the running head, PDF {p}: «{line}» (the masthead not read)"])
+                probs.append(f"{stem}, PDF {p}: the running head reads N-ro {n} under N-ro {cur[3]}: a row at PDF {at}")
+            else:
+                probs.append(f"{stem}, PDF {p}: the running head reads N-ro {n} under N-ro {cur[3]} ({cur[4]}), not written: «{line}»")
+    return new, probs
 
 
 def main():
@@ -252,7 +301,12 @@ def main():
     parse = hf().masthead_parse
     allrows = []
     for j in JOURNALS:
-        rows, probs, nf, nh = read_journal(j, parse, hand)
+        rows, probs, nf, nh, runheads, stems = read_journal(j, parse, hand)
+        # the hand rows of this journal's files count as rows in force for the running heads (3)
+        hrows = [[k[0], k[1], r["year"], r["number"], "mane", r["source"]] for k, r in hand.items() if k[0] in set(stems)]
+        have = {(r[0], int(r[1])) for r in rows}
+        rh, rprobs = runhead_rows(rows + [h for h in hrows if (h[0], int(h[1])) not in have], runheads, stems)
+        rows += [r for r in rh if (r[0], r[1]) not in hand]; probs += rprobs
         allrows += rows
         cnt = collections.Counter(r[4] for r in rows)
         print(f"{j['siglum']}: {nf} files, {nh} mastheads, {len(rows)} rows ({', '.join(f'{k} {v}' for k, v in cnt.most_common())}); {len(probs)} to look at:")
@@ -271,7 +325,7 @@ def main():
                 " issue_number()). Columns: the item (its file's name), the issue's first PDF page, the year, the number, the basis"
                 " («kapo-OSR»: the masthead's number as the OCR reads it; «tuta numero»: the whole number less the year's offset;"
                 " «monato»: the month, in a year whose number is its month; «inter»: between two numbers one apart; «daŭrigo»: the"
-                " issue goes on from the piece before; «mane»: by hand; «?»: not read, the file's number stays), the source.\n")
+                " issue goes on from the piece before; «kurantkapo»: the running head of a page whose issue's masthead did not read; «mane»: by hand; «?»: not read, the file's number stays), the source.\n")
         f.write(HEAD + "\n")
         for r in allrows: f.write("\t".join(str(x) for x in r) + "\n")
     os.replace(tmp, OUT)

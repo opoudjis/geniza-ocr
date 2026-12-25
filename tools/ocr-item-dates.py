@@ -40,6 +40,18 @@ def _mod(n, p):
     a = sys.argv; sys.argv = [a[0]]; s.loader.exec_module(m); sys.argv = a; return m
 
 RULED = {   # item → (year or None, kind or None, the ruling)
+    # 2026-12-24, cupel35 (Miles; the kind left to the date rule and the signed lines): books with no year in the name, or a wrong one
+    'ludovikito-la-franca-periodo': (1988, None, 'La franca periodo de Esperanto kaj Louis de Beaufront: the title page'),
+    'ludovikito-leteroj-de-sebert': (1990, None, 'Leteroj de Sebert al Ludoviko: detala raporto pri la Delegacia afero: the title page'),
+    'ludovikito-kial-ludoviko-abdikis': (1990, None, 'Kial Ludoviko abdikis? Leteroj de Sebert al Ludoviko: the title page'),
+    'ludovikito-postrikolto-de-ludovikajhoj': (1985, None, 'Postrikolto de ludovikaĵoj: the title page'),
+    'ludovikito-preparado-de-la-bulonja-kongreso': (2011, None, "La preparado de la bulonja kongreso: laŭ korespondaĵoj ĉirkaŭ Michaux: the disc's year; the work prints none"),
+    'ludovikito-carlo-bourlet-kaj-la-revuo': (1992, None, 'Carlo Bourlet kaj la revuo: the title page'),
+    'ludovikito-1917-forpasis-nia-majstro': (1991, None, '1917, forpasis nia majstro: the second part of Eĉ jarcento ne sufiĉis, 1991'),
+    'ludovikito-dummilitaj-esperoj': (1991, None, 'Dummilitaj esperoj: the supplement to PVZ, kajero 10-bis, 1991'),
+    'banet-fornalowa-antoni-grabowski': (2002, None, 'Antoni Grabowski: eminenta Esperanto-aganto: the imprint, the 2nd edition'),
+    'hoen-emile-peltier': (1963, None, "Emile Peltier, apostolo de katolika esperantismo: the imprint; the booklet itself, IKUE's edition of 2024 being hoen-1963-emile-peltier"),
+    'emanuelsson-valdemar-langlet-1999': (2002, None, "Valdemar Langlet – en glömd hjälte?: the 3rd, revised edition of 2002; «1999» in the name is the first edition's"),
     # 2026-11-15, cupel24a C10, dates fixed (Miles; the kind left to the date rule): a number at the head of the file name
     # read as the year (1880, 1881, 1996), and items with no year parsed, each year read from its masthead or imprint
     # (scratch c10-years.py: the years printed on the first three pages)
@@ -83,7 +95,8 @@ RULED = {   # item → (year or None, kind or None, the ruling)
     "item-1364": (1914, "PRIMARY", "Itala Esperantisto, anno 4, no. 8 (the Bitoteko record; anno 4 is 1914, as items 1360, 1361, 1363, ruled 1914); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
     "item-1374": (1908, "PRIMARY", "Notizie esperantiste, no. 1, December 1908 (the Bitoteko record; BPEAPE 10208: Dec 1908–Nov 1909); PRIMARY ruled (the editor 2026-11-15 15:3x)"),
     "item-1349": (1912, None, "Itala Esperantisto, Anno II, February–March («1977», misread) no. 5-6 (11-12): Anno II no. 8 is December 1911"),
-    "item-1365": (1915, None, "Itala Esperantisto, Jaro V, April (the masthead; Jaro IV = 1914)"),
+    "item-1328": (1904, None, "L'Esperantista (Itala Societo), Jaro 2, no. 8, August 1904 (the Bitoteko record, sources/web-2026-11-11-bitoteko/MANIFEST.tsv; found by Quark 2026-12-22; the tool's own guess was 1921)"),
+    "item-1365": (1919, None, "Itala Esperantisto, Jaro V, no. 2, April–July 1919 (the masthead «APRILO JULIO 19[1]9»; its page 1 prints a letter of 25 June 1919); CORRECTED 2026-12-22 (Quark, Miles) from 1915, reckoned from Jaro IV = 1914: the journal paused in the war"),
     "Por Francujo, per Esperanto": (1915, None, "Pour la France, par l'Espéranto / Por Francujo, per Esperanto, the war-time issue: 1915 on its pages"),
     "japanchristian30unknuoft": (1932, None, "The Japan Christian Year-Book, its 30th volume (1932)"),
     # 2026-11-15 23:3x, born-digital (signed by the editor 22:5x): Internet Archive's OCR text of the book
@@ -508,6 +521,594 @@ TEXT_READ.update({it: (None, "the first line «Yel NNNNid» is the list's year h
 WEB.update({it: (None, "SECONDARY", "volapuk.temerov.org's «Volapükanef» list, a modern compilation of the diplomas, examiners "
                  "and clubs (1881–1931), saved by Miles's spider 2026-11-24; no date on the site, so SECONDARY")
             for it in TEMEROV_LISTS})
+# CUPEL 29'S BORN-DIGITAL HALF (Ezri, 2026-12-10 02:4x; the editor 02:3x; the items of
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-09-SIGNED-c29bd-*.txt, batch 104). The tool's own guesses read years out of the
+# running text (a Wikipedia page took its subject's birth year, and Zamenhof's pages «1908» as PRIMARY), so each item's
+# year is the one its text dates itself by, read by Ezri: every page of Wikipedia the snapshot of 2026-12-09; each issue
+# of Esperantologio / Esperanto Studies by its own head, its covers with it; GIL's Beiheft 17 by its imprint (2010).
+# All SECONDARY, written after 1914. With no date of its own (the lingviko.net articles, the Ahtna pages): no year, the
+# kind SECONDARY by WEB, as the Temerov lists. Wickersham's diaries (1900–1941) are left out of this rule: their kind is
+# each page's own date, to be ruled.
+def _c29_items(group, rev=""):
+    p = os.path.join(G, "ocr", "method", f"born-digital-spec-c29bd-{group}-2026-12-09{rev}.tsv")
+    return [l.split("\t")[0] for l in open(p, encoding="utf-8").read().splitlines()[1:] if l.strip()] if os.path.exists(p) else []
+_C29_WHY = "Ezri's reading of the text's own date, 2026-12-10 (the editor)"
+RULED.update({it: (2026, "SECONDARY", f"a Wikipedia page of the snapshot of 2026-12-09 (cupel 29); {_C29_WHY}")
+              for it in _c29_items("wikipedia", "-r2")})
+_C29_EES = {"ees1": 1999, "ees2": 2001, "ees3": 2005, "ees4": 2009, "ees5": 2011, "ees6": 2013, "ees7": 2015, "ees8": 2018}
+RULED.update({it: (_C29_EES[it.split("-")[1][:4]], "SECONDARY", f"Esperantologio / Esperanto Studies, nova serio "
+              f"{it.split('-')[1][3]}, the issue's head ({_C29_EES[it.split('-')[1][:4]]}); {_C29_WHY}")
+              for it in _c29_items("ees")})
+RULED.update({it: (2010, "SECONDARY", f"Interlinguistische Informationen, Beiheft 17 (GIL, Berlin 2010); {_C29_WHY}")
+              for it in _c29_items("gil17")})
+# BATCH 102'S LORENZ AND POSTNIKOV PAGES (Miles 2026-12-10 02:5x, on Ezri's note 02:4x: the tool's guesses ruled where wrong;
+# the right ones left to it: denik 2018, the article's own timestamp; rodina 2026, its address's date)
+_B102_WHY = "Miles's reading of the page, 2026-12-10, on Ezri's note (Ezri’s note asked that any wrong dates be corrected by a ruling in ocr-item-dates.py)"
+RULED.update({
+    "esperantaretradio-2017-08-francisko-valdomiro-lorenz": (2017, "SECONDARY", f"the post of August 2017 (its address, /2017/08/); the «2021» heading the tool took is another post of the blog's feed; {_B102_WHY}"),
+    "openlist-postnikov-aleksandr-alekseevich-1880": (None, "SECONDARY", f"no year of the page found; the «1880» of its address is A. A. Postnikov's birth year, not the page's; {_B102_WHY}"),
+    "pt-wikipedia-francisco-lorenz": (2023, "SECONDARY", f"the page's «7 de junho de 2023» (its last edit), fetched 2026-12-01; {_B102_WHY}"),
+})
+# RULED WITH NO YEAR (Ezri 2026-12-10 09:3x, a dry run: «RULED with year None falls through to the name step … so the
+# dates file still says 1880, labelled «ruled»»; a None year elsewhere means a kind-only ruling, so it cannot change):
+# these items have NO year, and no later step (the name, the text header, the reader, the pages) may give them one
+NO_YEAR = {"openlist-postnikov-aleksandr-alekseevich-1880"}
+# cupel 31's two clippings with no catalogue date (Miles, 2026-12-13 00:2x): the page step read the agency slip's printed
+# «Fondé en 1889» as 131866F5-0079's year, so both were RULED undated (NO_YEAR) until the editor ruled; he accepted
+# Ezri's readings at 00:2x, both 1913 (the kind by the rule: PRIMARY)
+RULED.update({
+    "onb-hachette-13192704-0028": (1913, None, "no date in the ÖNB catalogue; Bourlet's obituary, Jornal do Commercio (Rio), his death «12 de Agosto do corrente anno», so 1913 (Ezri's reading; the editor accepted it 2026-12-13 00:2x)"),
+    "onb-hachette-131866F5-0079": (1913, None, "no date in the ÖNB catalogue (the agency slip's «Fondé en 1889» is not its year); after 1908 by its text, 1913 by its folder's neighbours, Mappe 36, all 1913 (Ezri's reading; the editor accepted it 2026-12-13 00:2x)"),
+})
+RULED.update({
+    "orcasonian-dave-richardson-book-on-orcas-pioneer": (2009, "SECONDARY", f"the post's byline, «July 6th, 2009»; {_C29_WHY}"),
+    "orcasonian-jim-geoghegan-exhibit": (2013, "SECONDARY", f"the post's byline, «June 25th, 2013»; {_C29_WHY}"),
+    "alaska-state-library-finding-aid-598": (2019, "SECONDARY", f"the finding aid's date, «2019 June»; {_C29_WHY}"),
+    "archives-west-geoghegan-papers-0718": (2014, "SECONDARY", f"the finding aid's «2014 (Last modified: 4/29/2020)»; not the papers' 1936; {_C29_WHY}"),
+    "wickersham-2009-old-yukon-pp257-262": (1938, "SECONDARY", f"Wickersham's Old Yukon, written for its first edition of 1938, read in Cole's of 2009; {_C29_WHY}"),
+    "salinas-monteagudo-kritikoj-de-kabe": (2026, "SECONDARY", f"the post's date, «30 Aŭgusto 2026»; {_C29_WHY}"),
+    "morgan-1998-good-time-girls": (1998, "SECONDARY", f"the e-book's first edition, 1998; {_C29_WHY}"),
+    "richardson-2010-usona-esperantisto-geoghegan": (2010, "SECONDARY", f"Usona Esperantisto 2010:3; {_C29_WHY}"),
+    "balliol-library-2020-load-of-old-babel-aleut": (2020, "SECONDARY", f"the blog post of 2020-05-08; {_C29_WHY}"),
+    "alaskan-history-2020-sept-oct-pp36-39": (2020, "SECONDARY", f"Alaskan History, Sept-Oct 2020; {_C29_WHY}"),
+    "schonemann-behrens-2021-alfred-hermann-fried": (2021, "SECONDARY", f"Brill, 2021; {_C29_WHY}"),
+    "pola-esperantisto-2007-n003-kabe": (2007, "SECONDARY", f"Pola Esperantisto 2007, n-ro 3; {_C29_WHY}"),
+})
+_C29_UNDATED = {"lingviko-wacha-antau-sosurumo": "lingviko.net's article, undated (its latest citation 1997)",
+                "lingviko-ratkai": "lingviko.net's article on Ido in Hungary, undated",
+                "ahtna-dictionary-p10-p471": "the Ahtna dictionary's pp. 10 and 471, the editor's paste; the dictionary's year not read"}
+TEXT_READ.update({it: (None, f"{why}: its years are its subject's, not its writing") for it, why in _C29_UNDATED.items()})
+WEB.update({it: (None, "SECONDARY", f"{why}; written after 1914, so SECONDARY; {_C29_WHY}") for it, why in _C29_UNDATED.items()})
+# Wickersham's diaries RULED 2026-12-10 02:4x (the editor): the item takes the diaries' first
+# year, so PRIMARY by the rule; each page's own year is in ocr/runs/OCR-PAGE-DATES-2026-12-10.tsv (tools/ocr-page-dates.py
+# wickersham_diaries(), the page's heading «Diary N, YYYY»), so the pages from 1915 on are SECONDARY page by page
+RULED["wickersham-diaries-1900-1941"] = (1900, None, "Wickersham's diaries, written day by day 1900–1941: the item the first "
+    "year; every page dated by its own heading in OCR-PAGE-DATES-2026-12-10 (the editor 2026-12-10)")
+# cupel 29's scan half (Miles, 2026-12-10 14:2x, read from each text, for its dowse): years the name or a page misgave
+RULED.update({
+    "waringhien-1887-kaj-la-sekvo": (1990, "SECONDARY", "Waringhien, «1887 kaj la sekvo…», 2-a eldono (Antverpeno: Flandra Esperanto-Ligo, 1990; its title page, PDF 3; the first edition 1979 under another title): the «1887» of the title, not its year; CORRECTED 2026-12-10 16:3x (Miles) from 1980, a misreading, when the siglum was filled"),
+    "kolker-vojagxo-en-esperantolando": (2026, "SECONDARY", "Kolker, Vojaĝo en Esperanto-lando, 4-a eldono (Pizo: Edistudio, «© 2026», PDF 5; earlier editions 1992, 2002, 2005); CORRECTED 2026-12-10 16:3x (Miles) from 2005, the third edition's year, when the siglum was filled"),
+    "Albert Saint-Martin _ militant d'avant-garde (1865-1947) _ -- Larivière, Claude , 1948- -- Collection Luttes ouvrières, Laval, Québec, tirage de -- isbn13 9782890350069 -- 103add48bf38fb9783171df34582675b -- Anna’s Archive":
+        (1979, "SECONDARY", "Larivière, Albert Saint-Martin, militant d'avant-garde: «Dépôt légal : Bibliothèque nationale du Québec, 4e trimestre 1979»; the name's 1865 is his birth"),
+    "Marvels _ the life of Clarence Bicknell _ botanist, -- Lester, Valerie Browne, 1939- author -- Kibworth Beauchamp, 2018 -- Kibworth Beauchamp _ -- isbn13 9781789014945 -- 21f28c3726d18b653721c8d8cfabc416 -- Anna’s Archive":
+        (2018, "SECONDARY", "Lester, Marvels (Kibworth Beauchamp: Matador, 2018); the name's 1939 is the author's birth"),
+    "Reign of terror _ the Budapest memoirs of Valdemar Langlet -- Langlet, Valdemar, 1872-1960; Translation of_ Langlet, -- Open Road Integrated Media, -- isbn13 9781620878095 -- 2110962e1a254eda1f54ffaeb69f224c -- Anna’s Archive":
+        (2012, "PRIMARY", "Langlet, Reign of Terror, the English translation «Copyright © Valdemar Langlet, 2012» of memoirs of 1944-1945 (Verk och dagar i Budapest, Stockholm 1946); the name's 1872 is his birth; PRIMARY ruled as a first-person memoir (the editor 2026-12-10 15:3x, cupel 29 C10, then approved for Deligny and Langlet)"),
+    "Deligny_-_Mia_esperantista_vivo,_1943": (1943, "PRIMARY", "Deligny, Mia esperantista vivo (1943); PRIMARY ruled as a first-person memoir (the editor 2026-12-10 15:3x, cupel 29 C10, as Langlet)"),
+    "privat-rolland-bon-voisinage-1977": (1977, "PRIMARY", "Privat and Rolland, Bon voisinage (1977), their letters from 1910; PRIMARY ruled (the editor 2026-12-10 15:3x, cupel 29 C10)"),
+    "fragmentsofautob00mosciala": (1899, None, "Felix Moscheles, Fragments of an Autobiography (London: Nisbet, 1899), siglum Mosch1899"),
+    "inbohemiawithdum00moscrich": (1896, None, "Felix Moscheles, In Bohemia with Du Maurier (London: Fisher Unwin, 1896), siglum Mosch1896"),
+    "370128062-Laboro16": (1913, None, "Laboro (Madrid), the Ido paper, its masthead «Madrid, Julio-Oktobro 1913 N.» 16-17"),
+    "370129393-Laboro19": (1914, None, "Laboro (Madrid), the Ido paper, its masthead «Madrid, Januaro-Februaro 1914 N.» 19"),
+})
+
+# The web fetches' first two batches, eight typed studies (Miles, 2026-12-22; signed by the editor 18:23 and 18:25:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-22-SIGNED-web-histories-1.txt and -web-studies-2.txt): each year from its signed line
+RULED.update({
+    "hoen-1963-emile-peltier": (1963, "SECONDARY", "Hoen, Emile Peltier, apostolo de katolika esperantismo (Tilburg: Piet Smits, April 1963); the text is the IKUE's typed re-edition of 2024"),
+    "halladay-2025-esperanto-india": (2025, "SECONDARY", "Halladay, The Historical Journal 68 (2025), 1159–1184"),
+    "nygaard-socialismens-verdenssprog": (2020, "SECONDARY", "Nygaard, Arbejderhistorie; the PDF made in May 2020"),
+    "gomes-2012-esperantismo-portugal": (2012, "SECONDARY", "Gomes, O Esperantismo em Portugal (master's thesis, ISCTE, Lisboa, 2012)"),
+    "tark-2025-edgar-von-wahl": (2025, "SECONDARY", "Tark, Keel ja Kirjandus, 2025"),
+    "gordin-2022-einsteinian-language": (2022, "SECONDARY", "Gordin, The British Journal for the History of Science 55 (2022), 145–165"),
+    "imerlishvili-2025-beyond-words": (2025, "SECONDARY", "Imerlishvili, Beyond Words (Laidlaw Scholars, University of St Andrews, August 2025)"),
+    "minnaja-2006-contributi-lombardi": (2006, "SECONDARY", "Minnaja, Contributi lombardi alla letteratura esperanto (talk, Milano, 11 November 2006)"),
+})
+# The web fetches' third batch, four texts (Miles, 2026-12-22; signed by the editor 21:59:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-22-SIGNED-web-histories-3.txt); two pages carry no date and get none
+RULED.update({
+    "esperanto-cz-osobnosti": (2026, "SECONDARY", "Český esperantský svaz, «Osobnosti», a living text, undated (people to 2021): the year it was saved, 2026-12-19 and -22"),
+    "eitner-dresden-1918-1935": (None, "SECONDARY", "Eitner, «Esperantogeschichte im Raum Dresden»: a web page with no date; the name's 1918–1935 are its subject"),
+    "wollenberg-berliner-esperanto-geschichte": (None, "SECONDARY", "Wollenberg, on the history of Esperanto in Berlin: no date; not before 1999, the latest year it names"),
+    "gacond-1968-historio-volapuk": (1968, "SECONDARY", "Gacond, «Historio pri la internacia lingvo», radio talks 231–238, 13 March to 4 May 1968"),
+})
+NO_YEAR |= {"eitner-dresden-1918-1935", "wollenberg-berliner-esperanto-geschichte"}
+# The web fetches' fourth batch, seven texts (Miles, 2026-12-23; signed by the editor 00:37:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-studies-4.txt); each year read in the text itself
+RULED.update({
+    "gomes-2016-esperanto-em-portugal": (2016, "SECONDARY", "Gomes, O Esperanto em Portugal (doctoral thesis, ISCTE-IUL, Lisboa, December 2016)"),
+    "beckmann-2021-esperanto-kunstsprache": (2023, "SECONDARY", "Beckmann, Esperanto: Geschichte und Vision einer Kunstsprache (doctoral thesis, Humboldt-Universität zu Berlin, published 2023, lightly revised; defended 12 November 2021)"),
+    "najera-2014-esperanto-comunicacion-humana": (2014, "SECONDARY", "Nájera Sepúlveda, Esperanto y comunicación humana, 2nd ed., 30 July 2014 (1st ed. 30 August 1991)"),
+    "gil-beiheft-14-2007-esperanto-heute": (2007, "SECONDARY", "Interlinguistische Informationen, Beiheft 14 (Berlin: GIL, November 2007)"),
+    "gil-beiheft-22-2015-blanke-stenografie": (2015, "SECONDARY", "Interlinguistische Informationen, Beiheft 22 (Berlin: GIL, November 2015)"),
+    "struck-2022-iberian-patterns": (2022, "SECONDARY", "Pilar Requejo de Lamo, the blog Esperanto & Internationalism (B. Struck's project), 7 September 2022"),
+    "struck-2023-iberian-esperantists": (2023, "SECONDARY", "Pilar Requejo de Lamo, the blog Esperanto & Internationalism (B. Struck's project), 28 June 2023"),
+})
+# The web fetches' fifth batch, 55 pages (Miles, 2026-12-23; signed by the editor 01:06:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-pages-5.txt): Javier Guerrero's posts by their day of publication, as the signed
+# list gives it (years in a post's name are its subject); historio.ru's pages by the date the text itself carries, two have none
+RULED.update({it: (int(d[:4]), "SECONDARY", f"Guerrero, the blog Esperantaj Bitoj, {d}") for it, d in (l.split() for l in """
+esperantajbitoj-kataluna-esperantisto-1 2013-12-30
+esperantajbitoj-kataluna-esperantisto-2 2014-01-31
+esperantajbitoj-kataluna-esperantisto-3 2018-12-09
+esperantajbitoj-kataluna-esperantisto-4 2020-12-11
+esperantajbitoj-la-suno-hispana-1 2018-12-20
+esperantajbitoj-pongamos-que-hablo-de-madrid 2022-10-26
+esperantajbitoj-esperanto-la-malaguena-el-curioso-libro 2011-02-16
+esperantajbitoj-el-congreso-que-nunca-fue 2012-07-14
+esperantajbitoj-magdalena-venkas-en-la-parko-1909 2012-02-25
+esperantajbitoj-barcelono-kusas-ankorau-apud-la 2012-01-24
+esperantajbitoj-esperanto-lingvo-liberecana 2019-11-11
+esperantajbitoj-vocoj-de-kuracistoj 2020-11-19
+esperantajbitoj-verda-auroro 2013-02-21
+esperantajbitoj-esperanto-en-kataluna-gazeto-joventut 2013-05-11
+esperantajbitoj-cikloj-kiuj-ruladas-kun-la-nomo-de-nia 2012-05-23
+esperantajbitoj-desas-leco-felo 2012-11-19
+esperantajbitoj-bravo-del-barrio-la-reformemulo 2012-12-19
+esperantajbitoj-un-esperantista-en-el-titanic 2019-11-12
+esperantajbitoj-la-esperantisto-1889-1895 2010-02-13
+esperantajbitoj-chautauqua-1909 2010-10-18
+esperantajbitoj-esperantisto-el-malsana-urbo 2021-07-19
+esperantajbitoj-papilia-efiko 2012-10-14
+esperantajbitoj-la-faraono 2010-02-17
+esperantajbitoj-maria-klara-marie-marta 2012-03-06
+esperantajbitoj-gracia-parolas-esperanton 2013-06-13
+esperantajbitoj-esperanto-ce-mnac 2014-02-15
+esperantajbitoj-slosilaj-unuaj-tradukoj 2022-10-17
+esperantajbitoj-jen-la-lauroj 2012-07-01
+esperantajbitoj-la-biciklo-de-esperantisto 2020-02-04
+esperantajbitoj-la-enigma-lingvo-de-doktoro-x 2012-03-16
+esperantajbitoj-esperantistas-en-el-cafe-continental 2010-12-24
+esperantajbitoj-petro 2010-03-06
+esperantajbitoj-ec-guto-malgranda 2014-12-18
+esperantajbitoj-pi-y-margall-federalista-y-esperantista 2012-11-20
+esperantajbitoj-samitier-con-camiseta-esperantista 2022-05-12
+esperantajbitoj-kiom-da-esperantistoj 2020-04-22
+esperantajbitoj-sz-barcelono 2010-04-05
+esperantajbitoj-sz_amsterdamo 2020-12-02
+esperantajbitoj-sz_amiens 2019-05-16
+esperantajbitoj-ni-neniam-toleros-ke-la-progreso 2020-02-02
+esperantajbitoj-la-esperanta-gazetaro-dum-la-1 2013-03-06
+esperantajbitoj-la-esperanta-gazetaro-dum-la-2 2013-03-08
+esperantajbitoj-la-esperanta-gazetaro-dum-la-3 2013-03-10
+esperantajbitoj-la-esperanta-gazetaro-dum-la-4 2013-03-17
+esperantajbitoj-la-voco-de-zamenhof 2020-12-22
+esperantajbitoj-esperanto-en-argentino 2014-06-09
+esperantajbitoj-samloke-antau-103-jaroj 2011-11-26
+""".strip().split("\n"))})
+RULED.update({
+    'historio-ru-klimovskij-as': (None, "SECONDARY", "A. Sidorov's note on Klimovskij: no date; not before 2002, the latest work it cites"),
+    'historio-ru-desxkin-leteroj': (1924, "SECONDARY", "Deŝkin's letters to A. Deĥterev, the first of 25 May 1924 (edited by P. Lavrinec, 2002)"),
+    'historio-ru-bajxenov': (1991, "SECONDARY", "I. L. Baĵenov's memoirs, signed Moscow, May 1991"),
+    'historio-ru-nekra': (1917, "SECONDARY", "N. V. Nekrasov's petition and autobiography for the Moscow Institute «Esperanto», 1 and 10 September 1917"),
+    'historio-ru-bakushin': (1918, "SECONDARY", "R. N. Bakuŝinskij's papers for the Moscow Institute «Esperanto», 7 April 1918"),
+    'historio-ru-cxirkov': (1919, "SECONDARY", "S. F. Ĉirkov's application and autobiography for the Moscow Institute «Esperanto», the examination set for 11 May 1919 (the label's 1918 is wrong)"),
+    'historio-ru-zelzvezdy': (2011, "SECONDARY", 'R. Mamedov, «Под знаком зелёной звезды», Эхо планеты, 2011'),
+    'historio-ru-esperante': (None, "SECONDARY", 'N. Stepanov, «Esperanto-movado en Rusio»: no date; not before 1995, the letter it quotes'),
+})
+NO_YEAR |= {'historio-ru-klimovskij-as', 'historio-ru-esperante'}
+# The web fetches' sixth batch, eleven texts (Miles, 2026-12-23; signed by the editor 02:09:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-6.txt); each looked at
+RULED.update({
+    "katsogiannou-2024-voithitikes-glosses": (2024, "SECONDARY", "Katsogiannou, Glossologia 31 (2024), 101–118"),
+    "sikosek-2005-weltspracheverein-nurnberg": (2005, "SECONDARY", "Sikosek, Esperantologio / Esperanto Studies 3 (2005), 45–54; the documents he prints are of their own dates"),
+    "weltspracheverein-nurnberg-hlb": (2021, "SECONDARY", "Krause, Historisches Lexikon Bayerns, published 1 March 2021"),
+    "chapman-2019-pioneers-dover": (2019, "SECONDARY", "Chapman, esperanto.org.uk, 2 January 2019; the Dover papers it copies out carry their own dates, 1904 and 1905"),
+    "santamaria-2018-sabadell-1906": (2018, "SECONDARY", "Santamaria, isabadell.cat, 11 March 2018"),
+    "cheste-historia": (2026, "SECONDARY", "the site «Esperanto en Cheste», 2026"),
+    "cheste-personas": (2026, "SECONDARY", "the site «Esperanto en Cheste», 2026"),
+    "ruiz-monroy-esperanto-en-mexico": (2016, "SECONDARY", "Ruiz Monroy, Vuelo libre 2, 74–83, [2016] by the file; the text prints no year of its own, its latest work is of 2015"),
+    "esperanto-cz-historie-v-datech": (2026, "SECONDARY", "Český esperantský svaz, a living chronicle to 2026: the year it was saved"),
+    "struck-2023-plan-sprachen": (2023, "SECONDARY", "Struck, Vandenhoeck & Ruprecht, 2023"),
+    "karesa-konciza-historio-kartvelio": (2001, "SECONDARY", "KarEsA's list of the Georgian movement, its last entry September 2001; the Wayback Machine's copy of 2002-10-12"),
+})
+# The web fetches' seventh batch, 22 texts (Miles, 2026-12-23; signed by the editor 03:23:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-7.txt); each looked at; five carry no date
+RULED.update({
+    "cejka-theodor-wikiknihy": (2025, "SECONDARY", "cs.wikibooks.org, last edited 10 February 2025"),
+    "cejka-theodor-bscz-2008": (2008, "SECONDARY", "Biografický slovník českých zemí 10 (Praha 2008), 567–568"),
+    "burghelea-2023-lorenz": (2023, "SECONDARY", "Burghelea, the blog Esperanto & Internationalism, 15 February 2023"),
+    "salinas-monteagudo-2026-kabe-home": (2026, "SECONDARY", "Salinas Monteagudo, valencia.esperanto.es, 30 August 2026"),
+    "drezen-en-batalo-por-seu": (1932, "SECONDARY", "Drezen's essay, first printed in Meždunarodnyj jazyk 1932, no. 4, by its own notes; reprinted in La Ondo de Esperanto in the 1990s, whose notes these are"),
+    "siemion-lukjan-2014-grabowski": (2014, "SECONDARY", "Siemion and Lukjan, Wiadomości Chemiczne 68 (2014), 3–4"),
+    "jegorovas-2020-dambrauskas": (2020, "SECONDARY", "Jegorovas, voruta.lt, 1 September 2020"),
+    "museo-murcia-codorniu": (None, "SECONDARY", "a page of the Museo de la Ciudad de Murcia, no date"),
+    "cremonasera-2021-marignoni": (2021, "SECONDARY", "cremonasera.it, 26 September 2021"),
+    "van-oostendorp-2025-saidjah": (2025, "SECONDARY", "Van Oostendorp, neerlandistiek.nl, 28 November 2025"),
+    "kunzli-hodler-milito-kaj-paco": (2013, "SECONDARY", "Künzli, planlingvoj.ch, 2013 by the file; its latest work is of 2013"),
+    "forges-les-eaux-mudie": (None, "SECONDARY", "the site Les héros de Forges-les-Eaux, no date; not before 2017, the latest year it names"),
+    "puig-moreno-2012-berthelot": (2012, "SECONDARY", "Puig Moreno's blog, 22 May 2012"),
+    "shamina-vospominaniya-eroshenko": (None, "SECONDARY", "Ŝamina's memoirs of Eroŝenko, no date; not before 1952, the year of his death"),
+    "esperanto-ie-early-pioneers": (2025, "SECONDARY", "the Esperanto Association of Ireland, esperanto.ie, 2025"),
+    "chapman-2012-pioneers-keighley": (2012, "SECONDARY", "Chapman, the blog The Joy of Languages, 4 January 2012"),
+    "bourg-en-bresse-uea-2016": (2016, "SECONDARY", "the blog of the group of Bourg-en-Bresse, 3 September 2016; the documents of 1908 it copies carry their own dates"),
+    "bologna-bulteno-2011-4": (2011, "SECONDARY", "the bulletin of the Bologna group, year 61, no. 4, December 2011"),
+    "kb-2022-universalspraket": (2022, "SECONDARY", "Kungliga biblioteket, Samlingsbloggen, 27 October 2022"),
+    "zakrzewski-przasnysz": (2022, "SECONDARY", "przasnysz-bohaterom.pl, 26 June 2022"),
+    "piekara-belmont-leo": (None, "SECONDARY", "Piekara, Słownik krytyki literackiej XIX wieku, no date; not before 2014, the latest work it cites"),
+    "hoen-historio-de-ikue-1903-1983": (None, "SECONDARY", "Hoen, Historio de IKUE, no date; not before October 1983, its last entry; the name's years are its subject"),
+})
+NO_YEAR |= {"museo-murcia-codorniu", "forges-les-eaux-mudie", "shamina-vospominaniya-eroshenko", "piekara-belmont-leo", "hoen-historio-de-ikue-1903-1983"}
+# The web fetches' eighth batch, 24 texts (Miles, 2026-12-23; signed by the editor 10:46:
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-8.txt); each looked at; five carry no date
+RULED.update({
+    "langlet-nina-memore-al-mia-patrino": (1980, "SECONDARY", "Nina Borovko-Langlet's manuscript, dated Valla 1980; put online by M. Strid, 19 May 2015"),
+    "bozhuk-2026-borovko-odesa": (2026, "SECONDARY", "Boĵuk, uain.press, 15 August 2026"),
+    "berkeley-postnikov-mshhig": (None, "SECONDARY", "mshhig.com's biographies, no date; not before 2006, the latest work it cites"),
+    "shlepchenko-2019-futabatei": (2019, "SECONDARY", "Ŝlepĉenko, the site of OIAK, 28 April 2019"),
+    "dumas-2014-nest-of-spies": (2014, "SECONDARY", "Dumas, the blog Impofthediverse, 8 September 2014"),
+    "prodetlit-gernet": (None, "SECONDARY", "ProDetLit on Nina Gernet, no date"),
+    "chapman-2017-pioneers-london": (2017, "SECONDARY", "Chapman, Metropolitan 3:2 (153), March 2017, 42–46; its list copies the Adresaro of 1902–1909"),
+    "delves-ellis-keighley": (None, "SECONDARY", "nickdelves.co.uk on the Ellis family, no date; not before 2020, the latest year it names"),
+    "winter-chess-and-esperanto": (2026, "SECONDARY", "Winter, Chess Notes, 2003 with additions, a living text: its latest update, 1 March 2026"),
+    "great-war-london-2016-mudie": (2016, "SECONDARY", "the blog Great War London, 6 January 2016"),
+    "bicknell-peter-1988-clarence": (1988, "SECONDARY", "Peter Bicknell on Clarence Bicknell, 1988"),
+    "esperanto-ie-groups": (2025, "SECONDARY", "the Esperanto Association of Ireland, esperanto.ie, 2025"),
+    "bourrelier-2008-moch": (2008, "SECONDARY", "Bourrelier, Annales des Mines, Réalités industrielles, August 2008"),
+    "lebart-internationale-documentaire": (None, "SECONDARY", "Lebart, Transbordeur, 62–73: the text prints no year; not before 2013, the latest work it cites; «1900» is its subject"),
+    "masson-2013-portraits-femmes": (2013, "SECONDARY", "Masson's blog at ipernity, 24 November 2013"),
+    "masson-2013-bourlet": (2013, "SECONDARY", "Masson's blog at ipernity, 20 May 2013"),
+    "e-ligo-filatelista-chefech": (2021, "SECONDARY", "E-Ligo Filatelista, 17 February 2021, changed 13 February 2023"),
+    "masson-2011-concept-esperanto": (2011, "SECONDARY", "Masson's blog at ipernity, 28 October 2011"),
+    "alcalde-the-other-saussure": (2016, "SECONDARY", "Alcalde, Babel: The Language Magazine, August 2016, 22–24"),
+    "historylink-10997-geoghegan-family": (2014, "SECONDARY", "HistoryLink.org Essay 10997, 15 December 2014"),
+    "casey-2021-geoghegan-irish-times": (2021, "SECONDARY", "Casey, The Irish Times, 23 September 2021"),
+    "cole-2017-geoghegan-adn": (2017, "SECONDARY", "Cole, Anchorage Daily News, 18 August 2017"),
+    "esperanto-ie-geoghegan": (2025, "SECONDARY", "the Esperanto Association of Ireland, esperanto.ie, 2025"),
+    "lunney-dib-geoghegan": (None, "SECONDARY", "Lunney, Dictionary of Irish Biography: the copy prints no year; not before 2004, when its sources were downloaded"),
+})
+NO_YEAR |= {"berkeley-postnikov-mshhig", "prodetlit-gernet", "delves-ellis-keighley", "lebart-internationale-documentaire", "lunney-dib-geoghegan"}
+# The web fetches' ninth batch, 34 texts (Miles, 2026-12-23; the editor's signed list
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-9.txt); each looked at
+RULED.update({
+    "nyest-2013-eszperanto-blitzkrieg": (2013, "SECONDARY", "nyest.hu, Eszperantó tankönyvek 3, 2013"),
+    "nyest-2013-5-gramm-eszperanto": (2013, "SECONDARY", "nyest.hu, Eszperantó tankönyvek 6, December 2013"),
+    "nyest-eszperanto-nyelvkonyv-trianon": (2014, "SECONDARY", "Horváth, nyest.hu, Eszperantó nyelvkönyvek 11, 31 October 2014"),
+    "kosmos-2009-schroder-skeel-giorling": (2009, "SECONDARY", "Kosmos 2009, no. 2"),
+    "esperantolehti-2003-jarcento-klubo": (2003, "SECONDARY", "Esperantolehti 2003, no. 2"),
+    "dbclm-inglada-ors": (None, "SECONDARY", "Diccionario Biográfico de Castilla-La Mancha, no date; not before 2018, the latest work it cites"),
+    "aller-2023-codorniu": (2023, "SECONDARY", "Aller Hernández, España en la historia, 5 May 2023"),
+    "mef-historio": (None, "SECONDARY", "the chronology of the Mexican federation, no date; not before 2008, its last entry"),
+    "unfv-villarreal": (None, "SECONDARY", "the Universidad Nacional Federico Villarreal's page, no date; not before 1998, the latest year it names"),
+    "losada-2010-villarreal": (2012, "SECONDARY", "Losada Marrou, 2012; found by Quark, 2026-12-23; the name keeps the blog's 2010"),
+    "bvfe-villarreal": (None, "SECONDARY", "Biblioteca Virtual de la Filología Española, no date; not before 2015, the latest work it cites"),
+    "amlers-lorenz": (None, "SECONDARY", "Academia Maçônica de Letras do Rio Grande do Sul, no date"),
+    "lorenz-de-azevedo-lorenz": (2023, "SECONDARY", "Lorenz de Azevedo, in Histórias e Memórias de Imigrantes Tchecos no Brasil; 2023 printed on the volume's p. 2 (PDF); found by Quark"),
+    "dom-feliciano-lorenz": (None, "SECONDARY", "Blog do Juares, no date; not before 2021, the latest year it names"),
+    "dresden-strassennamen-2-hankel": (2004, "SECONDARY", "Straßennamen in Dresden, Teil II; «November 2004» printed on PDF p. 2 (the file is of 2007); found by Quark"),
+    "dresden-strassennamen-2-frenckell-nast": (2004, "SECONDARY", "Straßennamen in Dresden, Teil II; «November 2004» printed on PDF p. 2 (the file is of 2007); found by Quark"),
+    "dresden-marie-hankel-strasse": (2005, "SECONDARY", "Straßennamen in Dresden, Teil I, on the naming of the street; «November 2005» printed on PDF p. 1; found by Quark"),
+    "schnell-2011-hanauer": (2011, "SECONDARY", "Schnell, esperanto.berlin, 19 April 2011"),
+    "wien-geschichte-wiki-fried": (2026, "SECONDARY", "Wien Geschichte Wiki, a living text: the year it was saved"),
+    "grosjean-hodler-arkivoj": (2020, "SECONDARY", "Grosjean's blog, May 2019, with additions of 2020"),
+    "reber-emma-levi-moch": (2021, "SECONDARY", "Reber, alemannia-judaica.de, December 2021"),
+    "linthe-adolf-schmidt": (2005, "SECONDARY", "Linthe, GFZ Potsdam; no year printed: 2005 at the latest; found by Quark, 2026-12-23; the PDF's own date is 2013"),
+    "homerstree-sussmuth": (None, "SECONDARY", "homerstree.com, no date; the Wayback Machine's copy is of 6 December 2017"),
+    "russo-2023-libri-bicknell": (2023, "SECONDARY", "Russo, Vedi anche 33:1 (2023)"),
+    "tuzza-marignoni-sussurrandom": (2026, "SECONDARY", "Tuzza, sussurrandom.it, 22 October 2026 by the page"),
+    "aeh-2017-theodor-cejka": (2017, "SECONDARY", "Informilo of the AEH, 2017, no. 11"),
+    "theosophy-wiki-esperanto": (2026, "SECONDARY", "Theosophy Wiki, a living text: the year it was saved; the pieces of The American Theosophist it quotes, 1912–1914, carry their own dates"),
+    "dumas-2015-homer-twombley": (2015, "SECONDARY", "Dumas, the blog Impofthediverse, 9 April 2015; the letter of 1906 in it carries its own date"),
+    "dumas-2014-zamenhofs-new-york": (2014, "SECONDARY", "Dumas, the blog Impofthediverse, 11 August 2014"),
+    "dumas-2015-new-kind-of-volapuk": (2015, "SECONDARY", "Dumas, the blog Impofthediverse, 4 July 2015"),
+    "epitaphs-great-war-mudie": (None, "SECONDARY", "Epitaphs of the Great War, no date"),
+    "vikiflandrio-seynaeve": (2021, "SECONDARY", "Vikiflandrio, changed 31 March 2021"),
+    "s-gravesande-1929-bulthuis": (1929, "SECONDARY", "'s-Gravesande, Den Gulden Winckel 28 (1929), 209 ff"),
+    "van-oostendorp-2024-lernu-esperanton": (2024, "SECONDARY", "Van Oostendorp, the low countries, 15 October 2024"),
+})
+NO_YEAR |= {"dbclm-inglada-ors", "mef-historio", "unfv-villarreal", "bvfe-villarreal", "amlers-lorenz", "dom-feliciano-lorenz", "homerstree-sussmuth", "epitaphs-great-war-mudie"}
+# The web fetches' tenth batch, 29 OCR texts without a PDF (Miles, 2026-12-23; the editor's signed list
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-10.txt): the year of the paper, the kind by the date rule
+RULED.update({
+    "boirac-figaro-1917": (1917, "SECONDARY", "Le Figaro, 22 September 1917"),
+    "bourlet-debats-1913": (1913, "PRIMARY", "Journal des débats, 15 August 1913"),
+    "bourlet-la-croix-1913": (1913, "PRIMARY", "La Croix, 15 August 1913"),
+    "bourlet-jo-1905": (1905, "PRIMARY", "Journal officiel de la République française, 15 July 1905"),
+    "bourlet-le-temps-1914": (1914, "PRIMARY", "Le Temps, 1 April 1914"),
+    "menil-menestrel-1901": (1901, "PRIMARY", "Le Ménestrel, 25 August 1901"),
+    "menil-monde-artiste-1911": (1911, "PRIMARY", "Le Monde artiste, 19 August 1911"),
+    "vallienne-maine-1893-10": (1893, "PRIMARY", "La Revue littéraire du Maine, October 1893"),
+    "vallienne-maine-1893-01": (1893, "PRIMARY", "La Revue littéraire du Maine, January 1893"),
+    "saquet-nantes-1903": (1903, "PRIMARY", "Annales de la Société académique de Nantes, 1903"),
+    "evrot-limoges-1910": (1910, "PRIMARY", "Limoges illustré, 1 January 1910"),
+    "evrot-savoisienne-1887": (1887, "PRIMARY", "Mémoires et documents de la Société savoisienne d'histoire et d'archéologie, 1887"),
+    "huet-aerophile-1905": (1905, "PRIMARY", "L'Aérophile 13 (1905)"),
+    "dor-jubile-1912": (1912, "PRIMARY", "Jubilé du Professeur Henri Dor, Lyon, 24 March 1912"),
+    "dor-verhandlungen-1913": (1913, "PRIMARY", "Verhandlungen der Schweizerischen Naturforschenden Gesellschaft 1913"),
+    "evstifejev-dejateli": (1934, "SECONDARY", "Dejateli revoljucionnogo dviženija v Rossii, vol. 3, by the Internet Archive's record: 1934"),
+    "devjatnin-esperanto-1938": (1938, "SECONDARY", "Esperanto (UEA) no. 466, 15 July 1938"),
+    "o-connor-sunday-visitor-1928": (1929, "SECONDARY", "Our Sunday Visitor, Fort Wayne Diocesan Edition, 13 January 1929 (vol. 4, no. 2, by the saved page), not 1928 as in the item's name"),
+    "o-connor-month-1910": (1910, "PRIMARY", "The Month 115, June 1910"),
+    "nylen-spg-uppsala": (None, "PRIMARY", "Svenskt porträttgalleri XVI, no year on the page; between April 1908, the latest date it names, and 1913, the work's last year"),
+    "krikortz-spg": (None, "PRIMARY", "Svenskt porträttgalleri XIII, no year on the page; between 1904, the latest it names, and 1913, the work's last year"),
+    "verax-chronometrique": (1891, "PRIMARY", "Revue chronométrique, the prizes of the school year 1890–1891"),
+    "otago-witness-1906": (1906, "PRIMARY", "Otago Witness, 5 September 1906"),
+    "thorsteinsson-p20": (1979, "SECONDARY", "Morgunblaðið, 2 March 1979"),
+    "thorsteinsson-p21": (1979, "SECONDARY", "Morgunblaðið, 2 March 1979"),
+    "vargas-alzate-1907": (1907, "PRIMARY", "Memorias de la Sociedad Científica «Antonio Alzate» 24, read 1 February 1907"),
+    "renobasion-1934-05-22": (1934, "SECONDARY", "Renobasión, 22 May 1934"),
+    "renobasion-1936-08-13": (1936, "SECONDARY", "Renobasión, 13 August 1936"),
+    "renobasion-1936-10-26": (1936, "SECONDARY", "Renobasión, 26 October 1936"),
+})
+NO_YEAR |= {"nylen-spg-uppsala", "krikortz-spg"}
+# Pages read by eye for hand lines (Miles, 2026-12-24; the lists BORN-DIGITAL-LINES-2026-12-24-…-review-of-reviews.txt
+# and …-kauppinen-gustafsson.txt): the year of the paper, the kind by the date rule
+RULED.update({
+    "review-of-reviews-1906-03": (1906, "PRIMARY", "The Review of Reviews, March 1906"),
+    "review-of-reviews-1906-04": (1906, "PRIMARY", "The Review of Reviews, April 1906"),
+    "review-of-reviews-1906-05": (1906, "PRIMARY", "The Review of Reviews, May 1906"),
+    "wakuuttaja-1910-n5-6": (1910, "PRIMARY", "Wakuuttaja 1910, nos. 5-6"),
+    "wakuuttaja-1910-n11-12": (1910, "PRIMARY", "Wakuuttaja 1910, nos. 11-12; the obituary written on 14 June 1910"),
+    "finsk-tidskrift-1888-1": (1888, "PRIMARY", "Finsk Tidskrift 1888, first half"),
+    "geni-gustafsson-fredrik-wilhelm": (2026, "SECONDARY", "Geni, a living text: the year it was saved; the baptism it copies is of 1860"),
+    "geni-gustafsson-per-wilhelm": (2026, "SECONDARY", "Geni, a living text: the year it was saved"),
+    "reports-of-patent-cases-1894-v11": (1894, "PRIMARY", "Reports of Patent Cases, vol. 11, no. 5, 14 February 1894"),
+    "reports-of-patent-cases-1898-v15": (1898, "PRIMARY", "Reports of Patent Cases, vol. 15, nos. 10 and 29, 11 May and 23 November 1898"),
+    "reports-of-patent-cases-1900-v17": (1900, "PRIMARY", "Reports of Patent Cases, vol. 17, no. 17, 15 August 1900"),
+    "mitcham-tandem-hoveler": (None, "SECONDARY", "Mitcham History Notes, no date on the page; not before 2004, the latest year it names; saved 6 November 2026"),
+})
+NO_YEAR |= {"mitcham-tandem-hoveler"}
+# The web fetches' eleventh batch, 43 texts (Miles, 2026-12-23; the editor's signed list
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-11.txt); each looked at for its years
+RULED.update({
+    "kalimniou-2019-samian-stamatiadis": (2019, "SECONDARY", "the blog Diatribe, 6 April 2019"),
+    "uea-facila-2024-samos-lernejoj": (2024, "SECONDARY", "Corsetti, uea.facila, 8 January 2024"),
+    "skillbox-2023-saharov-instituto": (2023, "SECONDARY", "skillbox.ru, 19 October 2023"),
+    "dumas-2014-esperantos-savior": (2014, "SECONDARY", "Dumas, the blog Impofthediverse, August 2014"),
+    "royalist-ido-2008-de-beaufront": (2008, "SECONDARY", "the blog Royalist-Ido, 30 December 2008"),
+    "vicenza-historio": (2013, "SECONDARY", "Vicenza Esperanto-Centro, signed F. Zanoner, June 2013"),
+    "oebl-schroeder-johann": (None, "SECONDARY", "Österreichisches Biographisches Lexikon, no date; not before 1979, the latest year it names"),
+    "freimaurer-wiki-fried": (2026, "SECONDARY", "Freimaurer-Wiki, a living text: the year it was saved"),
+    "langlet-valdemar-kaj-nina-hu": (2010, "SECONDARY", "Árpád Rátkai, eszperanto.hu, 3 February 2010"),
+    "yaltinfo-borovko-tepe-kermen": (2013, "SECONDARY", "yaltinfo.com, 30 December 2013"),
+    "miz-postnikov-polety": (2004, "SECONDARY", "Miz', Vladivostok (vladnews.ru), 2 June 2004; found by Quark, 2026-12-23"),
+    "west-vlaanderen-2025-witteryck": (2025, "SECONDARY", "Het Nieuws van West-Vlaanderen, 5 June 2025"),
+    "erfgoedbrugge-witteryck-1934": (None, "SECONDARY", "Erfgoed Brugge, no date; the funeral it shows was on 30 June 1934"),
+    "panevezio-krastas-dambrauskas": (None, "SECONDARY", "Panevėžio kraštas, no date"),
+    "mazylyte-2020-jakstas": (2020, "SECONDARY", "Mažylytė, Panevėžio kraštas, September 2020"),
+    "holesov-krumpholc": (None, "SECONDARY", "Osobnosti Holešova, no date; not before 2017, the latest year it names"),
+    "hrob-vojtech-kraus": (None, "SECONDARY", "Adopce významných hrobů, no date; not before 2023, the latest year it names"),
+    "regmurcia-codorniu": (None, "SECONDARY", "Región de Murcia Digital, no date"),
+    "maitron-berthelot": (2024, "SECONDARY", "Le Maitron, last changed 7 October 2024"),
+    "vasco-1911-berthelot": (1911, "PRIMARY", "Neno Vasco, A Sementeira no. 35, July 1911"),
+    "appl-cart": (None, "SECONDARY", "Amis et Passionnés du Père-Lachaise, no date; not before 2017, the latest year it names"),
+    "cths-boirac": (None, "SECONDARY", "Comité des travaux historiques et scientifiques, no date; not before 1976, the latest year it names"),
+    "craw-2015-pollen": (2015, "SECONDARY", "Craw's blog, 14 April 2015"),
+    "bbom-lemaire": (1951, "SECONDARY", "Biographie Coloniale Belge II, 1951, col. 603–608"),
+    "africamuseum-fonds-lemaire": (None, "SECONDARY", "Musée royal de l'Afrique centrale, the Fonds Lemaire, no date; not before 1962, the latest year it names"),
+    "hydroretro-archdeacon": (None, "SECONDARY", "hydroretro.net, no date; not before 1989, the latest year it names"),
+    "papiruszportal-lengyel": (None, "SECONDARY", "papiruszportal.hu, no date"),
+    "encyclopedia-com-inglada": (None, "SECONDARY", "Complete Dictionary of Scientific Biography, no date; not before 2004, the latest year it names"),
+    "alicantepedia-inglada": (2016, "SECONDARY", "Alicantepedia, 24 August 2016"),
+    "histclo-moscheles": (None, "SECONDARY", "histclo.com, no date"),
+    "treccani-marignoni": (None, "SECONDARY", "Treccani, no date"),
+    "cejsh-bein": (None, "SECONDARY", "CEJSH, the abstract of an article, no date; not before 1959, the latest year it names"),
+    "la-esperantisto-1895-gastamon": (1895, "PRIMARY", "La Esperantisto 6 (1895), 1, p. 13"),
+    "tolstoj-1889-majnovu": (1889, "PRIMARY", "Tolstoj's letter 423, September 1889; the editors' note in it is of the edition (vol. 64)"),
+    "kwansei-gauntlett-mackenzie": (2020, "SECONDARY", "Ikeda, KG TODAY no. 307, April 2020"),
+    "literaturlandschaft-hankel": (None, "SECONDARY", "literaturlandschaft.eu, no date"),
+    "stadtwiki-dresden-hankel": (2026, "SECONDARY", "Stadtwiki Dresden, a living text: the year it was saved"),
+    "provenienz-wiki-fried": (2026, "SECONDARY", "ProvenienzWiki, a living text: the year it was saved"),
+    "keighley-rhodes-plaque": (None, "SECONDARY", "Keighley and District Local History Society, no date; not before 2022, the latest year it names"),
+    "hapke-hanauer-en": (2014, "SECONDARY", "Hapke, © 2014, the Board of Trustees, University of Illinois"),
+    "harlow-nylen": (None, "SECONDARY", "Harlow, literaturo.org, no date"),
+    "autodidact-privat-hindio": (1971, "SECONDARY", "Roy Chaudhury on Privat, The Modern Review, July 1971"),
+    "bicknell-church": (2024, "SECONDARY", "clarencebicknell.com, 6 May 2021, changed 8 November 2024"),
+})
+NO_YEAR |= {"oebl-schroeder-johann", "erfgoedbrugge-witteryck-1934", "panevezio-krastas-dambrauskas", "holesov-krumpholc", "hrob-vojtech-kraus", "regmurcia-codorniu", "appl-cart", "cths-boirac", "africamuseum-fonds-lemaire", "hydroretro-archdeacon", "papiruszportal-lengyel", "encyclopedia-com-inglada", "histclo-moscheles", "treccani-marignoni", "cejsh-bein", "literaturlandschaft-hankel", "keighley-rhodes-plaque", "harlow-nylen"}
+# Dietterle's footnotes to the Originala Verkaro (Miles, 2026-12-23, at Garak's and Ezri's request; the editor 20:28,
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-dietterle-ov-piednotoj.txt): his own words, not Zamenhof's
+RULED.update({
+    "dietterle-1929-ov-piednotoj-wikisource": (1929, "SECONDARY", "Dietterle's footnotes, Originala Verkaro, Leipzig 1929"),
+})
+# The Australian association's web page of the congress photographs' names (Miles, 2026-12-23; the editor 19:23,
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-aea-galerio.txt)
+RULED.update({
+    "aea-galerio-fotoj-1911-1920": (2022, "SECONDARY", "esperanto.org.au, posted 11 December 2022, changed 6 February 2023"),
+})
+# The web fetches' twelfth batch, 18 texts (Miles, 2026-12-23; the editor's signed list
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-23-SIGNED-web-texts-12.txt); each looked at for its years
+RULED.update({
+    "brno-1700-esperanto-v-praxi": (1902, "PRIMARY", "Brněnské noviny, 30 May 1902; found by Quark, 2026-12-23"),
+    "brno-1698-esperanto": (1902, "PRIMARY", "a Moravian newspaper, 1902 by its words on the Czech papers «v r. 1902»; from the text alone"),
+    "brno-1701-esperanto": (1903, "PRIMARY", "Brněnské noviny, 12 June 1903; found by Quark, 2026-12-23"),
+    "merton-frys-metal-hoveler": (None, "SECONDARY", "Merton Historical Society, no date; not before 2020, the latest year it names"),
+    "katrineholm-langlet": (None, "SECONDARY", "Katrineholms kommun, no date"),
+    "kwansei-chronological-mckenzie": (2020, "SECONDARY", "Ikeda, Kwansei Gakuin Archives, April 2020"),
+    "sarantakos-2012-samos": (2012, "SECONDARY", "sarantakos.wordpress.com, 11 September 2012"),
+    "cautran-lambert": (2015, "SECONDARY", "Autran, family archives, 28 March 2015"),
+    "reche-calvo-codorniu": (2023, "SECONDARY", "Reche and Calvo, elDiario.es, October 2023"),
+    "adeprin-villarreal": (None, "SECONDARY", "adeprin.org, no date; not before 2024, the latest year it names"),
+    "rosacruzes-lorenz": (2010, "SECONDARY", "the blog Rosacruzes, March 2010"),
+    "hradcany-krumpholc": (None, "SECONDARY", "the village of Hradčany's page, no date"),
+    "zahradkari-bystrice-cejka": (None, "SECONDARY", "the gardeners' union of Bystřice pod Hostýnem, no date"),
+    "hc-207-inglada": (2022, "SECONDARY", "Revista Mapping 31, no. 207, first half of 2022"),
+    "historia-sismologia-espana-inglada": (2024, "SECONDARY", "Agustín Udías Vallina, Historia de la sismología en España, IGN, 2024; found by Quark, 2026-12-23"),
+    "hpf-2015-krumpholc": (2015, "SECONDARY", "HPF 2015:1"),
+    "tunbridge-1918-pollen": (1918, "SECONDARY", "The Witness (Belfast), 21 June 1918, transcribed at eddiesextracts.com; found by Quark, 2026-12-23"),
+    "archives-nationales-michaux": (None, "SECONDARY", "Archives nationales, an inventory's entry, no date; the affair it describes is of 1905"),
+})
+NO_YEAR |= {"merton-frys-metal-hoveler", "katrineholm-langlet", "adeprin-villarreal", "hradcany-krumpholc", "zahradkari-bystrice-cejka", "archives-nationales-michaux"}
+# Texts the first line had misdated and no rule can date (Miles, 2026-12-23, each read; the editor 01:41)
+RULED.update({
+    "historio-ru-drezen": (1997, "SECONDARY", "historio.ru on Drezen: written for the 60 years since his death, 27 October 1997; «1892» is his birth"),
+    "historio-ru-4axotin": (1998, "SECONDARY", "Deutsche Welle's radio archives of 1998–2000: the first year"),
+    "klimenko-2016-kiev-1913": (2016, "SECONDARY", "Klimenko's article of 2016 on the congress of Kiev, 1913"),
+    "interlanguages-esperanto-a-critique": (1997, "SECONDARY", "J. Chandler's critique, signed «1-Dec-97»; «1887» is Esperanto's year"),
+    "riverego-052": (1998, "SECONDARY", "La Riverego no. 52: its accounts run to May 1998 (no. 55 is of summer 1999); «1902» is its subject"),
+    "bhs-aymonier-propagando-1914-1918": (1922, "SECONDARY", "Camille Aymonier, 1922, by the text's own heading; 1914–1918 are its subject"),
+    "vpfb-ein-beruehmter-katholischer-erfinder": (1914, None, "Sleumer's life of Schleyer, Klagenfurt 1914, by its imprint; «1912» is Schleyer's death"),
+    "vpfb-632-koqls-vpik": (1900, None, "Volapükabled lezenodik, June 1900, no. 234, by the text's last line; the first line's year is another"),
+    "vpfb-volapuk-north-america-1890": (1889, None, "an extract of Kniele, Das erste Jahrzehnt der Weltsprache Volapük, 1889"),
+    "bucek-superkatalogo-1-1887-1920": (2026, "SECONDARY", "Buček's web catalogue, a living text (it lists works to 2025): the year it was saved; the name's years are its subject"),
+    "bucek-superkatalogo-2-1921-1940": (2026, "SECONDARY", "Buček's web catalogue, a living text: the year it was saved; the name's years are its subject"),
+    "bucek-superkatalogo-3-1941-1964": (2026, "SECONDARY", "Buček's web catalogue, a living text: the year it was saved; the name's years are its subject"),
+    "bhs-vekigho-balkana-milito": (1912, "PRIMARY", "a typed reissue of the journals' own articles of 1912–1913: the first year"),
+    "banq-search-snippets-beauchemin-kept-2026-10-19": (1901, "PRIMARY", "newspaper snippets of many years, each with its own date in the text; the first is of 1901; 2026 is the day they were kept"),
+    "butler-william-thomas-stead-1849-1912": (None, "SECONDARY", "Biblioteko Butler's blog, no date; not before 2006, the latest year it names; 1849–1912 are Stead's"),
+    "dijon-academie-boirac-deces": (None, "SECONDARY", "a modern page of the Dijon academy, no date; «1917» is Boirac's death"),
+    "fqechecs-canbase-history": (None, "SECONDARY", "a modern web chronicle, no date; «1844» is its first event"),
+    "vpfb-votukams-1880-1889": (None, "SECONDARY", "a modern typed study of Schleyer's changes, no date; 1880–1889 are its subject"),
+    "hoveler-archiefhond-nna-gouda": (None, "SECONDARY", "modern extracts (J. Wilmes, J. Oudgenoeg) of the notaries' deeds of Gouda, 1843–1864, no date"),
+})
+NO_YEAR |= {"butler-william-thomas-stead-1849-1912", "dijon-academie-boirac-deces", "fqechecs-canbase-history", "vpfb-votukams-1880-1889",
+            "hoveler-archiefhond-nna-gouda"}
+# Three years found wanting or wrong (Miles, 2026-12-22)
+RULED.update({
+    "ANTOLOGIOLIEKI": (2016, "SECONDARY", "Martignon (red.), Antologio di Letro Internaciona e Kuriero Internaciona, 2016, 320 pp. (Bibliografio di Ido, 3rd ed., p. 145, naming the file; found by Quark); the «2003» was the last year of Letro Internaciona, in its preface"),
+    "wellcome-b29275763": (1912, "PRIMARY", "the Retreat's patient file on Fergus Emeric, 1912–1914: the file's first year"),
+    "lennonwylie-postcard-012b": (1926, "SECONDARY", "W. & G. Foyle's card, undated; 1926 with its two neighbours (the signed list of 2026-11-15)"),
+})
+# The web fetches' thirteenth batch, 135 blog posts (Miles, 2026-12-25; the signed list
+# ocr/lines/BORN-DIGITAL-LINES-2026-12-25-SIGNED-web-blogs-13.txt): the year of publication each label gives
+RULED.update({
+    "blogo-anarquismoesperantista-anarquismo-y-esperanto": (2007, "SECONDARY", "a post of anarquismoesperantista.blogspot.com, 2007-08-28"),
+    "blogo-cursdesperanto-lesperanto-i-la-creu-roja": (2016, "SECONDARY", "a post of cursdesperanto.wordpress.com, 2016-11-12"),
+    "blogo-cursdesperanto-mes-enlla-de-la-linguistica-una-llengua-euroc": (2013, "SECONDARY", "a post of cursdesperanto.wordpress.com, 2013-06-25"),
+    "blogo-cursdesperanto-aspectes-psicologics-de-la-construccio-europe": (2013, "SECONDARY", "a post of cursdesperanto.wordpress.com, 2013-01-30"),
+    "blogo-cursdesperanto-lesperanto-i-la-pau-ii": (2012, "SECONDARY", "a post of cursdesperanto.wordpress.com, 2012-12-16"),
+    "blogo-delbarrio-kontrau-la-historia-fikcio-la-blogo": (2021, "SECONDARY", "a post of delbarrio.eu_blo, 2021-02"),
+    "blogo-esfconnected-the-book-of-guests-in-esperanto": (2022, "SECONDARY", "a post of esfconnected.org_category_history, 2022-08-01"),
+    "blogo-esfconnected-archives-at-viennas-esperanto-museum": (2022, "SECONDARY", "a post of esfconnected.org_category_history, 2022-02-14"),
+    "blogo-esfconnected-clarence-bicknell-esperanto-with-gusto": (2021, "SECONDARY", "a post of esfconnected.org_category_history, 2021-05-07"),
+    "blogo-esfconnected-pioneers-of-internationalism": (2021, "SECONDARY", "a post of esfconnected.org_category_history, 2021-03-05"),
+    "blogo-esfconnected-libraries-1-digital-media-from-the-department": (2021, "SECONDARY", "a post of esfconnected.org_category_history, 2021-01-11"),
+    "blogo-esperantobourgenbresse-bourg-en-bresse-la-16an-de-septembro-2017-oma": (2017, "SECONDARY", "a post of esperantobourgenbresse.wordpress.com, 2017-09-21"),
+    "blogo-esperantobourgenbresse-emission-radio-une-breve-histoire-de-lesperan": (2017, "SECONDARY", "a post of esperantobourgenbresse.wordpress.com, 2017-03-26"),
+    "blogo-esperantobourgenbresse-australia-esperanto-kongreso-congres-australi": (2017, "SECONDARY", "a post of esperantobourgenbresse.wordpress.com, 2017-02-24"),
+    "blogo-esperantobourgenbresse-ci-tie-hodler-kaj-rousseau-kunvenis-ripozis-k": (2016, "SECONDARY", "a post of esperantobourgenbresse.wordpress.com, 2016-09-18"),
+    "blogo-esperantobourgenbresse-bourg-en-bresse-ville-natale-de-u-e-a-la-preu": (2016, "SECONDARY", "a post of esperantobourgenbresse.wordpress.com, 2016-09-03"),
+    "blogo-esperantofriends-diplomats-and-politicians-who-have-spoken-esp": (2014, "SECONDARY", "a post of esperantofriends.blogspot.com, 2014-01-22"),
+    "blogo-esperantofriends-women-activists-and-esperanto": (2012, "SECONDARY", "a post of esperantofriends.blogspot.com, 2012-11-28"),
+    "blogo-esperantoturkiye-goz-doktoru-icat-etti-ana-dili-gibi-konusan-t": (2023, "SECONDARY", "a post of esperantoturkiye.wordpress.com, 2023-02-04"),
+    "blogo-esperantoturkiye-iste-az-once-sorulan-sorunun-cevab": (2019, "SECONDARY", "a post of esperantoturkiye.wordpress.com, 2019-12-18"),
+    "blogo-esperantoturkiye-baleybelenden-esperantoya": (2017, "SECONDARY", "a post of esperantoturkiye.wordpress.com, 2017-11-10"),
+    "blogo-esperantoturkiye-turkiye-esperanto-hareketinin-ksa-hikayesi-ma": (2017, "SECONDARY", "a post of esperantoturkiye.wordpress.com, 2017-11-09"),
+    "blogo-gajahaveno1-dom-feliciano-rs-brazilo-kulturdomo-de-la-enm": (2021, "SECONDARY", "a post of gajahaveno1.blogspot.com, 2021-04-25"),
+    "blogo-gajahaveno1-ekde-1906-la-e-societoj-en-porto-alegre-brazi": (2021, "SECONDARY", "a post of gajahaveno1.blogspot.com, 2021-01-04"),
+    "blogo-gajahaveno1-la-ido-skismo": (2019, "SECONDARY", "a post of gajahaveno1.blogspot.com, 2019-03-23"),
+    "blogo-greatwarlondon-a-wartime-blow-to-world-esperanto-great-war-l": (2016, "SECONDARY", "a post of greatwarlondon.wordpress.com_2016_01_06_a-wartime-blow-to-world-esperanto, 2016-01-06"),
+    "blogo-gxirafo-la-diplo-2018-2021": (2022, "SECONDARY", "a post of gxirafo.blogspot.com, 2022-01-06"),
+    "blogo-gxirafo-renkonto-kun-bjornson-kaj-ibsen": (2021, "SECONDARY", "a post of gxirafo.blogspot.com, 2021-01-31"),
+    "blogo-gxirafo-kapitano-postnikov-parolas": (2020, "SECONDARY", "a post of gxirafo.blogspot.com, 2020-09-04"),
+    "blogo-gxirafo-filozofieske-bloge-esperante": (2019, "SECONDARY", "a post of gxirafo.blogspot.com, 2019-04-13"),
+    "blogo-gxirafo-vir-virina-danco-lau-meier": (2018, "SECONDARY", "a post of gxirafo.blogspot.com, 2018-11-26"),
+    "blogo-gxirafo-history-of-the-literary-cultures-of-east-cent": (2016, "SECONDARY", "a post of gxirafo.blogspot.com, 2016-01-19"),
+    "blogo-gxirafo-clarence-bicknell-27-oktobro-1842-17-julio-19": (2015, "SECONDARY", "a post of gxirafo.blogspot.com, 2015-10-27"),
+    "blogo-gxirafo-humphrey-tonkin-du-prelegoj-pri-esperanta-bel": (2014, "SECONDARY", "a post of gxirafo.blogspot.com, 2014-05-16"),
+    "blogo-gxirafo-jorge-luis-borges-esperanto-kiel-kultura-peri": (2014, "SECONDARY", "a post of gxirafo.blogspot.com, 2014-04-16"),
+    "blogo-gxirafo-hitler-s-surprising-obsession": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-10-02"),
+    "blogo-gxirafo-lajos-tarkony-4-in-english-2-en-la-angla": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-09-29"),
+    "blogo-gxirafo-clarence-bicknell-1842-1918": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-09-29"),
+    "blogo-gxirafo-trevor-steele-on-original-esperanto-novels": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-09-24"),
+    "blogo-gxirafo-sciencfikcio-fantasto-en-beletra-almanako-2": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-07-04"),
+    "blogo-gxirafo-edmond-privat-parolas-pri-d-ro-zamenhof": (2013, "SECONDARY", "a post of gxirafo.blogspot.com, 2013-06-14"),
+    "blogo-gxirafo-zamenhof-mia-penso": (2012, "SECONDARY", "a post of gxirafo.blogspot.com, 2012-12-22"),
+    "blogo-gxirafo-william-auld-pri-poezia-lingvo-tradukado-1": (2012, "SECONDARY", "a post of gxirafo.blogspot.com, 2012-07-23"),
+    "blogo-gxirafo-la-verda-kakatuo-de-arthur-schnitzler": (2011, "SECONDARY", "a post of gxirafo.blogspot.com, 2011-02-21"),
+    "blogo-gxirafo-esperanto-intelektuloj": (2007, "SECONDARY", "a post of gxirafo.blogspot.com, 2007-03-30"),
+    "blogo-impofthediverse-mr-privat-goes-to-washington": (2016, "SECONDARY", "a post of impofthediverse.blogspot.com, 2016-02-26"),
+    "blogo-impofthediverse-the-esperantists-hold-a-congress": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-08-26"),
+    "blogo-impofthediverse-khayyam-and-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-07-17"),
+    "blogo-impofthediverse-esperanto-at-the-1904-worlds-fair": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-07-03"),
+    "blogo-impofthediverse-a-british-esperantist-writes-the-sun": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-06-04"),
+    "blogo-impofthediverse-esperanto-at-the-congress-of-academies": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-06-02"),
+    "blogo-impofthediverse-esperanto-and-cycling": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-06-01"),
+    "blogo-impofthediverse-a-virginia-esperantist-on-ido": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-05-30"),
+    "blogo-impofthediverse-words-from-an-early-esperantist": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-05-10"),
+    "blogo-impofthediverse-an-1888-critic-of-esperanto-the-first-america": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-05-06"),
+    "blogo-impofthediverse-the-sun-casts-a-sunbeam-on-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-05-04"),
+    "blogo-impofthediverse-the-antichrist-speaks-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-05-02"),
+    "blogo-impofthediverse-the-work-of-the-american-esperanto-associatio": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-04-19"),
+    "blogo-impofthediverse-homer-in-the-original-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-04-09"),
+    "blogo-impofthediverse-esperantist-professor-leaves-university-for-l": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-03-31"),
+    "blogo-impofthediverse-after-esperanto-and-ido-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-03-09"),
+    "blogo-impofthediverse-russian-censors-study-esperanto": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-03-05"),
+    "blogo-impofthediverse-an-esperantist-at-the-white-house": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-03-03"),
+    "blogo-impofthediverse-esperanto-for-the-blind": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-02-26"),
+    "blogo-impofthediverse-esperanto-and-the-bull-moose": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-02-23"),
+    "blogo-impofthediverse-esperanto-in-boston": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-01-17"),
+    "blogo-impofthediverse-esperanto-a-new-language-in-germany": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-01-12"),
+    "blogo-impofthediverse-no-esperanto-peasant-talk": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-01-09"),
+    "blogo-impofthediverse-zamenhof-a-naive-and-simple-soul": (2015, "SECONDARY", "a post of impofthediverse.blogspot.com, 2015-01-06"),
+    "blogo-impofthediverse-esperanto-and-dr-talmey-s-other-languages": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-12-29"),
+    "blogo-impofthediverse-esperantos-comeback-stunt": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-12-22"),
+    "blogo-impofthediverse-an-early-birthday-for-esperanto": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-12-03"),
+    "blogo-impofthediverse-a-professional-esperantist": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-11-26"),
+    "blogo-impofthediverse-an-esperanto-cocktail-for-charles-fairbanks": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-11-14"),
+    "blogo-impofthediverse-the-famous-professor-christen": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-11-09"),
+    "blogo-impofthediverse-ido-and-the-socialists": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-10-29"),
+    "blogo-impofthediverse-the-professor-and-the-tax-collector": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-10-21"),
+    "blogo-impofthediverse-a-dictionary-for-esperanto": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-10-03"),
+    "blogo-impofthediverse-young-professor-leads-the-esperanto-meeting": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-10-02"),
+    "blogo-impofthediverse-professors-battle-over-esperanto-and-ido": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-09-26"),
+    "blogo-impofthediverse-zamenhof-found": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-09-11"),
+    "blogo-impofthediverse-the-unhappy-birth-of-ido": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-26"),
+    "blogo-impofthediverse-the-us-esperanto-group-before-the-group-befor": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-19"),
+    "blogo-impofthediverse-ido-and-esperanto-congress": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-14"),
+    "blogo-impofthediverse-esperantists-arrive-in-washington": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-12"),
+    "blogo-impofthediverse-the-zamenhofs-arrive-in-new-york": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-11"),
+    "blogo-impofthediverse-waving-the-green-flag": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-08"),
+    "blogo-impofthediverse-esperantos-savior": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-04"),
+    "blogo-impofthediverse-esperanto-at-twenty-no-matter-what-the-sun-sa": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-08-02"),
+    "blogo-impofthediverse-lessons-from-professor-privat": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-07-30"),
+    "blogo-impofthediverse-linguist-masters-esperanto-after-brief-study": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-07-30"),
+    "blogo-impofthediverse-for-and-against-esperanto-in-the-sun": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-07-26"),
+    "blogo-impofthediverse-high-hopes-for-esperanto-at-beginning-of-firs": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-07-20"),
+    "blogo-impofthediverse-welcome-to-usono": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-06-30"),
+    "blogo-impofthediverse-diplomat-predicts-things-will-be-great-for-es": (2014, "SECONDARY", "a post of impofthediverse.blogspot.com, 2014-06-29"),
+    "blogo-informabulteno-internacia-socia-revuo-la-unua-tutmonda-labor": (2024, "SECONDARY", "a post of informabulteno.wordpress.com, 2024-10-14"),
+    "blogo-informabulteno-la-amiko-de-andreu-nin": (2024, "SECONDARY", "a post of informabulteno.wordpress.com, 2024-05-16"),
+    "blogo-informabulteno-esperanto-encyclopedie-anarchiste-texte-etabl": (2020, "SECONDARY", "a post of informabulteno.wordpress.com, 2020-01-16"),
+    "blogo-informabulteno-esperanto-kaj-anarkiismo": (2010, "SECONDARY", "a post of informabulteno.wordpress.com, 2010-05-23"),
+    "blogo-informabulteno-berthelot-la-fondinto": (2010, "SECONDARY", "a post of informabulteno.wordpress.com, 2010-05-23"),
+    "blogo-lingvatereno-car-la-ligo-de-nacioj-decidis": (2023, "SECONDARY", "a post of lingvatereno.blogspot.com, 2023-06-13"),
+    "blogo-lingvatereno-rigardo-malantau-la-sanktulan-bildon": (2021, "SECONDARY", "a post of lingvatereno.blogspot.com, 2021-12-15"),
+    "blogo-lingvatereno-sciencisto-diplomato-esperantisto-2-2": (2021, "SECONDARY", "a post of lingvatereno.blogspot.com, 2021-08-24"),
+    "blogo-lingvatereno-esperantisto-kiu-komprenis-sanktan-cirilon": (2021, "SECONDARY", "a post of lingvatereno.blogspot.com, 2021-04-21"),
+    "blogo-lingvovojo-ligo-internacia-de-blindaj-esperantistoj-hist": (2017, "SECONDARY", "a post of lingvovojo.wordpress.com, 2017-03-29"),
+    "blogo-lingvovojo-kabe-estas-kazimierz-bein-esperanta-pioniro": (2016, "SECONDARY", "a post of lingvovojo.wordpress.com, 2016-10-26"),
+    "blogo-lingvovojo-kazimierz-bein-pioniere-esperantista-ma": (2016, "SECONDARY", "a post of lingvovojo.wordpress.com, 2016-10-25"),
+    "blogo-lingvovojo-la-personeco-de-abram-kofman-pioniro": (2016, "SECONDARY", "a post of lingvovojo.wordpress.com, 2016-08-05"),
+    "blogo-lingvovojo-grafologiaj-konsideroj": (2016, "SECONDARY", "a post of lingvovojo.wordpress.com, 2016-07-29"),
+    "blogo-lingvovojo-andreo-cseh": (2015, "SECONDARY", "a post of lingvovojo.wordpress.com, 2015-11-28"),
+    "blogo-lingvovojo-idoj-per-foto-bildoj": (2015, "SECONDARY", "a post of lingvovojo.wordpress.com, 2015-08-06"),
+    "blogo-lingvovojo-la-numero-100-a-kongresa-evento-tutmonda": (2015, "SECONDARY", "a post of lingvovojo.wordpress.com, 2015-07-24"),
+    "blogo-lingvovojo-la-vivo-de-zamenhof-7": (2015, "SECONDARY", "a post of lingvovojo.wordpress.com, 2015-04-03"),
+    "blogo-lingvovojo-lidja-zamenhof": (2015, "SECONDARY", "a post of lingvovojo.wordpress.com, 2015-01-27"),
+    "blogo-lingvovojo-zamenhof-ankau-paco-filozofo-kaj-certe-progre": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-11-23"),
+    "blogo-lingvovojo-la-vivo-de-zamenhof-6": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-10-13"),
+    "blogo-lingvovojo-la-vivo-de-zamenhof-4-studentaj-jaroj": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-06-13"),
+    "blogo-lingvovojo-edmond-privat-lia-skribmaniero": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-06-07"),
+    "blogo-lingvovojo-2-la-vivo-de-zamenhof-infano-en-bjalistok": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-04-03"),
+    "blogo-lingvovojo-la-vivo-de-zamenhof-1": (2014, "SECONDARY", "a post of lingvovojo.wordpress.com, 2014-02-04"),
+    "blogo-lingvovojo-la-personeco-de-louis-de-beaufront": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-07-30"),
+    "blogo-lingvovojo-atesto-pri-zamenhof": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-07-17"),
+    "blogo-lingvovojo-pioniro-uitterdyk": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-07-17"),
+    "blogo-lingvovojo-lingva-komitato-1907": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-05-19"),
+    "blogo-lingvovojo-pra-historio": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-05-19"),
+    "blogo-lingvovojo-clarence-bicknell": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-05-03"),
+    "blogo-lingvovojo-muziko-kaj-esperanto": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-04-28"),
+    "blogo-lingvovojo-ili-diris": (2013, "SECONDARY", "a post of lingvovojo.wordpress.com, 2013-04-15"),
+    "blogo-peripateante-tra-ttt-sen-titolo": (2020, "SECONDARY", "a post of peripateante-tra-ttt.blogspot.com, 2020-01-11"),
+    "blogo-portalesperanto-historio-de-esperanto-en-kolombio": (2019, "SECONDARY", "a post of portalesperanto.blogspot.com, 2019-04-10"),
+    "blogo-portalesperanto-historio-de-esperanto-en-brazilo": (2019, "SECONDARY", "a post of portalesperanto.blogspot.com, 2019-04-08"),
+    "blogo-thejoyoflanguages-pioneers-of-esperanto-in-keighley": (2012, "SECONDARY", "a post of thejoyoflanguages.blogspot.com, 2012-01-04"),
+    "blogo-thejoyoflanguages-who-was-the-first-british-esperantist": (2011, "SECONDARY", "a post of thejoyoflanguages.blogspot.com, 2011-12-29"),
+    "blogo-thesutrolibrary-esperantujo-sutro-library": (2021, "SECONDARY", "a post of thesutrolibrary.wordpress.com_2021_11_01_esperantujo, 2021-11-01"),
+    "blogo-tolkieniano-tolkien-collection-the-educational-value-of-e": (2014, "SECONDARY", "a post of tolkieniano.blogspot.com_2014_03_the-educational-value-of-esperanto-word.html, 2014-03"),
+})
+
 # Kongresa libro (ÖNB 701635-B): the file number is the Universal Congress's number (.03 prints «TRIA UNIVERSALA
 # KONGRESO», .07 «Sepa Universala Kongreso», checked 2026-10-09 17:1x); the cover sheet's «Jahr: 1905» is the series'
 # first year, not the book's. Congress years: 1–10 = 1905–1914, 11 = 1915, 12 = 1920, 13 = 1921, 14 = 1922.
@@ -570,13 +1171,14 @@ NOVIAL = set()
 
 
 def ido_items():
-    """items under the 1931 cutoff: primary language Ido, Occidental, Novial or Latino sine flexione (the newest language table), and the named
-    born-digital Occidental texts"""
+    """items under the 1931 cutoff: primary language Ido, Occidental, Novial, Latino sine flexione or Idiom Neutral (the newest
+    language table), and the named born-digital Occidental texts. IDIOM NEUTRAL (the editor 2026-10-31 02:4x; the rule by language 2026-12-17, the debt review's CU29):
+    the gate has no Idiom Neutral model, so no table row names it yet; the one item so far, Progres, stays a RULED row"""
     tabs = sorted(glob.glob(os.path.join(G, "OCR-TEXT-LANGUAGES-20*.tsv")))
     out = set()
     for l in (open(tabs[-1], encoding="utf-8") if tabs else []):
         x = l.rstrip("\n").split("\t")
-        if not l.startswith("#") and len(x) > 1 and x[1].split(",")[0] in ("ido", "occidental", "novial", "latino-sine-flexione"): out.add(x[0])   # Peano's Interlingua: the 1931 cutoff as for Ido, Occidental and Novial (approved by the editor, 2026-10-11 03:1x)
+        if not l.startswith("#") and len(x) > 1 and x[1].split(",")[0] in ("ido", "occidental", "novial", "latino-sine-flexione", "idiom-neutral"): out.add(x[0])   # Peano's Interlingua: the editor 2026-10-11 03:1x, to the 1931 cutoff as for Ido, Occidental and Novial
     return (out - NOVIAL) | set(TOPIC)
 
 
@@ -597,6 +1199,7 @@ TOPIC = {
 }
 
 
+WIKI = re.compile(r"^wikipedia-")   # typed pages of the Wikipedias, every one saved in 2026 (the signed lists)
 ENCYCL = re.compile(r"ENCYCL|ENCYL_|^00_COUVERTURE")   # Künzli, Svisa Enciklopedio Planlingva, filed in pieces
 
 
@@ -607,14 +1210,24 @@ def main():
     # (2026-11-07, cupel23's C13: the table is replaced only when committed, so the first pass cannot go to its fixed name)
     ap.add_argument("--table", default=os.path.join(G, "OCR-ITEM-TABLE.tsv"), help="the item table to read (default: geniza's)")
     a = ap.parse_args()
+    # THE READERS' FOLDERS BY DEFAULT (Miles 2026-12-10 16:1x): runs 10e and 10f were written without --reads and so
+    # lost the 322 dates the 2026-10-09 readers gave (written_from «read»), unnoticed until a table rebuild showed 223
+    # rows losing their year; with no --reads, the two folders every earlier run named are read
+    if not a.reads:
+        a.reads = [os.path.join(G, "sources", "ocr-work", f) for f in ("item-dates-2026-10-09", "item-dates-2026-10-09-periodicals")]
     R = {}
     for fo in a.reads: R.update(reads(fo))
+    if sum(1 for v in R.values() if v) < 300:
+        sys.exit(f"the readers' returns gave only {len(R)} items (expected over 300): check --reads")
     if os.path.exists(a.out): sys.exit(f"--out {a.out} exists: choose a new name")
     PS = _mod("ps", "ocr-page-sequence.py"); K = _mod("ks", "kapis-share-tables.py")
     rows = K.rows(a.table)
     # born-digital items (2026-10-10): rows of their own even before the item table has them; dated from the text's header
     sys.path.insert(0, HERE); import born_digital_lines as BDL
-    BD = BDL.lists("proposed"); have = {r["item"] for r in rows}
+    # A FINDER LIST HAS NO ROWS HERE (2026-12-22, Miles): the six journal indexes' 691 volumes (…-PROPOSED-biblio-indexes.txt, «a
+    # finder, never to be signed»; the editor 2026-12-21) are searched, never cited as items, and a
+    # key once given is never removed
+    BD = {k: v for k, v in BDL.lists("proposed").items() if "biblio-indexes" not in v["file"]}; have = {r["item"] for r in rows}
     rows += [{"item": it, "title_key": it, "year": ""} for it in sorted(BD) if it not in have]
     runs = collections.Counter(r.get("title_key", "") for r in rows)
     out, stats = [], collections.Counter()
@@ -652,8 +1265,19 @@ def main():
                 # devjatnin-malhimno-postcard was dated 2026 by its text heading, but 2026 is our transcription; the card is c. 1921)
                 if first and re.search(r"(?i)transcri(bed|ption)", first[0][2]): first = []
                 m = BDL.YEAR.search(first[0][2]) if first else None
-                if m:
-                    y, how, ev = int(m.group(1)), "text heading", f"the text's first line: «{first[0][2][:90]}»"
+                # A YEAR IN THE FIRST LINE IS NOT ALWAYS THE TEXT'S OWN (Miles, 2026-12-23; the editor 01:41): some 220 rows
+                # had taken a birth year, or the first year of their subject («Jubileo de Ernest Drezen (1892-1937)» → 1892,
+                # PRIMARY). A Wikipedia page is of the year it was saved (WIKI below); a year in the item's own name wins over
+                # another one in the first line; a span of years, or a birth, dates nothing
+                ny, l1 = YEAR.findall(it), first[0][2] if first else ""
+                if WIKI.match(it):
+                    y, how, ev = 2026, "saved", "a Wikipedia page, a living text: the year it was saved (" + BD[it]["file"] + ")"
+                elif m and ny and int(ny[0]) != int(m.group(1)):
+                    y, how, ev = int(ny[0]), "name", f"«{ny[0]}» in the file name; the text's first line, «{l1[:90]}», gives a year of its subject"
+                elif m and not ny and (re.search(m.group(1) + r"\)?\s*[—–-]\s*(1[5-9]|20)\d\d", l1) or re.search(r"(?i)(naskiĝ|\bnask\.|\bborn\b|родил|geboren|\* ?)[^.;]{0,30}" + m.group(1), l1)):
+                    ev = f"no year: the text's first line, «{l1[:90]}», gives the years of its subject"
+                elif m:
+                    y, how, ev = int(m.group(1)), "text heading", f"the text's first line: «{l1[:90]}»"
             if it in REU:   # written no later than published: the earlier of REU's imprint and the file name's year
                 ny = [int(v) for v in YEAR.findall(it)]
                 y = min([REU[it][0]] + ny); how = "REU catalogue"   # a span in the name («1887_1888»): its first year
@@ -712,6 +1336,7 @@ def main():
                     y, p, l = max(imp); how, ev = "imprint", f"PDF p. {p}: «{l}»"
                 elif tit:
                     y, p, l = max(tit); how, ev = "page", f"PDF p. {p}: «{l}»"
+        if it in NO_YEAR: y, wr, ev = None, None, ""   # ruled yearless: whatever the steps above found is dropped
         yw = wr or y   # the editor
         kind = "SECONDARY" if (PRESS.match(it) and it in BD) else RULED[it][1] if it in RULED and RULED[it][1] else WEB[_ud.normalize("NFC", it)][1] if (_ud.normalize("NFC", it) in WEB and WEB[_ud.normalize("NFC", it)][1] and not yw) else ARCHIVE_ORG[it][1] if (it in ARCHIVE_ORG and ARCHIVE_ORG[it][1] and not yw) else (kind_of(it, yw) if yw else "")
         late = (it in IDO or OCC_BD.match(it)) and yw and 1915 <= yw < 1931 and not (it in RULED and RULED[it][1])

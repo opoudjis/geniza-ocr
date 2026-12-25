@@ -222,6 +222,14 @@ def main():
         done = [(p, len(t)) for p, t in texts.items()]
         if retried:
             print(f"  {retried} pages rescued by the other method", file=sys.stderr)
+        # A run that read nothing is no result (the cupel runbook, C4: «Not built yet: refusing a page read of 0 characters
+        # as done»; built 2026-12-17, Miles, the editor to the debt review's step 2, CU9): the temp-folder fault of
+        # 2026-12-11 read 0 words on every page and the item was marked done. An item of 2+ pages whose every page read 0
+        # characters gets no combined file (the «done» mark), so cupel-convert.sh reads it again, and the run says so.
+        if n >= 2 and all(not t.strip() for t in texts.values()):
+            print(f"  REFUSED: every one of {n} pages read 0 characters (the temp-folder fault? Tesseract handed a path it "
+                  f"cannot read); no combined file written, so the item is not done", file=sys.stderr)
+            sys.exit(3)
         # ---- 4. Combine with page markers, so a hit traces back to a page.
         combined = os.path.join(a.out, stem + ".txt")
         parts = []                # the combined file is the item's «done» mark (cupel-convert.sh skips an item that has it):

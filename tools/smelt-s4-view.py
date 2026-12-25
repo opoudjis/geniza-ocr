@@ -2,7 +2,7 @@
 """Smelt S4: a reading copy of a biography, in the form the S4 template now asks for (the editor, 2026-10-17), for the biographies written before
 the template said so. The return is the record and is not changed.
 
-    tools/smelt-s4-view.py <stem> <tag> [--replace]
+    tools/smelt-s4-view.py <stem> <tag> [--replace] [--to=PATH]
 
 Reads smelt/<stem>/S4-RETURN-<tag>.md; writes smelt/<stem>/S4-VIEW-<tag>.md (create-only; --replace remakes it):
 - the abstract under «### Resumo» is italic (the editor, 17:4x);
@@ -16,6 +16,9 @@ citation list of more than 8 lines folded into «[vd. fontoj N]» (fold()). Sinc
 S4-SAMNOMULOJ-<tag>.md (smelt-s2-prep.py --samnomuloj, the second route) at the end of «Nomoj».
 Since 2026-11-10, the title the gist's name (the fullest established), an abstract's «X (∴ Y)» at the biography's
 first mention of X, and the person's pictures under the title (tools/smelt-portraits.py, smelt/PORTRETOJ.tsv).
+Since 2026-12-09, the bibliography about the person from the works register (bibliography(), tools/works-bibliography.py):
+«Literaturo pri ‹nomo›» after «Verkoj laŭ la fontoj», the archive holdings at the end of «Kie troviĝas la fontoj», the
+memory lines at the end of the legacy section; --to=PATH writes a trial copy and nothing else.
 Then smelt-marks.py (the marks' count) and, since 2026-10-30, fact-labels.py (the labelled copy S4-LABELLED-<tag>.md
 with «Referencoj»), so a view is never without its references.
 Ezri, 2026-10-17."""
@@ -271,6 +274,113 @@ def places(text):
         text = "".join(out) + text[last:]
     return text + tail, n
 
+DAMAGED_HEAD = re.compile(r"^(?:\*\*)?Difektitaj formoj\b")
+# an item whose gloss BEGINS by calling its form damaged («: la OSR de …», «: preseraro …», «(preseraro)»), or headed «OSR-formoj»;
+# a true form whose gloss only mentions the OSR later («…, kies OSR ne certe legas la nomon») is kept
+DAMAGED_ITEM = re.compile(r"^- (?:\*\*OSR|(?:\*\*[^*]+\*\*(?:,\s*)?)+(?::\s*|\s*\()\s*(?:la |presite aŭ |OSR aŭ )?(?:OSR|preseraro|misleg))", re.I)
+
+def drop_damaged_forms(out):
+    """THE DAMAGED FORMS OUT OF «NOMOJ» (the editor, 2026-12-19 12:1x). In each «Nomoj» section: a block headed «Difektitaj
+    formoj …» with its list, and any list item whose gloss calls its form an OSR reading or a misprint, are left out of the
+    biography. They stay in the names register and the release's names.csv, where the searches need them. -> (text, n dropped)"""
+    ls, res, n, i = out.split("\n"), [], 0, 0
+    in_nomoj = False
+    while i < len(ls):
+        l = ls[i]
+        hd = re.match(r"^(#+) (?:\d+\. )?Difektitaj formoj\b", l)
+        if hd:   # the block as a heading of its own (smelt_parts.py makes one of a bold head): to the next heading as high
+            i += 1; n += 1
+            while i < len(ls) and not (re.match(r"^(#+) ", ls[i]) and len(re.match(r"^(#+) ", ls[i]).group(1)) <= len(hd.group(1))): i += 1
+            continue
+        if re.match(r"^\s*- \[(?:\d+\. )?Difektitaj formoj\b[^\]]*\]\(#", l): i += 1; n += 1; continue   # its line in the table of contents
+        if l.startswith("#"):
+            # a section about the name, however headed («Nomoj», «La nomo», «Deveno kaj nomoj», «Nomoj kaj subskriboj»)
+            in_nomoj = bool(re.match(r"^#+ ", l) and re.search(r"\b[Nn]om(?:o|oj)\b", l))
+        elif in_nomoj and DAMAGED_HEAD.match(l):
+            i += 1; n += 1
+            while i < len(ls) and not ls[i].startswith("#"):   # its list, to the next paragraph or heading
+                if ls[i].startswith(("- ", "  ")) or not ls[i].strip():
+                    if not ls[i].strip() and i + 1 < len(ls) and ls[i + 1].strip() and not ls[i + 1].startswith(("- ", "  ")): break
+                    i += 1; continue
+                break
+            continue
+        elif in_nomoj and DAMAGED_ITEM.match(l):
+            i += 1; n += 1
+            while i < len(ls) and ls[i].startswith("  "): i += 1   # the item's own continuation lines
+            continue
+        res.append(l); i += 1
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(res)), n
+
+def section_end(out, at):
+    """Where the section whose heading starts at `at` ends: the next heading of its level or higher, else the text's end"""
+    lv = len(re.match(r"#+", out[at:]).group(0))
+    m = re.compile(r"^#{1,%d} " % lv, re.M).search(out, at + 1)
+    return m.start() if m else len(out)
+
+def put_end(out, at, block):
+    """`block` at the end of the section whose heading starts at `at`"""
+    e = section_end(out, at)
+    return out[:e].rstrip("\n") + "\n\n" + block.strip("\n") + "\n\n" + out[e:].lstrip("\n")
+
+def bibliography(out, stem, who, tag=None):
+    """THE BIBLIOGRAPHY ABOUT THE PERSON (the smelt runbook, «The bibliography about the person»; 2026-12-09 15:5x): from the
+    works register by tools/works-bibliography.py, three things, all by tool. «Literaturo pri ‹nomo›», the works about him
+    (an autobiography among them), a section after «Verkoj laŭ la fontoj» at its level, and in the ToC. The archive holdings
+    (kind fonto) at the end of «Kie troviĝas la fontoj». The works that carry his memory (kind memoro) at the end of the
+    legacy section, never a section of their own (the editor 10:0x): part «II. Post la morto» where there is one, else the last numbered section titled for the memory or the
+    afterlife, else the end of part I; a list by tool after the prose (the editor 15:5x; the S4 writer weaves them in from the next smelts on). Returns the text and a note for the report."""
+    from importlib import util as ilu
+    spec = ilu.spec_from_file_location("works_bibliography", os.path.join(ROOT, "tools", "works-bibliography.py"))
+    wb = ilu.module_from_spec(spec); spec.loader.exec_module(wb)
+    got = wb.parts(wb.head_of(stem))
+    if not got: return out, "; no works in the register"
+    notes = []
+    lit = got.get("literaturo")
+    if lit:
+        title = f"Literaturo pri {who}"
+        k = (re.search(r"^(#+) Verkoj laŭ la fontoj\s*$", out, re.M) or re.search(r"^(#+) Kie troviĝas la fontoj\s*$", out, re.M))
+        lv = k.group(1) if k else "####"
+        sec = [f"{lv} {title}", "",
+               f"*La verkoj pri {who}, kiujn La Genizo trovis en la katalogoj de bibliotekoj kaj en siaj propraj dosieroj, laŭ la "
+               f"jaro: listo de ilo el la registro de verkoj. Ĉe verko, kiun La Genizo tenas, ĝia siglo; ĉe la aliaj, «ne vidita».*", ""] \
+              + [f"- {e}" for e in lit] + [""]
+        if k:
+            e = section_end(out, k.start())
+            out = out[:e].rstrip("\n") + "\n\n" + "\n".join(sec) + "\n" + out[e:].lstrip("\n")
+            anchor = smelt_parts.slug(k.group(0).lstrip("#").strip())
+            tl = re.search(r"^(\s*)- \[[^\]]+\]\(#" + re.escape(anchor) + r"\)$", out, re.M)
+            if tl: out = out[:tl.end()] + f"\n{tl.group(1)}- [{title}](#{smelt_parts.slug(title)})" + out[tl.end():]
+        else:
+            m = re.search(r"^## 2\.", out, re.M)
+            out = (out[:m.start()].rstrip() + "\n\n" + "\n".join(sec) + "\n" + out[m.start():]) if m else out.rstrip() + "\n\n" + "\n".join(sec)
+        notes.append(f"{len(lit)} works about him")
+    fon = got.get("fonto")
+    if fon:
+        k = re.search(r"^#+ Kie troviĝas la fontoj\s*$", out, re.M)
+        block = "\n".join(["**Aliaj tenejoj, laŭ la katalogoj de bibliotekoj kaj arkivoj** (listo de ilo el la registro de verkoj):", ""]
+                          + [f"- {e}" for e in fon])
+        if k: out = put_end(out, k.start(), block); notes.append(f"{len(fon)} holdings in «Kie troviĝas la fontoj»")
+        else: notes.append(f"{len(fon)} holdings LEFT OUT: no «Kie troviĝas la fontoj»")
+    mem = got.get("memoro")
+    import smelt_memoro   # the writer had them in its brief (2026-12-15): woven into the prose, no list by tool
+    if mem and tag and smelt_memoro.had(os.path.join(G, "smelt", stem), tag):
+        notes.append(f"{len(mem)} memory works in the writer's brief, no list"); mem = None
+    if mem:
+        cut = out.find("\n## 2. "); cut = cut if cut > 0 else len(out)
+        k = re.search(r"^### II\. Post la morto\s*$", out[:cut], re.M)
+        where = "part II"
+        if not k:
+            ks = [m for m in re.finditer(r"^#### \d+\. .*$", out[:cut], re.M)
+                  if re.search(r"(?i)memor|heredaĵ|postmort|post la morto|postsign|nekrolog", m.group(0))]
+            k, where = (ks[-1], "«" + ks[-1].group(0)[5:] + "»") if ks else (None, "")
+        if k: block_at = k.start()
+        else:
+            k = re.search(r"^### I\. .*$", out[:cut], re.M); block_at = k.start() if k else None; where = "the end of part I"
+        block = "\n".join(["**Memoro kaj postmorta influo** (listo de ilo el la registro de verkoj):", ""] + [f"- {e}" for e in mem])
+        if block_at is not None: out = put_end(out, block_at, block); notes.append(f"{len(mem)} memory lines at {where}")
+        else: notes.append(f"{len(mem)} memory lines LEFT OUT: no part I")
+    return out, "; " + ", ".join(notes)
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 2: sys.exit(__doc__)
@@ -289,6 +399,7 @@ def main():
     roster = re.sub(r"^#\s+|\s+—.*$", "", open(os.path.join(d, f"PROFILE-FROZEN-{tag}.md"), encoding="utf-8").readline()).strip()
     sm = re.search(r"(?i)\b" + re.escape(roster) + r"\b", full) if roster else None
     out, cn = compact(out, full, sm.group(0) if sm else full)
+    out, n_damaged = drop_damaged_forms(out)   # the damaged forms out of «Nomoj» (2026-12-19, the editor, for 0.3)
     # «SAMNOMULOJ» BY THE SECOND ROUTE (2026-11-09; the editor): smelt-s2-prep.py --samnomuloj's
     # small writer's S4-SAMNOMULOJ-<tag>.md at the end of «Nomoj»; where the biography has no «Nomoj», a «Nomoj» of its own
     # before «Kie troviĝas la fontoj», at that section's level, and in the ToC. Not where the biography has it already
@@ -330,9 +441,17 @@ def main():
     nm = re.search(r"^# La biografio de (.*?) \(smelt S4", src, re.M)
     who = tit or (gm.group(1).strip() if gm else (nm.group(1) if nm else stem))
     prof = open(os.path.join(d, f"PROFILE-FROZEN-{tag}.md"), encoding="utf-8").read().split("\n")
+    import smelt_namesakes; prof = smelt_namesakes.own(prof)   # no namesake's work in his list (2026-12-22, Ezri)
     # the works reader's merges, where it has run (smelt_works.py brief / check)
     sure, unsure, bad, splits = smelt_works.merges(d, tag)
     wk = smelt_works.section(prof, who, sure, splits, unsure)
+    # THE TWO LISTS (the editor, 2026-12-19 12:5x): where the person has catalogue
+    # works joined by the kept ledger (tools/works-joins.py), the works found in the catalogues first, cited in full with our
+    # sources' mentions under them, then the works only our sources mention (tools/biblio-trial.py graft())
+    import importlib.util as _iu
+    _bs = _iu.spec_from_file_location("biblio_trial", os.path.join(os.path.dirname(os.path.abspath(__file__)), "biblio-trial.py"))
+    _bt = _iu.module_from_spec(_bs); _sv = sys.argv; sys.argv = [sys.argv[0]]; _bs.loader.exec_module(_bt); sys.argv = _sv
+    wk = _bt.graft(stem, wk, who)
     if wk:
         # after «Kie troviĝas la fontoj», at its level (the editor, 2026-10-30: «Verkoj laŭ la fontoj» after «Kie
         # troviĝas la fontoj»); without that section, before the report's parts
@@ -343,6 +462,7 @@ def main():
         # and in the table of contents, after «Kie troviĝas la fontoj» at its indent (smelt_parts.py made the ToC first)
         out = re.sub(r"^(\s*)- \[Kie troviĝas la fontoj\]\(#kie-troviĝas-la-fontoj\)$",
                      lambda t: t.group(0) + f"\n{t.group(1)}- [Verkoj laŭ la fontoj](#verkoj-laŭ-la-fontoj)", out, count=1, flags=re.M)
+    out, bib_note = bibliography(out, stem, who, tag)
     # THE TITLE, THE FIRST MENTION AND THE PICTURES (2026-11-10). The title: the fullest name established, the gist's (the
     # editor): the writer's title
     # replaced, or one put before «## 1.» where the return has none; only once the gist is written, so the view is remade
@@ -351,7 +471,9 @@ def main():
     # biography from now on). The pictures under the title (tools/smelt-portraits.py, smelt/PORTRETOJ.tsv; the editor: a picture under the heading
     # of the biography and the gist where there is one, the bare photograph)
     title_note = ""
-    if gm or tit:
+    # (2026-12-21: a writer who gave no «# La biografio de …» line got no head picture, which goes only under that title, while
+    # the later ones printed: Thorsteinsson's Schuck photo, Chettiar's, Hageler's; so the title is made whenever it is missing)
+    if gm or tit or not re.search(r"^# La biografio de ", out, re.M):
         t0 = re.search(r"^# La biografio de (.*?)( \(smelt S4[^)]*\).*)$", out, re.M)
         if t0: out = out[:t0.start()] + f"# La biografio de {who}{t0.group(2)}" + out[t0.end():]
         else:
@@ -370,14 +492,14 @@ def main():
     from importlib import util as ilu   # (main imports importlib.util further down, which makes «importlib» local to it)
     spec = ilu.spec_from_file_location("smelt_portraits", os.path.join(ROOT, "tools", "smelt-portraits.py"))
     sp = ilu.module_from_spec(spec); spec.loader.exec_module(sp)
-    pics = sp.heading(stem, d, "top")
+    pics = sp.heading(stem, d, "top", tag=tag)
     t1 = re.search(r"^# La biografio de .*$", out, re.M)
     if pics and t1:
         out = out[:t1.end()] + "\n\n" + pics + out[t1.end():]
         title_note += f"; {pics.count('<img ')} pictures"
     # the other photos at the end of part 1, before «## 2.» (fact-labels.py puts «Referencoj» there, after them) (the editor,
-    # 2026-12-07: ruled that in the full biographies the secondary photos go at the end)
-    more = sp.heading(stem, d, "end")
+    # 2026-12-07: ruled that in the full biographies the additional photographs are placed after the text)
+    more = sp.heading(stem, d, "end", tag=tag)
     c2 = out.find("\n## 2. ")
     if more and c2 > 0:
         out = out[:c2].rstrip("\n") + "\n\n" + more + out[c2:]
@@ -398,12 +520,15 @@ def main():
             else: refused.append((f[2] if len(f) > 2 else "?", body.count(old)))
         out = body + tail
         print(f"  repairs: {done} applied; {len(refused)} refused (not found once): " + ", ".join(f"{c} ({n}×)" for c, n in refused[:20]))
-    with open(p, "w" if "--replace" in sys.argv else "x", encoding="utf-8") as fh:
+    to = next((a[5:] for a in sys.argv if a.startswith("--to=")), None)   # a trial copy elsewhere, the view untouched (2026-12-09)
+    if to: p = to
+    with open(p, "w" if ("--replace" in sys.argv or to) else "x", encoding="utf-8") as fh:
         fh.write(head + out)
     print(f"{os.path.relpath(p, ROOT)}: {len(re.findall(r'[¹²³⁴⁵⁶⁷⁸⁹⁰]', out))} note markers; {out.count('[vd. fontoj ')} lists folded; {cn['dates']} dates to ISO, {cn['abbr']} abbreviations, "
           f"{cn['name']} full names shortened; "
           f"{max(0, len(wk) - 5)} works ({len(splits)} splits and {len(sure)} merges by the reader, {len(unsure)} uncertain, {len(bad)} refused); the death {dy or 'not in the profile'}; "
-          f"parts: {', '.join(l[4:] for l in out.split(chr(10)) if re.match(r'^### [IV]+\. ', l))}{sam_note}{title_note}" + (f"; {pn} place names set (LOKNOMOJ.tsv)" if pn else ""))
+          f"parts: {', '.join(l[4:] for l in out.split(chr(10)) if re.match(r'^### [IV]+\. ', l))}{sam_note}{title_note}{bib_note}" + (f"; {pn} place names set (LOKNOMOJ.tsv)" if pn else ""))
+    if to: return   # a trial copy: no marks, no labels, nothing else written
     # the namesakes' check (2026-12-08, Georgi Atanasov's «Neniuj samnomuloj» with Sterio's profile beside it): said at once here;
     # prosopography-pdf.py refuses the biography until it is mended or checked (tools/smelt_samesurname.py)
     import smelt_samesurname as SS
@@ -418,6 +543,7 @@ def main():
     import importlib.util
     spec = importlib.util.spec_from_file_location("smelt_marks", os.path.join(ROOT, "tools", "smelt-marks.py"))
     sm = importlib.util.module_from_spec(spec); spec.loader.exec_module(sm)
+    keep = ["--keep-labels"] if "--keep-labels" in sys.argv else []   # read before the marks' call resets sys.argv
     sys.argv = [sys.argv[0], stem]; sm.main()
     # the bibliographic labels and «Referencoj», a fixed step after every view (2026-10-30: the pilot's four reading
     # copies went out with bare L-numbers, the step skipped; the editor: the reading copies still without their
@@ -425,7 +551,9 @@ def main():
     # copy can no longer be forgotten; a work with no signed siglum still gets «?» and is listed for the sign-off
     spec = importlib.util.spec_from_file_location("fact_labels", os.path.join(ROOT, "tools", "fact-labels.py"))
     fl = importlib.util.module_from_spec(spec); spec.loader.exec_module(fl)
-    sys.argv = [sys.argv[0], stem, tag]; fl.main()
+    # --keep-labels passed through (2026-12-09: a released biography rebuilt keeps its labels; without it this call rewrote
+    # LABELS-<tag>.tsv from today's dowse files before fact-labels.py --keep-labels could read them, 3,951 labels moved)
+    sys.argv = [sys.argv[0], stem, tag] + keep; fl.main()
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-r"""cupel-images-to-pdf — cupel step C2 (corrected 2026-10-25 from «C1», to match the run sheet of 2026-10-11): a placed scan's TIFFs → single pages (split at the gutter) → one lossless PDF.
+r"""cupel-images-to-pdf — cupel step C2 (corrected 2026-10-25 from «C1», to match the run sheet of 2026-10-11, now archived; procedure: geniza/ocr/method/CUPEL-BATCH-RUNBOOK-2026-12-11.md): a placed scan's TIFFs → single pages (split at the gutter) → one lossless PDF.
 
     tools/cupel-images-to-pdf.py --stem <item> --out <new folder> [--look-all | --look N] [--all-spreads] <tiff> [<tiff> …]
 
@@ -11,7 +11,7 @@ WHAT. The TIFFs are read in the order given, every frame in order (a multi-page 
 than 1.15 × its height is a spread: it is cut at the FOLD — among the columns with no print (under 1% dark pixels), the darkest (the binding
 shadow), smoothed over 15 px — into a left and a right page. Two passes: each
 spread's own guess in the middle 40% of the width; then, since the book barely moves on the glass, each spread searched
-within 200 px of the item's median confident guess (a blank page would otherwise draw the cut; logged as MOVED). A narrower frame is one page. Nothing is deskewed or cropped. Writes, into --out (a NEW folder):
+within 200 px of the median confident guess of the item's spreads of its width (a blank page would otherwise draw the cut; logged as MOVED; per width since 2026-12-17, CU22). A narrower frame is one page. Nothing is deskewed or cropped. Writes, into --out (a NEW folder):
   <stem>.pdf               the pages in order, lossless (img2pdf; the scan's dpi kept)
   pages/page-NNNN.png      every page image, KEPT (the standing rule: never discard page images)
   SPLIT.tsv                frame · source · page(s) · fold x · width · the fold's ink share (print at the cut; ≥ 0.01 = no print-free column found)
@@ -82,18 +82,34 @@ def main():
     os.makedirs(os.path.join(a.out, "pages")); log = ["frame\tsource\tpages\tgutter_x\twidth\tgutter_variation"]
     pages, spreads, dpi0, k = [], [], None, 0
     # FIRST PASS: each spread's own guess; the item's gutter = the median of the CONFIDENT guesses (variation < 0.1)
-    first = {}
+    first, widths = {}, {}
     for t in a.tiffs:
         for fi, im, dpi in frames(t):
             g = im.convert("L")
-            if spread(*g.size): first[(t, fi)] = gutter(g)
-    conf = [x for x, r in first.values() if r < 0.01] or [x for x, r in first.values()]
-    med = int(np.median(conf)) if conf else None
+            if spread(*g.size): first[(t, fi)] = gutter(g); widths[(t, fi)] = g.size[0]
+    # THE MEDIAN PER FRAME WIDTH (2026-12-17, CU22; the cupel runbook's C2 «A book of mixed frame sizes defeats the
+    # median», cupel 32: the UEA yearbooks mix spreads about 2,500 px wide with spreads about 1,800 wide, and the one
+    # median, from the large frames, moved a small spread's rightly found fold into its right-hand page). The spreads
+    # are grouped by width (widths within 5% of each other, chained, one group), and each group's median of its
+    # CONFIDENT guesses (else of all its guesses) is the fold its spreads are searched near. A book of one frame size
+    # is one group, as before.
+    groups, cur = [], []
+    for key in sorted(widths, key=widths.get):
+        if cur and widths[key] > 1.05 * widths[cur[-1]]: groups.append(cur); cur = []
+        cur.append(key)
+    if cur: groups.append(cur)
+    near_of = {}
+    for grp in groups:
+        conf = [first[q][0] for q in grp if first[q][1] < 0.01] or [first[q][0] for q in grp]
+        for q in grp: near_of[q] = int(np.median(conf))
+    if len(groups) > 1:
+        print(f"{a.stem}: {len(groups)} frame widths, medians " + ", ".join(
+            f"{widths[g_[0]]}–{widths[g_[-1]]} px: {near_of[g_[0]]} ({len(g_)})" for g_ in groups))
     for t in a.tiffs:
         for fi, im, dpi in frames(t):
             k += 1; g = im.convert("L"); w, h = g.size; dpi0 = dpi0 or dpi
             if spread(w, h):
-                x, r = gutter(g, near=med); x1 = first[(t, fi)][0]
+                x, r = gutter(g, near=near_of[(t, fi)]); x1 = first[(t, fi)][0]
                 o = a.overlap
                 parts = [g.crop((0, 0, min(w, x + o), h)), g.crop((max(0, x - o), 0, w, h))]; spreads.append((k, g, x))
                 if abs(x1 - x) > 150: r = f"{r:.3f} MOVED (first pass {x1})"

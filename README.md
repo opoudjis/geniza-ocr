@@ -13,13 +13,15 @@ This is a **frozen release**: the version the methods document describes. It is 
 - `v1.6` (29 October 2026): the OCR confusions register (`METHOD.md`, section 6, «Release v1.6»): what Tesseract writes in place of every printed letter, measured on 25,249 pages of known text, and the three tools that build, test and illustrate it.
 - `v1.7` (4 November 2026): the dowse runbook split in two (`METHOD.md`, section 6, «Release v1.7»): the dowse itself, up to the readers' returns, in `runbooks/DOWSE-RUNBOOK.md`, streamlined; and a new runbook for the dress, from the returns to the harvested profiles, `runbooks/DRESS-RUNBOOK.md`. 20 tools added, so that every tool the runbooks name is here again; two published tools corrected to the code as run.
 - `v1.8` (11 November 2026): the sinter and publishing runbooks, and the runbooks and tools brought up to date (`METHOD.md`, section 6, «Release v1.8»): two new runbooks, `runbooks/SINTER-RUNBOOK.md` and `runbooks/PROSOPOGRAPHY-PUBLISHING-RUNBOOK.md`; the cupel, dowse, dress and smelt runbooks in new dated copies of 11 November; 72 published tools brought up to their code as run and 46 added, so that every tool the six runbooks name is here; five patterns the publication scrub had broken restored.
+- `v1.9` (8 December 2026): the runbooks and tools brought up to date (`METHOD.md`, section 6, «Release v1.9»): the six runbooks in new dated copies of 8 December, 91 published tools brought up to their code as run, and 47 added.
+- `v1.10` (25 December 2026): the runbooks rewritten and the tools brought up to date (`METHOD.md`, section 6, «Release v1.10»): the cupel, dowse, dress, sinter and smelt runbooks in plain language, much shorter, for readers who don't know the project. The cupel's run sheet is now two runbooks, one for new items and one for items read again. 98 published tools brought up to their code as run, and 34 added.
 
 ## What is here
 
 | | |
 |---|---|
 | `METHOD.md` | The methods document: the tests (G1 to G5), the classes, the measured recall, what the method does not claim, and the lessons. **Start here.** |
-| `runbooks/` | The runbooks, each as an undated latest file and its dated versions: `CUPEL-RUN-SHEET.md`, bringing a new batch of scans or PDFs through the method, step by step; `DOWSE-RUNBOOK.md`, reading the facts about people out of a source; `DRESS-RUNBOOK.md`, the readers' returns made into checked and dated fact lines and harvested into profiles (release v1.7); `SINTER-RUNBOOK.md`, the disputed folds of names ruled and written as decisions (release v1.8); `SMELT-RUNBOOK.md`, a person's facts grouped, checked and written up (release v1.4); `PROSOPOGRAPHY-PUBLISHING-RUNBOOK.md`, a release of the prosopography made: its pages, tables and PDFs (release v1.8). All four of the earlier runbooks updated in release v1.8. |
+| `runbooks/` | The runbooks, each as an undated latest file and its dated versions: `CUPEL-BATCH-RUNBOOK.md`, bringing new scans or PDFs through the method; `CUPEL-RERUN-RUNBOOK.md`, the same for items already in the collection; `DOWSE-RUNBOOK.md`, finding people in the sources and reading out the facts about them; `DRESS-RUNBOOK.md`, the readers' notes made into checked facts; `SINTER-RUNBOOK.md`, one person or two; `SMELT-RUNBOOK.md`, from the facts to a biography; `PROSOPOGRAPHY-PUBLISHING-RUNBOOK.md`, a release of the prosopography made: its pages, tables and PDFs. `CUPEL-RUN-SHEET.md` points to the two cupel runbooks that replaced it. |
 | `RUNBOOK.md` | A pointer to `runbooks/`; in v1.3 it held the run sheet. |
 | `docs/REPLICATION.md` | The replication record: the pipeline stage by stage, with commands, parameters and the reasons for each. |
 | `docs/FAILURE-MAP.md` | Every way the pipeline failed, how it was found, and what fixed it. |
@@ -43,7 +45,7 @@ Tesseract 5.5.3 with the 4.1.0 language models and the `orus` model (see `tools/
 
 ## Citing
 
-The Geniza of Esperanto, *geniza-ocr: the OCR quality-assurance method*, release `v1.8` (2026), https://github.com/opoudjis/geniza-ocr.
+The Geniza of Esperanto, *geniza-ocr: the OCR quality-assurance method*, release `v1.10` (2026), https://github.com/opoudjis/geniza-ocr.
 
 ## Licence
 

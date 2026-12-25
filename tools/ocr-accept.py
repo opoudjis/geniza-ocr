@@ -253,6 +253,10 @@ FRENCH_TITLES = ("lesperantiste.",)   # corpus-name prefixes of titles known to 
 # Spanish (11 items) and Catalan (1), so C7b.1's `por` pass found nothing to read. A prefix here, not every item the
 # language table declares Portuguese: *La Revuo* 1910.0 declares it among five and would be held for a pass it never needed.
 PORTUGUESE_TITLES = ("anno_e3g_", "brazilaesperantisto_", "anno_e5e_")
+# cupel31, 2026-12-12 (the editor 09:3x; sources/cupel-batch-31/C5-PROPOSAL.md): the five Portuguese clippings of
+# the Hachette set, Portuguese their main language, so the gate does not name it Spanish or Catalan
+PORTUGUESE_TITLES += ("onb-hachette-13162d2d-0045", "onb-hachette-13192704-0028", "onb-hachette-13192704-0072",
+                      "onb-hachette-13192704-0076", "onb-hachette-13192704-0080")
 
 
 def _declared(corpus):

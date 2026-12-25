@@ -1025,6 +1025,62 @@ COPIES = [
      "copies": [('AmerikaEsperantisto_1908_v02_n06_jan', None, "Bitarkivo's scan (18 pp; only it holds PDF 17-18)"),
                 ('AE_1908_jan_21', (1, 18), "Esperanto-USA's scan, January's cover and issue (PDF 3-18 are Bitarkivo's 1-16); its PDF 19-32 are 1907 pages (the 1907 works)")],
      "triangulated": "", "note": "Miles 2026-12-01 22:4x, the editor (the 1907 pages inside AE_1908_jan_21); rule 15(a) of the run sheet; kept for coverage (ocr/runs/AE-COPIES-PER-ISSUE-2026-12-01.tsv: 0.42 of Esperanto-USA's words in Bitarkivo's, the 1907 pages; 0.76 the other way); dated 1908-01 by register row; the finding: ocr/method/AE-1908-ISSUES-IN-OTHER-FILES-2026-12-01.md"},
+    {"work": 'Esperanto Frankfurt, Informilo 2010-11', "same_text": [['esperanto-frankfurt-informilo-2010-11', 'frankfurt-esf-informilo-2010-11']],
+     "copies": [('esperanto-frankfurt-informilo-2010-11', None, 'the copy read'),
+                ('frankfurt-esf-informilo-2010-11', None, 'the same file again')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 1.00"},
+    {"work": 'Leupold, Building the Internationalist City from Below (2021)', "same_text": [['leupold-2021-building-the-internationalist-city', 'leupold-2021-interhelpo']],
+     "copies": [('leupold-2021-building-the-internationalist-city', None, 'the copy read (PDF text)'),
+                ('leupold-2021-interhelpo', None, 'the same article (16,381 against 16,384 words)')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.94"},
+    {"work": 'La Belga Esperantisto 1908 no. 1-2 (November-December)', "same_text": [['BelgaEsperantisto_1908_n001-002_nov-dec', 'belgaesperantisto.1908.11-12']],
+     "copies": [('BelgaEsperantisto_1908_n001-002_nov-dec', None, 'the copy read'),
+                ('belgaesperantisto.1908.11-12', None, 'another scan of the issue')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.82"},
+    {"work": 'La Belga Esperantisto 1909 no. 3 (January)', "same_text": [['BelgaEsperantisto_1909_n003_jan', 'belgaesperantisto.1909.1']],
+     "copies": [('BelgaEsperantisto_1909_n003_jan', None, 'the copy read'),
+                ('belgaesperantisto.1909.1', None, 'another scan of the issue')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.75"},
+    {"work": 'La Belga Esperantisto 1909 no. 4 (February)', "same_text": [['BelgaEsperantisto_1909_n004_feb', 'belgaesperantisto.1909.2']],
+     "copies": [('BelgaEsperantisto_1909_n004_feb', None, 'the copy read'),
+                ('belgaesperantisto.1909.2', None, 'another scan of the issue')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.72"},
+    {"work": 'Mondo (Stockholm) 1917, July', "same_text": [['mondo1917', 'mondo.jul.1917']],
+     "copies": [('mondo1917', None, 'the bound year, read'),
+                ('mondo.jul.1917', None, 'the issue alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.76"},
+    {"work": 'Mondo (Stockholm) 1917, September', "same_text": [['mondo1917', 'mondo.sep.1917']],
+     "copies": [('mondo1917', None, 'the bound year, read'),
+                ('mondo.sep.1917', None, 'the issue alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.82"},
+    {"work": 'Mondo (Stockholm) 1917, October-November', "same_text": [['mondo1917', 'mondo.octnov.1917']],
+     "copies": [('mondo1917', None, 'the bound year, read'),
+                ('mondo.octnov.1917', None, 'the issue alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.67"},
+    {"work": 'Mondo (Stockholm) 1917, December', "same_text": [['mondo1917', 'mondo.dec.1917']],
+     "copies": [('mondo1917', None, 'the bound year, read'),
+                ('mondo.dec.1917', None, 'the issue alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.64"},
+    {"work": 'Progreso tomo XII no. 1-2, January-June 1935', "same_text": [['progreso12', 'progreso.jan.1935']],
+     "copies": [('progreso12', None, 'the bound volume (1934-1936), read'),
+                ('progreso.jan.1935', None, 'the issue alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.72"},
+    {"work": 'Ido (the journal) 1926', "same_text": [['ido.1925', 'ido.1926']],
+     "copies": [('ido.1925', None, 'the ÖNB volume, which binds 1926 with 1925 (140 dates of 1926 in it), read'),
+                ('ido.1926', None, 'the 1926 year alone')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.72"},
+    {"work": 'Volapükan belganik 1894', "same_text": [['volapukan belganik_1894_1-12_bild', 'volapukan belganik_1894_1-12_ocr']],
+     "copies": [('volapukan belganik_1894_1-12_bild', None, 'the scan read'),
+                ('volapukan belganik_1894_1-12_ocr', None, 'the older OCR of the same pages')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.67"},
+    {"work": 'Volapükan belganik 1895', "same_text": [['volapukan belganik_1895_1-12_bild', 'volapukan belganik_1895_1-12_ocr']],
+     "copies": [('volapukan belganik_1895_1-12_bild', None, 'the scan read'),
+                ('volapukan belganik_1895_1-12_ocr', None, 'the older OCR of the same pages')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.64"},
+    {"work": 'Volapükan belganik 1896', "same_text": [['volapukan belganik_1896_1-10_bild', 'volapukan belganik_1896_1-10_ocr']],
+     "copies": [('volapukan belganik_1896_1-10_bild', None, 'the scan read'),
+                ('volapukan belganik_1896_1-10_ocr', None, 'the older OCR of the same pages')],
+     "triangulated": "", "note": "Miles 2026-12-09 03:1x, the editor; measured by shared word runs (scratch copy-likeness-2026-12-09.tsv: the share of the lower copy's sampled runs found in the further one), then the texts looked at; share 0.53"},
 ]
 WITNESSES = COPIES   # the old name, kept for anything that imports it
 
@@ -1535,6 +1591,9 @@ def main():
     ap.add_argument("--judgements", default=None, help="a judgement file: per person, the tier reading stopped at, "
                     "forms set aside, pages confirmed, why (see the module docstring)")
     ap.add_argument("--from-hits", default=None, help="rebuild the record from a saved <record>.hits.tsv, no search")
+    ap.add_argument("--full-record", action="store_true",
+                    help="with --strong-only: write the whole record, not the short one (DO15, 2026-12-19: batch 104's "
+                         "Wikipedia record came to 6.1 GB; the readers' roster reads the hits, never the record)")
     ap.add_argument("--where-max", type=int, default=None,
                     help="list the places of a form with at most this many hits (default: all with --items, else 10)")
     ap.add_argument("--jobs", type=int, default=8)
@@ -2195,8 +2254,17 @@ def main():
               "added material, an OCR loss, or a stretch's edge page. Read each before a fact or a silence rests on it.", "",
               "| person | work | present in | silent in |", "|---|---|---|---|"] + [
               f"| {la} | {wk} | {', '.join(p)} | {', '.join(q)} |" for la, wk, p, q in DIS]
-    open(a.write, "w", encoding="utf-8").write("\n".join(L) + "\n")
     n = sum(len(v) for v in T.values())
+    # THE STRONG SEARCH'S RECORD SHORT (DO15, ocr/method/BUILD-DEBT-REVIEW-2026-12-17.md; the editor 2026-12-19): its hits
+    # file is what the next steps read (dowse-reader-roster.py); the record beside it is for a person to read, and a search run
+    # alone kept it whole (batch 104's Wikipedia: 6.1 GB), where the pooled search removes its own. Now a few lines, and the
+    # whole record on request, or rebuilt later from the hits by --from-hits
+    if a.strong_only and not a.full_record:
+        hp = a.from_hits or hits_tsv
+        L = [L[0], "", f"`[The strong search's record, kept short (DO15, 2026-12-19): {len(people)} people × {len(rows)} items · "
+             f"{n} hits; every hit in `{os.path.basename(hp)}`. The whole record: tools/ocr-dowse.py with the same roster and items, "
+             f"--strong-only --from-hits {os.path.relpath(hp, os.path.dirname(HERE))} --full-record --write <a new name>.]`"]
+    open(a.write, "w", encoding="utf-8").write("\n".join(L) + "\n")
     print(f"{len(people)} people × {len(rows)} items · {n} hits ({secs} s) → {a.write}" + ("" if a.from_hits else f" + {hits_tsv}"))
 
 

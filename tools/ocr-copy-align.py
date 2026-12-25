@@ -4,6 +4,7 @@
     python3 tools/ocr-copy-align.py --label <name> \
         --a-root <folder of item folders> --a-items <regex> --b-root <folder> --b-items <regex> \
         --out <new .tsv> --md <new .md>
+    python3 tools/ocr-copy-align.py --match …   (pair by TEXT over the whole run, page against page: see match_mode)
 
 WHY (2026-10-10, the editor on the copies policy, RUNBOOK.md § 2 rule 15: if there are gaps of either coverage or
 quality between the two runs, two-copy triangulation is required; if on the other hand the two runs are of identical
@@ -91,7 +92,81 @@ def volumes(PS, rows):
     return list(enumerate(vols, 1))
 
 
+LONG, MINLONG, MATCH = 6, 15, 0.5
+
+
+def long_words(t):
+    return {w for w in re.findall(r"[a-zà-öø-ÿĉĝĥĵŝŭ]{%d,}" % LONG, t.lower())}
+
+
+def match_mode(argv):
+    """--match (CU18, 2026-12-17, Miles; the cupel runbook, rule 15(a): «Pair by text over the whole run, not by name or
+    month … Not built yet: that match as a mode of ocr-copy-align.py»; the method of ocr/runs/AE-LOOK-2026-12-01.md, done
+    by a scratch script then). Each page of each copy against EVERY page of the other copy's run: the share of its long
+    words (6+ letters) found on that page; its best page is its match where the share is 0.5 or more, else it is «matched
+    nowhere» (with its best share); a page of under 15 long words is not judged. Both pages' word scores (the share of
+    3+-letter words in the lexicons, tools/ocr-flip-check.py), as the printed-page pairing gives them. Reads only; writes
+    --md and --tsv (refused if either exists).
+
+        python3 tools/ocr-copy-align.py --match --label <name> --a-root <R> --a-items <regex> --b-root <R> --b-items <regex> \
+            --md <new .md> --tsv <new .tsv>"""
+    ap = argparse.ArgumentParser(prog="ocr-copy-align.py --match")
+    for k in ("label", "a-root", "a-items", "b-root", "b-items", "md", "tsv"):
+        ap.add_argument("--" + k, required=True)
+    a = ap.parse_args(argv)
+    for p in (a.md, a.tsv):
+        if os.path.exists(p):
+            sys.exit(f"refusing: {p} exists")
+    FC = load("fc", "ocr-flip-check.py"); lex = FC.lexicon()
+
+    def side(root, rx):
+        its = sorted(x for x in os.listdir(root) if os.path.isdir(os.path.join(root, x)) and re.search(rx, x))
+        return {it: texts(root, it) for it in its}
+    A, B = side(a.a_root, a.a_items), side(a.b_root, a.b_items)
+    LA = {(it, p): long_words(t) for it, ps in A.items() for p, t in ps.items()}
+    LB = {(it, p): long_words(t) for it, ps in B.items() for p, t in ps.items()}
+    rows, md = [], [f"# Copy match by text, {a.label} (tools/ocr-copy-align.py --match)", "",
+                    f"Each page against every page of the other copy's run, by the share of its long words ({LONG}+ letters) "
+                    f"found there; a match at {MATCH} or more («≈n»: n other pages within 0.02 of it, a page printed again); pages of under {MINLONG} long words not judged. PDF pages "
+                    f"throughout. A: {a.a_root} /{a.a_items}/ ({len(A)} items); B: {a.b_root} /{a.b_items}/ ({len(B)} items).", ""]
+    for name, X, LX, LY, TY in (("A", A, LA, LB, B), ("B", B, LB, LA, A)):
+        for it in sorted(X):
+            ps = sorted(X[it]); short = 0; got = collections.defaultdict(list); none = []
+            for p in ps:
+                w = LX[(it, p)]
+                if len(w) < MINLONG:
+                    short += 1; continue
+                best, bs, sh = None, 0.0, {}
+                for k, v in LY.items():
+                    s = len(w & v) / len(w); sh[k] = s
+                    if s > bs:
+                        best, bs = k, s
+                # a page printed again (an advertisement page through a year) ties: the others within 0.02 counted, «≈n»
+                ties = sum(1 for k, s in sh.items() if k != best and s >= bs - 0.02) if bs >= MATCH else 0
+                sx = FC.score(X[it][p], lex)[0]
+                sy = FC.score(TY[best[0]][best[1]], lex)[0] if best else None
+                rows.append((name, it, p, len(w), best[0] if best else "", best[1] if best else "", round(bs, 3),
+                             "" if sx is None else round(sx, 3), "" if sy is None else round(sy, 3)))
+                if best and bs >= MATCH:
+                    got[best[0]].append(f"{p}→{best[1]}" + (f" ≈{ties}" if ties else ""))
+                else:
+                    none.append(f"{p} ({bs:.2f})")
+            md.append(f"## {name}: {it} ({len(ps)} pages; {short} with under {MINLONG} long words)")
+            for other, pairs in sorted(got.items(), key=lambda x: -len(x[1])):
+                md.append(f"- in {other}: {len(pairs)} pages: " + ", ".join(pairs))
+            md.append(f"- matched nowhere (under {MATCH}): {len(none)}" + (": " + ", ".join(none) if none else ""))
+            md.append("")
+    with open(a.tsv, "x", encoding="utf-8") as f:
+        f.write("side\titem\tpage\tlong words\tbest item\tbest page\tshare\tword score\tits word score\n")
+        f.writelines("\t".join(map(str, r)) + "\n" for r in rows)
+    with open(a.md, "x", encoding="utf-8") as f:
+        f.write("\n".join(md) + "\n")
+    print(f"{len(A)} + {len(B)} items · {len(rows)} pages judged · matched {sum(1 for r in rows if r[6] >= MATCH)} → {a.md}")
+
+
 def main():
+    if "--match" in sys.argv[1:]:
+        return match_mode([x for x in sys.argv[1:] if x != "--match"])
     ap = argparse.ArgumentParser()
     for k in ("label", "a-root", "a-items", "b-root", "b-items", "out", "md"):
         ap.add_argument("--" + k, required=True)

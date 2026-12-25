@@ -32,14 +32,16 @@ DATE = (112, 112, 112)   # the years and codes, grey (the editor, 2026-11-06)
 BAND, INK = (255, 253, 244), (18, 18, 18)   # the band is pale, the marks and years dark (the editor, 2026-11-06)
 
 GREEN, YELLOW, BLUE, ORANGE, PURPLE, RED = (46, 160, 67), (245, 205, 40), (45, 110, 215), (240, 130, 30), (140, 80, 200), (215, 45, 45)
-MARKS = {"🟩": ("square", GREEN), "🟨": ("square", YELLOW), "🟦": ("square", BLUE), "🟧": ("square", ORANGE), "🟪": ("square", PURPLE), "⬜": ("square", (205, 205, 205)), "⬛": ("square", (15, 15, 15)),
+MARKS = {"🟩": ("square", GREEN), "🟨": ("square", YELLOW), "🟦": ("square", BLUE), "🟧": ("square", ORANGE), "🟪": ("square", PURPLE), "⬜": ("square", (205, 205, 205)), "□": ("hollow", (128, 128, 128)), "⬛": ("square", (15, 15, 15)),
          "🔴": ("disc", RED), "🟢": ("disc", (135, 225, 140)), "🟠": ("disc", ORANGE), "⭕": ("ring", RED), "⭘": ("ring", (80, 80, 80)),
+         "⚫": ("disc", (40, 40, 40)), "❓": ("disc", (170, 170, 170)),   # 2026-12-11, from the LK ledger: not re-elected; gone between two rolls
+         # (❓ a light grey disc, not «?»: the editor 16:0x)
          "💛": ("heart", YELLOW), "💚": ("heart", GREEN), "💙": ("heart", BLUE), "🧡": ("heart", ORANGE),
          "Ⓚ": ("letter", "K"), "Ⓐ": ("letter", "A"), "◈": ("diamond", (40, 40, 40)), "◐": ("half", (40, 40, 40)), "†": ("text", "†"), "‡": ("text", "‡"),
          "*": ("text", "*")}   # the birth, «* year», first in the sequence (the card v0.4.10, 2026-11-08)
 KEY = [("*", "naskiĝis"), ("🟩", "aliĝis al Esperanto"), ("🟪", "volapukisto"), ("🟨", "voĉdonis por reformo, 1894"), ("💛", "inklinis al reformo antaŭ 1894"), ("💚", "inklinis al la lingvo senŝanĝa antaŭ 1894; poste nur Guillaume, apoganto sen lerni ĝin"),
        ("🟦", "idisto"), ("💙", "simpatiis kun Ido"), ("🟧", "aliĝis al alia planlingvo"), ("🧡", "simpatiis kun alia planlingvo"), ("🟠", "kreis propran planlingvon"),
-       ("⬜", "forlasis la movadon"), ("⬛", "publike rezignis pri mondlingvoj"), ("🔴", "forstrekita de la Lingva Komitato pro nelojaleco"), ("⭕", "forstrekita de la Lingva Komitato pro silento"), ("⭘", "eksiĝis de la Lingva Komitato"), ("🟢", "revenis al Esperanto"),
+       ("⬜", "forlasis la movadon"), ("□", "la lasta konata agado por Esperanto"), ("⬛", "publike rezignis pri mondlingvoj"), ("🔴", "forstrekita de la Lingva Komitato pro nelojaleco"), ("⭕", "forstrekita de la Lingva Komitato pro silento"), ("⭘", "eksiĝis de la Lingva Komitato"), ("⚫", "ne reelektita al la Lingva Komitato"), ("❓", "malaperis el la nomaroj de la Lingva Komitato sen sciigo"), ("🟢", "revenis al Esperanto"),
        ("Ⓚ", "membro de la Lingva Komitato"), ("Ⓐ", "membro de la Akademio"), ("◈", "proponis reunuiĝon inter Ido kaj Esperanto"), ("◐", "duobla membreco en Ido kaj Esperanto"), ("†", "mortis"), ("‡", "mortis ĝis fino de 1907")]
 
 
@@ -49,6 +51,11 @@ def tokens(seq):
     for t in filter(None, (x.strip() for x in seq.split("→"))):
         year = re.search(r"\d{4}", t)
         y = year.group(0) if year else ""
+        # v1.1.3 (2026-12-22, Miles): a range «1845/1846» prints «1845/46»; a full date «1866-05-03» prints its year. The card's
+        # «≈» and «(?)» are NOT printed under the mark (the editor 01:4x: asked for the question mark to be removed
+        # from the ribbons of the bingo card, since doubts belong in the biographies): they stay in the card's tables and evidence
+        rng = re.search(r"\d{4}/(\d{4})", t)
+        if rng: y += "/" + rng.group(1)[2:]
         if "≤" in t: y = "≤" + y
         if "≥" in t: y = "≥" + y
         code = re.search(r"\b[a-z]{3}\b", t)   # a language's code beside an orange mark: none after 1908 means Occidental (the editor, 2026-11-06)
@@ -67,6 +74,8 @@ def glyph(d, m, x, y, s):
     kind, val = MARKS[m]
     edge = INK
     if kind == "square": d.rectangle([x, y, x + s, y + s], fill=val, outline=edge, width=max(2, s // 16))
+    elif kind == "hollow":   # □, v1.1.4 (the editor, 2026-12-22): inferred, so not filled
+        k = max(3, s // 7); d.rectangle([x + s * .04, y + s * .04, x + s * .96, y + s * .96], outline=val, width=k)
     elif kind == "disc": d.ellipse([x, y, x + s, y + s], fill=val, outline=edge, width=max(2, s // 16))
     elif kind == "ring": d.ellipse([x + s * .06, y + s * .06, x + s * .94, y + s * .94], outline=val, width=max(4, s // 6))
     elif kind == "heart":
@@ -663,7 +672,8 @@ def tables(version):
     gaz = read_part(version, "-gazetaro")   # the fifth part, from v1.0.12 (2026-12-07)
     sets = [("La albumo de Schuck", album), ("La suplemento: nomitaj de Schuck kaj de Bein, sen portreto", supp), ("La Lingva Komitato ĝis 1907, ekster la aliaj listoj", lk)] + ([(NDK_HEAD, ndk)] if ndk else []) + ([(GAZ_HEAD, gaz)] if gaz else []) + [("Ĉiuj ses listoj kune" if gaz else "Ĉiuj kvin listoj kune" if ndk else "Ĉiuj kvar listoj kune", album + supp + lk + ndk + gaz)]
     LABEL = dict(KEY)
-    ORDER = ["🟩", "🟢", "🟢<", "🟪", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "🟠<", "🟠>", "⬜", "⬛", "🔴", "⭕", "⭘", "Ⓚ", "Ⓐ", "◈", "◐", "‡", "†", "†≥"]
+    # ⚫ and ❓ after ⭘ (v1.1.2, 2026-12-11: the LK ledger's departures)
+    ORDER = ["🟩", "🟢", "🟢<", "🟪", "💛", "💚", "🟨", "🟦", "💙", "🟧", "🧡", "🟠<", "🟠>", "⬜", "□", "⬛", "🔴", "⭕", "⭘", "⚫", "❓", "Ⓚ", "Ⓐ", "◈", "◐", "‡", "†", "†≥"]
     S, W, ROW = 32, WIDTH, 48
     head, body, small = font(SERIF, 40), font(SERIF, 28), font(SERIF, 24)
     num = font(FIGURES, 30)
@@ -697,12 +707,12 @@ def tables(version):
             y += 44
         f = os.path.join(OUT, f"nombroj-{n}.jpg")
         img.crop((0, 0, W, y + 50)).save(f, quality=90, optimize=True)
-        print(f, title, {k: out[k] for k in ("🟢", "🟦", "💙", "🟧", "🧡", "🟠<", "🟠>", "⬜", "⬛", "🔴", "⭕", "⭘", "🟪", "‡", "†", "Ⓚ", "Ⓐ", "◈", "◐", "camp")}, flush=True)
+        print(f, title, {k: out[k] for k in ("🟢", "🟦", "💙", "🟧", "🧡", "🟠<", "🟠>", "⬜", "⬛", "🔴", "⭕", "⭘", "⚫", "❓", "🟪", "‡", "†", "Ⓚ", "Ⓐ", "◈", "◐", "camp")}, flush=True)
 
 
 def legend():
     s, rowh = 40, 64
-    img = Image.new("RGB", (1400, 220 + rowh * ((len(KEY) + 1) // 2)), BAND)
+    img = Image.new("RGB", (1400, 276 + rowh * ((len(KEY) + 1) // 2)), BAND)
     d = ImageDraw.Draw(img)
     size = 30
     while max(font(SERIF, size).getlength(t) for _, t in KEY) > 690 - s - 40: size -= 1   # the longest meaning stays in its column
@@ -719,6 +729,9 @@ def legend():
     # «≥» read for any mark (v1.0.12, Witteryck's «🟠 ≥ 1890», his «Baldaŭ post 1890»): in that year or later; at † the death, so «vivis
     # almenaŭ ĝis tiu jaro» as before (Miles, 2026-12-07; was «≥ almenaŭ ĝis tiu jaro», written for † alone)
     d.text((30, img.height - 174), "≤ ĝis tiu jaro  ·  ≥ en tiu jaro aŭ poste  ·  sen jaro: la dato ne estas trovita", font=f, fill=INK)
+    # □ (v1.1.4, 2026-12-22): when it is given
+    gy = img.height - 230; glyph(d, "□", 30, gy, 28)
+    d.text((70, gy), "nur se almenaŭ 5 jarojn antaŭ la morto, aŭ se la mortojaro ne estas konata", font=f, fill=INK)
     img.save(os.path.join(OUT, "key.png"), optimize=True)
     print(os.path.join(OUT, "key.png"), img.size)
 

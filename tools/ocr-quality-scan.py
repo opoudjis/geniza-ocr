@@ -494,8 +494,64 @@ DECLARED = {
     '/Statuds_ela_Concordia.': 'german',
     '/Nunal_1889_N1.': 'volapuk',
     '/Francisco-Valdomiro-Lorenz.': 'portuguese',
+    # cupel29, 2026-12-10 (the editor; sources/cupel-batch-29/C5-PROPOSAL.md): the main language, not Esperanto
+    '/geoghegan-aleut-language-1944.': 'english',
+    "/Albert Saint-Martin _ militant d'avant-garde (1865-1947) _ -- Larivière, Claude , 1948- -- Collection Luttes ouvrières, Laval, Québec, tirage de -- isbn13 9782890350069 -- 103add48bf38fb9783171df34582675b -- Anna’s Archive.": 'french',
+    '/privat-rolland-bon-voisinage-1977.': 'french',
+    '/Edmond Privat A Forgotten Friend Of India -- P_ C_ Roy Chaudhury -- 1976 -- Navajivan Publishing House -- 514d0b4a94bacd9d080f411f7ff967f6 -- Anna’s Archive.': 'english',
+    '/Marvels _ the life of Clarence Bicknell _ botanist, -- Lester, Valerie Browne, 1939- author -- Kibworth Beauchamp, 2018 -- Kibworth Beauchamp _ -- isbn13 9781789014945 -- 21f28c3726d18b653721c8d8cfabc416 -- Anna’s Archive.': 'english',
+    '/Reign of terror _ the Budapest memoirs of Valdemar Langlet -- Langlet, Valdemar, 1872-1960; Translation of_ Langlet, -- Open Road Integrated Media, -- isbn13 9781620878095 -- 2110962e1a254eda1f54ffaeb69f224c -- Anna’s Archive.': 'english',
+    '/The Clash of Loyalties -- Edmond Privat -- 1949 -- a3a755cef0ea7c822d0e172a30d5c0f5 -- Anna’s Archive.': 'english',
+    '/fragmentsofautob00mosciala.': 'english',
+    '/inbohemiawithdum00moscrich.': 'english',
+    '/370128062-Laboro16.': 'ido',
+    '/370129393-Laboro19.': 'ido',
 }
+# cupel31, 2026-12-12 (the editor 09:3x; sources/cupel-batch-31/C5-PROPOSAL.md): the Hachette clippings, French
+# by default; the longer key of each clipping in another main language wins (Esperanto too, or the default makes it French)
+DECLARED['/onb-hachette-'] = 'french'
+DECLARED.update({f'/onb-hachette-{s}.': lang for lang, stems in (
+    ('german', '117E3089-0114 11877C4D-0002 11877C4D-0041 11877C4D-0048 11877C4D-0049 11877C4D-0051 11877C4D-0052 '
+               '11877C4D-0053 11877C4D-0054 11877C4D-0059 11877C4D-0060 11877C4D-0061 11877C4D-0065 11877C4D-0069 '
+               '11877C4D-0071 11877C4D-0118 11878210-0109 11878625-0009 11878625-0025 131866F5-0030 131866F5-0032'),
+    ('english', '117E4174-0094 117E4174-0098 117E4174-0099 117E4174-0100 117E4174-0109 117E4174-0111 117E4174-0112 '
+                '131866F5-0064 131ADE93-0220 131C544E-0146 131C90E0-0144 131C90E0-0146 131C90E0-0174 131CD1FE-0114 '
+                '131CD1FE-0120 131CD1FE-0122 13162D2D-0162'),
+    ('spanish', '118792BA-0104 118792BA-0118 118792BA-0121 118792BA-0124 118792BA-0126 118792BA-0128 131866F5-0085 '
+                '131866F5-0096 11878298-0152'),
+    ('portuguese', '13162D2D-0045 13192704-0028 13192704-0072 13192704-0076 13192704-0080'),
+    ('catalan', '131866F5-0088'),
+    ('esperanto', '131C0459-0073 131B16B6-0131'),
+) for s in stems.split()})
 
+# cupel34a, 2026-12-23 (the editor 18:26; sources/cupel-batch-34/C5-PROPOSAL.md): the main language, not Esperanto
+DECLARED.update({
+    '/FrancaEsperantisto_1908_bpt6k1178873g.part.': 'french',
+    '/FrancaEsperantisto_1910_bpt6k1178874w.part.': 'french',
+    '/annales-societe-academique-nantes-1905-1906.part.': 'french',
+    '/richardson-shamrocks-on-the-tanana-2009.': 'english',
+    '/lloyd-esperanto-language-practically-considered-1904.': 'english',
+    '/talmey-auxiliary-language-question-1938.': 'english',
+    '/revista-de-ciencias-lima-1903-1904.part.': 'spanish',
+    '/revista-instituto-estudios-alicantinos-32-1981.part.': 'spanish',
+    '/personalidad-obra-federico-villarreal.part.': 'spanish',
+    '/wallon-esperanto-stenographie-1928.': 'german',
+    '/hoen-1939-dertig-jaren-katholieke-esperanto-beweging-nederland.': 'dutch',
+    '/genealogysk-jierboek-1957.part.': 'dutch',
+    '/teosoficheskoe-obozrenie-1907-1908.part.': 'russian',
+    '/tolnamegyei-kozlony-1903-02-19-p3.': 'hungarian',
+    '/hung.': 'hungarian',
+})
+# cupel35, 2026-12-24 (the editor 14:32: Langlet in Swedish)
+DECLARED.update({'/emanuelsson-valdemar-langlet-1999.': 'swedish'})
+# cupel37, 2026-12-25 (the editor 18:12: the languages confirmed): the main language, not Esperanto
+DECLARED.update({
+    '/monnerot-dumaine-precis-interlinguistique-1960.': 'french',
+    '/bortz-revolution-within-the-revolution-2008.': 'english',
+    '/content-hull_10060a.': 'english',
+    '/unam-tezo-TES01000027096.': 'spanish',
+    '/ionesov_esperanto_movado_centrazia_2025.': 'russian',
+})
 
 def declared_for(path):
     hit, best = "MISS", 0

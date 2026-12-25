@@ -1,296 +1,622 @@
-# The smelt: runbook (2026-10-13)
+# The smelt: from facts to a biography
 
-*Published in `geniza-ocr` release v1.9 from the project's working file as it stood on 8 December 2026. This undated file is always a copy of the newest dated one beside it; the earlier dated files are kept unchanged. The editor's rulings are given as dated paraphrases, not in his words. The board, the QUEUE, the handovers and the other files it names that are not in this repository are the project's internal records, not published. Commands and paths are given as they were run.*
+*Made from the project's working runbook as it stood on 25 December 2026. It replaces the edition of 8 December, which stays beside it. The commands are run from the root of the repository.*
 
-The smelt works on the profiles the dowse and the dress have made: it comes after the dress (`DRESS-RUNBOOK-2026-11-04.md`), which makes the facts files and the harvested profiles it reads. Its state and the editor's rulings, verbatim, are in `QUEUE.md`. This file holds the steps and the working rules, the rulings in paraphrase. Paths are under `published/heterophony-resources/geniza/` unless they start with `tools/`; the commands run from `carney/`. Streamlined 2026-11-20: the text before is `archive/SMELT-RUNBOOK-2026-10-13-as-of-2026-11-20.md`, its stories indexed in `DOWSE-FAILURE-RECORD-2026-11-04.md`, row F5; the record of the streamlining in `archive/SMELT-RUNBOOK-STREAMLINE-*-2026-11-20.md`.
+*Published in release v1.10 of `geniza-ocr`. This undated file is always a copy of the newest dated one beside it. Every program it names is in `tools/`.*
 
-## What smelt is
+## What this describes
 
-The dowse digs out the raw facts, source by source, and the harvest rolls them up into one profile per person. **Smelt works on one person's harvested facts** and separates the metal from the slag: it groups the lines that tell the same fact, checks them, builds the episodes the narrative needs, and writes the biography: the sense-making, QA and making accessible (2026-10-13).
+By now every person has a profile: all the facts the sources give about them, one to a line, each with its date, its place in the source and the source's own words. A profile may have thirty lines or ten thousand. Nobody would read it for pleasure, and it repeats itself, because many sources tell the same story.
 
-- **Input:** the person's profile (`profiles/<stem>.md`) and their rows in `profiles/build/FACTS-LIST.tsv` (with the event kinds), the names register, the event calendar.
-- **Output:** the episodes, the biography and its reading copies, the gist, and proposals for the names register; on the old route also a fact-groups report and its check.
-- **The interface with the dowse** is the facts line and its template (`DOWSE-TEMPLATE-FACTS-WRITING-EO-2026-10-10.md`), owned by the dowse. Smelt never edits a facts file: a fault it finds goes back to the dowse (S5).
-- Trigger: «smelt <person>».
+The smelt turns a profile into a biography. It separates the metal from the slag:
 
-## Reading map
+1. it brings together the lines that tell the same fact;
+2. it builds episodes from them: a journey, a quarrel, a term of office;
+3. it writes the life, with a source for every sentence;
+4. it checks the result, and sends the faults it finds back to where they arose.
 
-Read this map, «What smelt is» and «Holds in force» every time (about 5.6 together, the map with them). Then read the sections your job's row names, in full, every time, not from memory (2026-11-16). Thousands of characters in brackets.
+AI readers do the bringing together and the writing. Programs prepare their work and check it. A person decides what remains open.
 
-| the job | read |
+**What the biography is for.** It is a tool for finding the sources, not a book. It should be short, readable, and never say more than its sources do.
+
+**What the smelt never does.** It never changes a fact. If a line is wrong, that is recorded, and corrected in the file of facts from the page of the source.
+
+## Before you start
+
+### Who gets a biography?
+
+Esperantists who joined in 1908 or earlier, and Idists who joined in 1918 or earlier. If the date is uncertain, the person is provisionally in. The earlier stages cast a wider net (Idists up to 1930), so the limit can be widened later without reading anything again.
+
+### The profile must hold one person only
+
+**This is the most important check of all, and we learned it the hard way.** One profile of 566 lines, for Jonko Davidov, held 240 lines about another man, Georgo Davidov. Six readers and writers worked on it, and wove both men into one life. Counting how often the right forename occurs shows nothing: «Jonko» was there 214 times.
+
+So before anything else, go through the profile:
+
+1. Sort the lines by the person they name in their own words: the forename, its misreadings, the initials, the town, the work.
+2. Read every line that names none of these.
+3. If a line belongs to somebody else, or can't be placed, the profile isn't clean. Move those lines to a profile of their own first.
+
+A namesake, once found, is written down at once in two ways: as a fact about the namesake, and as a rule that keeps the two apart in future.
+
+Then look at the open questions about the person's name: spellings that may be the same person, and acts that two people seem to share.
+
+```
+python3 tools/smelt-person-pairs.py STEM --all
+```
+
+`STEM` is the short name of a profile, such as `de-beaufront`.
+
+**Special cases:**
+
+- **Lines that can't be placed** go to a profile called «uncertain», never to the person by default.
+- **Marking a line isn't enough.** If a reader marks lines as belonging to a namesake, only those are moved. The unmarked ones, which are the dangerous ones, stay behind.
+- **A biography already published** that contains a line about a namesake is corrected at that point only.
+- **Each person has a folder of their own.** Both Davidovs once shared one, and the better-known man went into the main series under the other's name and with the other's face. A namesake who gets a biography now has a separate folder. If they aren't on our list, a table keeps them out of the main series.
+- **«No namesakes»** may be said only after all profiles with the same surname have been looked at, not just this one. We had printed it for a man with a well-known namesake in the movement. A program now refuses such a sentence as long as there are other profiles of that name, unless a person has checked them: some are relatives, whom the biography mentions anyway, and some are the same person in another spelling.
+
+### Freeze the profile
+
+Profiles are built anew after every harvest, and their line numbers change. So the smelt works on a frozen copy. Everything it writes refers to the line numbers of that copy (L1, L2 …).
+
+**A round is one moment in time.** Everyone in one round is written from the same state of the data. What is found in the meantime waits for the next round. Otherwise two biographies of the same quarrel would rest on different evidence.
+
+## Bringing together what belongs together
+
+A reader gets the lines and forms **groups**. A group is one fact, however many sources report it.
+
+- **What counts is the act,** not the date or the subject. That somebody fell ill in 1877 isn't the same fact as that they became a tutor in that year.
+- **A group is as small as possible.** «President in 1912» and «president in 1913» are two facts. The term of office is put together later, in the episode.
+- **A request and its outcome** may form one group.
+- **Two lines from one page are one witness.** So are two works by the same author. A source that copied from another isn't a witness at all.
+- **Never join by inference.** If no line says that two things are the same, they stay apart, with a mark for a person to decide.
+
+### How the witnesses stand to each other
+
+- **They disagree** only if they differ in fact. A rounded number, or a date on either side of New Year, isn't a disagreement. Neither are two stages of one thing, such as a draft and its printing.
+- **A late retelling without a source** that contradicts a source of the time is marked as an apparent fact.
+- **A passing mention** in a later book doesn't put a fact in doubt.
+
+Each group gets exactly one of five words:
+
+| Standing | When |
 |---|---|
-| **a smelt batch** (the compressed route) | S0 (3.5), «The compressed route, step by step» (11.5), «The commands» (8.5), S5 at step 8 (8.5), and at step 4 S4 (15.0), for its brief's rules and the labels |
-| **a resmelt** (a person whose last smelt has a ledger) | the batch's row, and «The resmelt route» (5.5) |
-| **a profile of 10–19 kinded lines** | S0, the route's «A profile of 10–19 kinded lines» and steps 1, 1b, 5-8, S5 |
-| **writing or checking an episode reader's brief or return** | S3 (8.2) |
-| **writing or checking a biography writer's brief or return** | S4 (15.0) |
-| **the QA and the register's sign-off** | S5 (8.5) |
-| **the old route, or a check of the groups** (`fact-groups.py`, S2, `smelt-periods.py`) | S1 (2.6), S2 (1.3), S3's «A reader's limit», S4's «The biography in periods» |
-| **a repair pass on finished biographies** | «The repair pass» (2.8) |
-| **deciding an open point, or recording a cost** | «Open, to decide with the full test» (2.5), «Costs» (0.4), «The record» (0.9) |
-| **a change to this runbook** | the whole of the section changed, and «Holds in force» |
-
-## Holds in force
+| asserted | somebody says so |
+| confirmed | somebody else checked the fact itself |
+| unconfirmed | it was doubted, and nobody has settled it |
+| refuted | somebody has shown it to be wrong |
+| disputed | there is a counter-claim, and we know what it rests on |
 
-> **Context reminder** (the editor, 2026-10-29): a long smelt bloats the session's context, and every call pays for all of it. Hold to a rule kept in the project's memory, point 8: no bare `grep -n` on the long-line files (this runbook, the QUEUE, the handovers, the dowse and profile files: `grep -o`, or Read with offset and limit); counts before lists; long reads to scouts, returns to a file; the context checked at each check-in, and past about 250,000 tokens the job finished, everything landed, and the editor asked for `/compact`, never in the middle of a job.
+**Opinions have no standing.** What historians think about a fact is listed beside it, with their names, and doesn't count as evidence for it.
 
-- **No production smelt before the full test after the global redowse.** Until then most lines have no event kind, so fact groups would cover only a few lines. Trials stay allowed. **Lifted for the first publication** (the editor, 2026-11-07): the scope of 2026-11-06, the five reruns and about 5 points of the card's tail at or under 150 lines, smelts without waiting for the full test.
-- **What a build leaves pending is written here, at the step it blocks**, as «Not built yet» with its proposal, not in the queue (2026-10-15; the dowse runbook's «Holds in force»). The line goes when the thing is built.
-- **A trial on the new dowse only can go backward against the venture's own record** while scouted primaries are not yet dowsed, as they live in the older scouting files it leaves out (`GLOBAL-REDOWSE-CHECKLIST-2026-10-15.md`; the case behind it, F5).
-- **The full test** (2026-10-13): De Beaufront, Couturat, Schneeberger, Bourlet; Avilov, Talmey, Devjatnin, Collinson.
-- **A smelt pass is one slice in time** (the editor, 2026-11-19): every person of a pass is smelted from the same frozen data, and there will be at least two more passes after this one. The pass begun on the freeze of 2026-11-16 is finished on that freeze, all ten batches, and is not re-frozen part-way; its staleness is made up by the next pass, not by resmelting single batches. Each later pass takes one freeze for all its people at once, at a point where a block of material has landed: **pass 2** after *La Revuo* 1906–1913, the rest of the Esperanto sources to 1914 and cupels 24b–27 (the directory tools' repair rounds harvested first); **pass 3** after the journals after 1914 and the secondary sources. All ten batches of a pass leave their line keys and episode ledger on disk (`tools/smelt-ledger.py`, S5), so each pass's change can be counted per episode. **To decide before pass 2:** whether to run it on the resmelt route, which keeps the unchanged episodes and sentences («The resmelt route»; `RESMELT-COUNT-2026-11-16.md` found the kept share small for the big four). **Known cost of this pass:** its inputs predate the fixes of smelt batch 1's S5 (applied 2026-11-17), so some faults already fixed are read again.
-- **Who is smelted by default** (the editor, 2026-10-20): the people of the bingo card in force (since 2026-10-20 `bingo-card/bingo-card-v0.3.csv`, `-supplement.csv`, `-lk1905.csv`), which already combines three lists of notables, in place of a list drawn up for the smelt. Anyone else on the editor's word. **The queue** (built 2026-12-08): `python3 tools/smelt-queue.py [--card V] [--tsv]` lists the card in force, every list of it, less Zamenhof and those whose biography is written, the smallest profile first (the editor: the order he has kept so far, option c), the profile and its size from the card's PEOPLE-LINES table; anyone may still go first on the editor's word. The Idists of the three-part rule are on the biografatoj page.
+### Special cases: grouping
 
-## S0 · Before you start
+- **An undated line** joins a dated group only if both have the same main kind and the same object, and only if a guess at its date is within three years.
+- **A copied line** goes only with other copies of the same person's act. We once had two people's joining in one group, because both lines had been copied to a third.
+- **A place name in the object** isn't added by the program. UEA had its office in Rotterdam only after 1955, and yet a group about its office in Geneva was called «UEA, Rotterdam».
+- **The years of a span** come only from lines with a real date and of the span's own kind, never from a guess or a dismissal.
+- **A bare surname** in an object isn't automatically the best-known bearer.
+- **A joining that has been refuted** counts for nothing: not for the side a person was on, nor for the dates of their life. One refuted report of 1910 had put Boirac among the Idists, and 1,911 lines about him were marked as coming from hostile witnesses.
+- **Two changes of side in one year** are put in order by their months, if these are known.
 
-The steps in the order they run (renumbered 2026-11-20; before, 4b and 4a stood after 4).
-
-1. **Who gets a biography: the smelt's scope** (the editor, 2026-10-25: set before 1915 for thematic consistency, then widened; the filtering is the smelt's, so it can be widened later): an Esperantist who joined before 1908; an **Idist who joined Ido in or before 1918 («antaŭ 1919»)**; a joining date uncertain, provisionally in, as in the dowse's rule. Read the person's row in `profiles/SCOPE-REGISTER.tsv`. **The dowse keeps its wider net** (Idists who joined before 1931, `ocr/method/SCOPE-REGISTER-PROPOSAL-2026-10-13.md` § 2), so the limit can be widened later at no cost; narrowed in the dowse, a later Idist would never be written down. The discussion and the test on the register: `IDO-APPARATUS-QUESTIONS-2026-10-25.md`. **BUILT 2026-12-08** (was «not built yet»; build debt m2): `smelt-s2-prep.py` checks each person before the freeze, smelt_scope(): the register's joining years first (Esperanto before 1908, Ido in or before 1918), then the profile's own dated lines (any line of the movement before 1908, life events left out; a dated joining of Ido by 1918), then the register's verdict; «out» refuses unless --out-of-scope-ok, «provisional» goes on with a word. The register is the dowse's test sample (53 of the 68 smelted have no row), so the profile decides most; all 68 come out «in».
-2. **The person's folds and disputes, before the groups** (2026-11-09; the sinter's plan, `dowse/SINTER-PLAN-2026-11-08.md`: what can wait for the smelt waits, and the smelt meets each person's folds as it reaches them). The pairs of `profiles/build/FOLD-CANDIDATES-LATEST.tsv` and `SAME-ACT-PAIRS-LATEST.tsv` that touch the person's heads are read, and folded or ruled apart (DECISIONS rows, the sinter runbook's step 5), then the sources reassembled. A head split across garbled spellings loses lines from the biography; a head holding several people mixes them. **BUILT 2026-12-08** (was «not built yet»; build debt m3): `tools/smelt-person-pairs.py STEM [STEM=SURNAME …] [--all] [--far] [--write FILE]` lists, for each person, the fold candidates and the same-act pairs (near; far with --far) on his heads (the profile's head and every NAME the register files under it), leaving out pairs already in FOLD-RULINGS.tsv or joined or kept apart by the register; read-only, and it warns where the pair files are older than the last harvest (rerun name-fold-candidates.py and same_act.py with --write first). First run, --all --far on the pair files of 2026-12-02: 68 people, 1,422 open items.
-3. **Harvest,** so the profile is current, after the folds of step 2 («The commands»). **Not built yet, not a priority** (the editor, 2026-10-22: cupel-like in kind, filed under the smelt): **a web pass for a priority person** before this harvest, everyday records (civil and parish records, censuses, electoral rolls, grave indexes, national library catalogues, the press archives) saved and registered the same turn (`sources/_WEB-DOWNLOADS.tsv`) and dowsed like any source; the editor suggested a web scout per person first, its return to a file (what each site holds, open or behind a login), the pages behind a login listed for him (`project_editor_research_access`), one agent per server at a time. To decide when built: who counts as a priority person, which sites by country, and how far the search goes. The first design: F5.
-4. **Freeze the profile** in the run's folder (the profile is rebuilt at every harvest and its line numbers shift); readers cite the frozen copy's line numbers (L). `smelt-s2-prep.py --episodes` freezes it, **whole** on the compressed route (the lines without a kind leave at its step 2). `--kinded-only` is the old route's: it keeps only the lines from a dowse file (`⟵ …-dowse.md`, the new dowse), and the groups too are formed from the dowse files' rows only, so a hand file's rows never reach the groups without their lines. The tool refuses a tag whose frozen profile an earlier step (S2) made whole: give S3 a tag of its own.
-5. **The folder:** `smelt/<stem>/`, with dated files beside each other: the frozen profile, the briefs and returns, the reading copies, the biography, a LOG.md (on the old route also the fact-groups report and its check).
-6. **Read the names register** (`profiles/NAMES-REGISTER.tsv`) for the person: their aliases, the default bearer of their surname, the bodies' short forms.
+### Episodes
 
-## S1 · Fact groups, by tool
+An episode is an event with its circumstances, or something that lasted. Joining the movement, for example, includes where the person lived at the time, who told them about it, and how they described it later.
 
-The old route's, and the source of the groups `smelt-s2-prep.py --episodes` gives the episode reader; the compressed route does not run it as a step. `tools/fact-groups.py` («The commands»), the entity match, the default since 2026-10-14 (`SMELT-GROUPING-PROPOSAL-2026-10-14.md`, with the three rounds of the reader check):
-- Two lines are **one fact** when they have the same person, the same kind, the same object and compatible dates. **Named-thing kinds** (meetings, quarrels, works, joinings, places …) match on the object's head with canonical names («POSTNIKOV» = «Postnikov (Fjodor)»); other kinds on the whole object (hyphens and punctuation folded, case kept, years dropped).
-- **Dates are compared pairwise,** never chained (`date_vocab.compatible`: the ranges overlap, «about» widened by one unit). A less precise date or a bare name joins a more precise one only when there is exactly one candidate in the corpus («1907» joins «1907-03», but not when «1907-05» is there too). An undated line joins a group only where its kind and object have one dated group.
-- A line also joins the groups of a **second kind** that carries an object (`+ofico: membro, Lingva Komitato, eksigita`).
-- **The relational kinds** (renkonto, konflikto, interkonsento, influo) merge only on the same exact day or the same whole object; their near-matches are listed as **candidates** for the episode reader, not merged.
-- **Nominations:** a line whose whole object is a group's, with another date, is nominated as a possible date error.
-- **Kept apart:** works keep their numbers; lines on the differences between copies; refuted claims; «alia» and «samnomo» are never grouped; lines without a kind are counted and left out.
-- **Groups are atomic:** «president in 1912» and «president in 1913» are two facts; the span of office is built at the episode level (S3).
-- **The year edge** (`tools/fact-groups.py --year-edge DAYS`; `GROUP-IDS-PROPOSAL-2026-10-15.md`, «Five design rules», 2): a bare year against a day or month only, within the days given outside it, never two precise dates; a candidate for the episode reader, never merged; the pairs to a list no other tool reads. **Off** (the editor, 2026-10-17: off for now, retested after a couple of expansions of the corpus): the same command re-run after the second batch of the expanded dowse (P1 of `DOWSE-THROUGHPUT-PROPOSAL-2026-10-17.md`) and after a later one, each result to the editor. Until then the episode reader's «proksimumas» is the only handling of 1912-12-13 against 1913. The probes so far: F5.
-
-## S2 · Checking the groups
-
-The old route's; not a step of the compressed route. `smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› [--kinds ‹kinds›]` («The commands») writes each person's check input and brief (`smelt/<stem>/S2-CHECK-INPUT-<tag>.md`, `S2-CHECK-BRIEF-<tag>.md`, from `SMELT-S2-CHECK-BRIEF-TEMPLATE-EO-2026-10-14.md`). A file-reader per brief; the return is filed as `S2-CHECK-RETURN-<tag>.md`. A sample, read against the frozen profile (the first check: `profiles/samples/de-beaufront-grupoj-kontrolo-2026-10-13.md`):
-- about a dozen groups, weighted to the risky ones (the largest, those with differences, lines in two groups);
-- for each, whether every line tells **the same fact** (not the same moment, not the same theme), and whether the differences are stated; for a few, a search of the profile for lines the group missed;
-- the faults to look for first: a line grouped by its moment or theme, not its predicate (the 1877 typhus under «became a tutor»); a line that mentions a date in passing pulled into that date's group; two lines from one page counted as two witnesses; an object too coarse; an object without the body's main form;
-- the result in `smelt/<stem>/FACT-GROUPS-CHECK-<date>.md`; faults in the lines go back to the dowse (S5).
-
-## S3 · Episodes, by a reader
-
-> The context rule of «Holds in force» holds here.
-
-An episode is an event with its circumstances (the joining with where he lived, who brought him the advertisement, his later retelling), or a span (an office held 1904–1908), built on the fact groups. **The brief:** `ocr/method/SMELT-S3-EPISODE-BRIEF-TEMPLATE-EO-2026-10-14.md`, filled by `smelt-s2-prep.py --episodes` («The commands»), which writes `smelt/<stem>/S3-INPUT-<tag>.md` (every group, candidate and nomination, each line by its L) and `S3-BRIEF-<tag>.md`; on the compressed route `smelt-compress.py` writes the reader's brief from them (the route's step 2). The reader also groups the lines without a kind. The return is filed as `S3-RETURN-<tag>.md`. The test case is De Beaufront (2026-10-14).
-
-**The dates the reader is given:** a whole-life fact carries the harvest's date guess (WHOLE_LIFE_KINDS and EITHER_KINDS in `harvest-facts.py`); a source's own undated «juĝo» or «aserto» takes the source's year («⟦pruvo: la jaro de la fonto, …⟧»), and every own «interpreto» carries «⟦interpretdato: …⟧» beside the act's date, which the template's rule 4a reads (`tools/README.md`, «The dates the redowse lost»).
-
-**The lower-confidence lines** (the dowse runbook, «The lower-confidence mark»; agreed by the editor 2026-11-16): a marked fact with nothing against it stands, shown with its label; beside a differing unmarked line it is a variant reading, not a dispute. The profiles frozen as 2026-11-16s and -t carry no mark (frozen before the stamp): for them the route's step 1b adds the person's PRESENCE ONLY lines to the S3 brief as lower-confidence lines, listed by `python3 tools/presence_only.py frozen 2026-11-16s`. **BUILT 2026-12-08 (build debt m26, l. 81, Ezri):** the S3 and S4 templates' own wording of that weighing, a paragraph «Linioj de malpli fidinda legado» after each one's line form (SMELT-S3-EPISODE-BRIEF-TEMPLATE-EO-2026-10-14.md, BIOGRAPHY-BRIEF-TEMPLATE-EO-2026-10-14.md): the line stands where nothing is against it; beside a differing unmarked line it is a variant reading, the unmarked one leading, never «the sources disagree»; and the mark's ❓ is the reading's, not the templates' other ❓, «eble ne ĉi tiu persono», which the assembler's mark shares.
-
-The reader's rules (the template's numbering; each ruling of 2026-10-16 and 17 is written into the template, which is the text in force):
-- membership by the line's own predicate, never by its date or theme (1); two lines from one page are one witness; a copy is no new witness (3);
-- **«malsamas»** for a difference of fact; **«proksimumas»** where values differ only in precision, sit either side of a boundary, or are rounded; two stages of one thing (a draft and its printing) are no disagreement; **«ŝajnfakto»** for a late, unsourced retelling that a primary contradicts (4);
-- **a request or a process and its outcome may be one group** (4; the editor, 2026-10-16: full atomicity is not expected); an attempt at an act counts as the act (the facts-writing template, under «speco»);
-- **one group per fact, its judgements in it:** a line that judges or explains the group's fact goes under «juĝoj» (author, kind, date), never under «malsamas» or into the statement, and is no witness; a judgement about the person or an episode is a group of its own; a judgement line without its own kind or date is a dowse fault (4a);
-- **the group's standing** (the editor, 2026-10-16: evidence on whether a fact is true is its standing, not a new fact or a judgement): exactly one of five words, each with who and which line: **asserted**, **confirmed** (only where someone checked the fact itself; agreement with a judgement is no confirmation), **unconfirmed**, **refuted**, **disputed** (only with a counter-claim whose basis is named); a group of judgements has none. «juĝoj» keeps only opinion on a fact's meaning or cause (3, 4a). **A passing mention does not dispute** (the editor, 2026-10-16): a passing date in a secondary work without a source leaves the fact as it stands, at most «proksimumas»;
-- **a group's statement is a full stand-alone fact,** by the facts-writing rules; every group listed, single lines too (5);
-- groups atomic; spans built in the episode, of offices, professions and residences alike («privata instruisto 1877–1935») (6);
-- **chronology before theme** (the editor, 2026-10-16): a dated fact always at its date (a theme item may point to it, «vidu E…»); a [sen dato] fact in date order by the profile's guess, the guess written inline with the mark «(∴ …)»; a [ĝenerala] fact, which is permanent, in theme items;
-- **no merge on inference** (8; the editor, 2026-10-16): where no line says two lines or groups are one thing, both stay apart, with «(◊? G62 kaj G63 estas unu kontrakto; kial: …)» at each until the editor rules; never «◊?» where two lines plainly state the same fact (merge them by rules 1–4); judgements or interpretations by different people or of different dates are never merged; the reader's own judgements only through our marks, ∴ and ◊?; a date the dowse computed («⟦kalkulite⟧») named as computed, «=»;
-- **facts about the record** (a collection, an archive, a lost correspondence) are never judgements: one item of their own at the end, «La arkivo»;
-- the report impersonal, no «mi» (the editor, 2026-10-16); **no coverage rule** (a reader told to cover everything stuffs the nearest episode: the check by tool, (d), lists what is left out);
-- **one line per episode and per group,** breaks written `\n`; the sign-off «Fino: N epizodoj, M grupoj.»
-
-**Deduping is the dress's, not smelt's** (the editor, 2026-10-16): the dress runbook, «What the harvest does with the lines» and step 9. Smelt only reads the profiles the harvest wrote.
-
-**The reading copy and the checks by tool:** `tools/smelt-view.py ‹stem› ‹tag›` («The commands») writes `smelt/<stem>/S3-VIEW-<tag>.md`: every episode, group and candidate followed by its lines in full, each with its source and locator, for adjudication and reading. The return is the record. Its «Checks by tool»: **(a)** the groups an episode names whose date or guess falls outside its span, with a year's tolerance, groups all of «juĝo», «interpreto» or «historiografio» lines skipped (the editor, 2026-10-16: those may fall outside an episode's span); **(b)** each group's places (item and page) with their lines and «derivita ↤» source, a place all of whose lines are derived shown and not counted (the editor, 2026-10-16: derived witnesses do not count), two works of one author counted once, a «derivita ↤» label it cannot match to a line of the group flagged for the reader; **(d)** after S4, the profile lines that neither the episodes nor the biography cite and neither reader lists as unused with a reason (S3 part 4, S4 part 2), to the editor or the resmelt, not to a reader. A tool lists every «(◊? …)» of a return, for the editor's rulings. In `fact-groups.py`, a «juĝo» or «interpreto» group is split by its sayer («derivita ↤ X», else the item and the contributor) and its date, the parts listed as candidates (K).
-
-**A reader's limit.** A reader that runs out of output before its sign-off is refused at filing (`tools/smelt_pieces.py join`, as `tools/file-return.py` before it): a profile too large for one reader is read in parts. Two levers, both built:
-- **the tool writes the single-line groups,** each statement its line's fact; the reader writes only groups of two or more, merges, splits, «juĝoj» and the episodes: `smelt-s2-prep.py --episodes` writes them to `smelt/<stem>/S3-SINGLES-<tag>.md` (U1…), lists them in the input, and the brief's rule 7 tells the reader not to restate them, only to merge («kunigita kun U…») and cite them in episodes; `smelt-view.py` shows them, and the S4 brief reads them beside the return;
-- **the parts:** on the compressed route `smelt-compress.py --s3-parts` (the route's step 2; `--resplit` for a one-year part); on the old route `tools/smelt-periods.py ‹stem› ‹tag›` after `smelt-s2-prep.py --episodes`: the tool's groups formed over the whole profile first and never cut, each item to the period of its earliest dated line; periods of about 150 lines cut between years; spans owned by their first period, read-only copies in the later ones; a read-only margin of about a year from each neighbour; read-only lines never start a group; a «general» part only for lines with no usable date, run last with the periods' episode titles (`--general`); the parts joined by `--join` into one S3-RETURN for `smelt-view.py` and S4. Its S4 half: S4, «The biography in periods».
-
-**Deferred, not designed: culling very big profiles** (the editor, 2026-10-16; Zamenhof is not smelted, «Open», 7).
-
-## S4 · The biography, by a reader
-
-> The context rule of «Holds in force» holds here.
-
-**The brief:** `ocr/method/BIOGRAPHY-BRIEF-TEMPLATE-EO-2026-10-14.md`, filled by `smelt-s2-prep.py --biography` («The commands») on the tag's frozen profile and S3 return, as `smelt/<stem>/S4-BRIEF-<tag>.md` (`--as TAG` names the brief, and so its return, for another tag: a biography rewritten from the same episodes); before each S4 run, `tools/register-evidence.py` (below). (The 2026-10-12 template is kept only as the record of the «before» biography.) Its rules (each ruling of 2026-10-16 to 22 is written into the template, which is the text in force):
-- **sources:** the episodes and groups, the frozen profile (for checking and citing), the names register; nothing else;
-- **the form:** the abstract, **without citations**, about 100 words in one paragraph for one writer (the template), up to about 300 words in one to three paragraphs on the periods route (`--s4-summary`; the editor, 2026-10-22: up to three times the first length); the biography, one section per period of the life, written short (the editor: a tool for finding the sources, not a book); in **a long biography** (more than four periods, or about 2,000 words) each period opens with two or three sentences, in italics, without citations and with nothing not in its section, and the abstract is written from them; **open conflicts** at the end (of opinion or interpretation only); **notes on minor discrepancies** (one deviant witness against several is an error, noted, not promoted);
-- **every sentence outside the summaries cites its lines** («[L12, L45]»); one group never more than one sentence, related groups joined in one sentence where it reads naturally; hedges and the standing as parenthetic inserts in the sentence they qualify (the editor, 2026-10-16); **a paragraph of about 10 sentences is no fault; one of about 20 is broken after the fact** (the editor, 2026-10-16; no paragraph check by tool);
-- the groups and episodes are the structure; a departure from them is said in the report;
-- an uncontested fact plainly, with all its lines; **confirmation is the default** (the editor, 2026-10-16): «asertita» and «konfirmita» get no phrase of their own, the confirming line cited with the others; only «nekonfirmita», «refutita», «disputata» are told; a contested fact as the best evidence shows it, crediting the one who proved it by their own research (read from the group's standing), naming briefly who contests it, not listing those who repeat; a claim made before the proof is worth a mention, a repetition after it is not;
-- opinion, conjecture, judgement always with the name of who says it (in a collective volume, the contribution's author); the person's own account is a contestant; anecdotes and characterisations belong, attributed; **the historians' routine judgements in numbered notes at each section's end** (rule 6; the editor, 2026-10-17, tried and kept): a sentence resting only on opinion lines that the section's facts do not need goes to a note anchored at its fact, a judgement the episode turns on stays in the text, which is the writer's call; minor judgements may be left out, listed with their lines and the judge in the report, part 2, «Juĝoj ne uzitaj» (they then do not count as dropped in check (d)); the note markers superscript, the notes a numbered list;
-- **our three marks** (the editor, 2026-10-16), in parentheses before what they qualify, any phrase: **=** computed («en 1907 (= 1894 + 13)»), **∴** inferred, indirect but reasonably confident, the profile's date guesses and the dates from an issue's number included («(∴ 1891–1909)»), **◊?** conjectured, the episode reader's «(◊? …)» carried as a plain hedge with both groups' lines, never as any source's words; never for the sources' own doubts; a gap in the sources «⚫️: …»; a key line at the head of each biography;
-- dates: a context guess is never written as a date, only with its mark; an assertion is dated by its saying;
-- «» only for words in the line's anchor, the fact being our summary (rule 10);
-- **«Kie troviĝas la fontoj»**, before the conflicts, from the episodes' «La arkivo»: each record named itself (the Grivesnes census of 1911, Archives départementales de la Somme), never who of us read it; our ⟦…⟧ notes are never biography or sources text, an identification («Jehan Guérard (Jean Guérard)») excepted (the editor, 2026-10-16);
-- **the report**, impersonal (no «mi»): the abstract, biography, conflicts and notes; «Epizodoj kaj linioj ne uzitaj, kaj kial»; «Devioj de la grupoj aŭ epizodoj, kun kaŭzoj»; «Malklaraĵoj kaj faŭltoj de la profilo; proponoj por la registro»; the sign-off «Fino.».
+- **Time comes before subject.** A dated fact stands at its date. Another place may refer to it.
+- **Facts without a date** stand where they probably belong, with the guess marked as one.
+- **Lasting facts,** such as character or knowledge of languages, are gathered by subject.
+- **Facts about the documents themselves,** such as where the letters are kept, come together at the end.
 
-**BUILT 2026-12-08** (was «not built yet»; build debt m26, l. 124): the check by tool that every sentence citing only opinion lines is in a note or named by the writer as kept: `tools/smelt_opinions.py STEM TAG [--all]` lists the sentences of part 1's text (not under «**Notoj.**», not the abstract) whose every cited line is «juĝo», «interpreto» or «historiografio» (not «karaktero»: anecdotes and characterisations belong, attributed); smelt-s4-view.py prints the count. Never a refusal: the writer keeps the judgements an episode turns on, which a tool cannot tell; the list is the S5 reader's. On the 64 biographies of 2026-11-16s: 618 such sentences (De Beaufront 261, Bourlet 66, de Saussure 64, Mudie 35, Javal 34). **Deferred until more secondary sources are read** (the editor, 2026-10-17): a rewrite pass after S4 for paragraphs heavy with judgements: a tool flags paragraphs where sentences resting only on «juĝo», «interpreto» or «historiografio» lines reach a critical mass (e.g. 3 or more and a third of the paragraph); a rewriter with a narrow brief moves them into a following paragraph and splits the overlong, changing nothing else; a tool checks the same sentences and citations before and after.
+**Never tell a reader to use every line.** It will stuff what is left over into the nearest episode. A program lists what was not used, and the reader says why.
 
-**The register's attested rows** (`tools/register-evidence.py`, before each S4 run; the editor, 2026-10-17: a register row the corpus attests is shown as inferred, not conjectured, without holding up the smelt): it writes `profiles/NAMES-REGISTER-EVIDENCE.tsv` (each row with the dowse lines that state it: a «nomo» line of its person naming it, or a line at a place its source cites; a name matches with the endings -j, -n, -jn, and a «short title» row is attested by a line of a source it cites that holds the full title under its owner) and `ocr/method/NAMES-REGISTER-EVIDENCE-‹date›.md` (to read only if wanted); the S4 template reads the TSV (`{atesto}`), so an attested row is «∴», not «◊?». The register's status column is not touched. **No register of works** (the editor, 2026-10-17): the works are the profiles' «verko» lines, from which a tool lists them (the works reader, the route's step 6).
+## Writing the life
 
-**Possible but undecided identities, from initials** (the editor, 2026-11-04): a person printed only by initials whose identity the editor has not ruled firm or likely (the dress runbook, step 10f) is listed in each candidate's profile as a possible, undecided identity, with the lines and the reading's grounds, and never written into the biography as the candidate's own fact. **Not built yet:** the listing in the profile and the brief's rule for it, which wait on step 10f.4.
+The writer gets the episodes, the groups, the frozen profile and the register of names, and nothing else. It may not use what it knows.
 
-**The labels and the references** (`tools/fact-labels.py ‹stem› ‹tag›`, a display layer: the readers keep citing L-numbers): `LABELS-‹tag›.tsv`; `PROFILE-LABELLED-‹tag›.md`, the frozen profile with each line headed «LABEL : L‹n› :»; `S4-LABELLED-‹tag›.md`, the biography's reading copy with each L-number as its label and «Referencoj» appended, each work with its full entry (the biographies will be read in isolation). The label is the work's siglum and its place: **the sigla**, signed by the editor in advance (2026-10-24), the same in every biography, after the LSJ's model, are `profiles/SIGLA.tsv` («AmEsp», «Joss98», «Korĵ05», «RapĜen06»; its principle in the file's header); the places by `profiles/SIGLA-PLACES.tsv` (per work, rules from the key to the place: «AmEsp 1910.3», «BelgSon 1904v», «UnivKong3», «UEADok4.2», «Rondir 1903.8-9», the issue by its masthead, a rule «{issue}|FALLBACK», ANNO's file number after «#» only where no masthead month reads), both read by `tools/sigla.py`; a new work gets the rule's siglum from `tools/sigla-propose.py`, which checks the place rules too, and goes to the editor before any biography uses it. The letter: the line's order at its item and place in its dowse file, all persons together; a copy carries its original's label; the «l. N» locator of a saved web page is read as the place; a locator naming a text file of the item table (`OCR-ITEM-TABLE.tsv`: «LEsperantiste.1901.7-8.txt l.1227 p.13», «oge.3.txt:15631») gives that item and its page (`old_locator()`, by the `=== page N ===` markers of the text under `sources/ocr/`). **A line with no label is «siglo mankas»** (since 2026-11-09; «?» before): `LABELS-UNRESOLVED-‹tag›.md` lists each with its reason (no locator the tool reads; no signed siglum; not found in its dowse file); where the biography cites one, `fact-labels.py` writes a held notice in its place and exits 3, and the biography is not done. `--add-codes` is refused, and `profiles/WORK-CODES.tsv` is no longer read. On the compressed route the sigla are settled at step 1b, before any reader. A new source's sigla (the editor, 2026-10-19: a fixed step of every smelt) come before the batch's readers.
+### The form
 
-**The polish pass** (`tools/smelt-polish.py`, built 2026-10-19; the editor that day: translations, paragraph breaks at a shift of theme, the titles in italics, in a later pass): one file-reader, the biography's part (1) only, no profile: every quotation not in Esperanto followed by its translation in square brackets («is nothing but a language» [estas nenio alia ol lingvo]); a paragraph broken where its theme shifts; the titles of periodicals and books in italics (plain inside the italic summaries). It changes no fact, adds no line, drops no citation. `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-polish.py ‹stem› ‹tag› --prep` writes `S4-POLISH-BRIEF-‹tag›.md` (its return `S4-POLISH-RETURN-‹tag›.md`); `--check` compares it with part (1) of `S4-RETURN-‹tag›.md` (the text with «*», non-citation brackets and spacing taken out equal; the citations and note markers the same, in order) and prints the translations, the paragraphs before and after, the italic marks; `--apply` checks, keeps the return as `S4-RETURN-‹tag›-unpolished.md` and writes the polished part (1) in; then `smelt-s4-view.py --replace` and `fact-labels.py`. The writers' template carries the italics rule; the translations and the breaks stay out of it, to keep the writers' output down.
+1. **A summary,** without references: about 100 words, or up to 300 for a long life.
+2. **The life,** one section for each period. In a long biography, each section opens with two or three sentences in italics that sum it up.
+3. **After the death,** if there is something to tell.
+4. **The person:** character, languages, relations with others.
+5. **An appendix:** where the sources are, what the historians still disagree about, minor discrepancies, and the forms of the name.
 
-**The parts, the abstract and the marks' count** (built 2026-10-22; the editor that day: the biography in three parts with a table of contents; the abstract up to three times longer; the gaps and conjectures counted over time):
-- **The parts and the ToC**, by `smelt-s4-view.py` (so in the labelled copy too), the return unchanged: `tools/smelt_parts.py` puts each numbered section in «### I. La vivo» (a period, its title ending in its years, up to and with the death, the commonest year of the frozen profile's «{morto}» lines), «### II. Post la morto» (a later period, or «(post ‹year›)»), «### III. La persono» (a section without years, the thematic ones), the sections as «####», the sources, conflicts and minor discrepancies under «### Aldonoj», and «### Enhavo», linked, after the abstract.
-- **A new abstract** for a biography already joined and polished: `smelt-periods.py ‹stem› ‹tag› --s4-summary --again` (S4-BRIEF-‹tag›-ps2.md), its legilo, then `--s4-abstract` puts the new abstract under «### Resumo» (the return before it kept as S4-RETURN-‹tag›-abstract1.md; nothing else changes, so the polish stands).
-- **The marks' count**: `tools/smelt-marks.py` (run by the view) counts in part (1) of every joined biography of every tag the gaps (⚫️) and conjectures (◊?), with ∴, ❓, the sections, words and citations, and the gaps and conjectures per thousand words, into `smelt/MARKS-TRACKER.tsv`, rewritten whole.
+### The rules
 
-**The biography in periods** (built 2026-10-17; the editor: the biography too written in periods, De Beaufront first): after all the parts' S3 returns, `smelt-periods.py ‹stem› ‹tag› --s4 --name «‹the name as the biography gives it›»` writes for each part (the periods and «g») `S4-BRIEF-‹tag›-p‹k›.md`, with an excerpt of the profile (`S4-LINES-‹tag›-p‹k›.md`, the lines its S3 input and return cite, each headed by its L) and of the single-line groups (`S4-SINGLES-‹tag›-p‹k›.md`), so no writer reads the whole profile; each writes only its sections, each opening with its italic summary, in a fixed form; part «g» writes the thematic sections and «Kie troviĝas la fontoj» from every part's «La arkivo». After their returns, `--s4-summary` writes `S4-BRIEF-‹tag›-ps.md`, the abstract from the sections' summaries alone (one reader, the summaries in the brief); then `--s4-join` writes `S4-RETURN-‹tag›.md` in the form of one return (the key line, the abstract, the sections numbered in order, the sources, conflicts and notes, report parts 2–4 by part), for `smelt-s4-view.py`, `smelt-view.py` and S5. The brief's filling is `smelt-s2-prep.py`'s `s4_body`, shared with `--biography`. On the old route the gist is `smelt-periods.py --s4-gist` (S4-BRIEF-‹tag›-gist.md: the sections' summaries in the three parts; one legilo, filed as `S4-GIST-‹tag›.md`): flowing prose for non-specialists, detail left out for legibility, nothing added, no marks (doubt said in words), about half the summaries' length; the compressed route's gist is its step 7.
+- **Every sentence outside the summaries has its references.**
+- **One fact, one sentence.** All its sources stand behind it.
+- **What nobody doubts is told plainly.** «Confirmed» isn't mentioned. Only what is unconfirmed, refuted or disputed is said to be so.
+- **A disputed fact** is told as the best evidence shows it, with the name of the person who established it by their own research, and briefly who disagrees. Those who merely repeat a claim aren't listed.
+- **An opinion always has a name.** What a person says about themselves is one voice among others.
+- **A historian's routine remarks** go into notes at the end of the section. A judgement on which the story turns stays in the text.
+- **Later research has a name too.** A note on what later research has found names the researcher. Two people may stand behind such a note: the one who did the research, and the one who wrote the article that reports it. If they are different people, the sentence has to say whose finding it is.
+- **Quotation marks** are only for words that stand in the source. Our lines of fact are summaries, and are not quoted.
+- **Dates we worked out** are marked, never given as if they had been found.
+- **Our own work isn't mentioned.** The reader learns that something stands in the census of Grivesnes of 1911, not which of us found it there.
 
-**The throughlines** (built 2026-10-22; the editor that day: long relations lost in the compression are a risk to the work's standing, and the writer is to see the other person's facts over time). A long relation is split by the periods, the facts that explain it stand in the other person's profile, which the smelt does not read, and each summary condenses only its own section. After the join and before the abstract:
-- `tools/smelt-throughlines.py ‹stem› ‹tag›` (`--replace` remakes its own files): the people named in the kind field of the subject's lines, with a profile of their own, 3 or more lines within his life, in 3 or more periods or over 10 or more years of his life, the 20 with the longest span; for each, his lines (as L-numbers) and up to 15 of their own lines within his life that do not name him; where his lines name members of a family («GUÉRARD (Jehan)»), only their lines that carry a member's name, since a surname's profile can hold a homonym. Writes `THROUGHLINES-‹tag›.md` and `S4-BRIEF-‹tag›-pt.md`.
-- One legilo, its return `S4-RETURN-‹tag›-pt.md`: (1) the section «Rilatoj tra la jaroj», each relation one chain in time, both sides' lines together, inference marked; (2) one sentence a throughline.
-- `smelt-throughlines.py ‹stem› ‹tag› --insert`: the section into the joined biography as its last numbered section, in «La persono» (the return before it: `S4-RETURN-‹tag›-before-pt.md`).
-- The abstract and the gist briefs of the periods route (`--s4-summary [--again]`, `--s4-gist`) list the throughlines' sentences as what they must carry; a rerun takes the next free name (ps3, gist2).
-- `smelt-throughlines.py ‹stem› ‹tag› --check`: each throughline's name found or missing in the abstract and the newest gist, the loss check.
-- **BUILT 2026-12-08** (was «not built yet»; build debt m4): the throughlines' place in the compressed route (the 2026-11-09s smelt left them out by mistake): `smelt-throughlines.py pending()` counts the throughlines a biography lacks (none where S4-RETURN-‹tag›-pt.md is filed or the return already holds «Rilatoj tra la jaroj»), and `smelt-periods.py --s4-summary` (the first abstract) and `--s4-gist`, and `smelt-s2-prep.py --gist`, REFUSE while it is not 0, unless `--without-throughlines`. THE ORDER NOW, both routes: the S4 parts (or the one writer's return) → `smelt-throughlines.py ‹stem› ‹tag›` and its legilo → the abstract (`--s4-summary`, which lists the throughlines' sentences) → `--s4-join` → `--insert` → the gist (both gist briefs list the sentences). smelt-throughlines.py takes the name from a part's S4 brief when the return is not yet joined. smelt-s2-prep.py --gist no longer takes «-pt» for a period part. FOUND BY IT: 45 biographies of 2026-11-16s lack their throughlines (20 each for the large ones of batches 5-10), the QUEUE's item of 2026-12-08 for the editor.
+### Our marks
 
-## S5 · QA, and the register
+| Mark | Meaning | Example |
+|---|---|---|
+| = | calculated | in 1907 (= 1894 + 13) |
+| ∴ | inferred, with reasonable confidence | (∴ 1891–1909) |
+| ◊? | conjectured | the two contracts may be one |
+| ⚫️ | a gap in the sources | |
 
-**The S5 gate** (built 2026-11-13; the editor asked that S5 be made a must). `tools/smelt_s5_gate.py` keeps `smelt/S5-LEDGER.tsv`: every smelt tag (any `smelt/<stem>/S4-RETURN-TAG…`) stays open until the ledger closes it (`close TAG --register "…"`, refused without `smelt/FAULTS-TRIAGE-TAG.tsv`), marks it superseded on the editor's quoted word (`supersede TAG --words "…"`), or marks it made before S5 existed. While any tag is open, `smelt-s2-prep.py` (a new smelt), `prosopography-release.py` and `prosopography-pdf.py` stop and name each open tag and what it lacks. A run gets past only with `--s5-deferred "the editor's words"`, logged in the ledger, the tag left open: **a deferral is a single run, never a standing one.** The open tags head `dowse/chains/STATUS.md`; `python3 tools/smelt_s5_gate.py status` lists them. **The tag in hand is not «earlier»** (the editor, 2026-11-16): `smelt-s2-prep.py` passes its first argument, the tag it works on, and the gate leaves that tag out (`gate(tool, own=TAG)`); every other open tag still stops it. **A batch under a shared tag** (several batches frozen under one tag): a «closed» row covers only the stems whose S4 returns under the tag are older than it; a stem smelted later is open under the tag until its batch is closed by its own row, `close TAG --stems a,b,c --label b3 --register "…"` (the ledger's tag field «TAG:a,b,c»), refused without `FAULTS-TRIAGE-TAG-b3.tsv`; its faults by `smelt-faults.py TAG --stems a,b,c --label b3` → `FAULTS-TAG-b3.md`. A «superseded» or «before-s5» row still closes the whole tag.
+They stand in brackets before what they qualify, and are explained at the head of each biography. They are only for our own reasoning. If a source is in doubt, the text says so in words.
 
-- **A reused name** (the editor, 2026-12-04, standing; the register's header): an institution's or a language's name is ruled with its dates, and checked against the rows the register has for that name before it goes under one of them; people's names are not so scoped.
-- Lines of kind **samnomo** and the biography reader's register proposals become **proposed rows of the names register**, for the session's sign-off, plain rows apart (the dowse runbook, «Asking the editor», point 8).
-- **S5 is the default step after every smelt round**, with no sample for the editor (the editor, 2026-10-17). **The fault pass closes a smelt session** (the editor, 2026-10-22): the biographies are finished and read first; then the steps below as the session's last work, or the first of the next session where the faults document is large. In order:
-  1. **The faults document, by tool:** `tools/smelt-faults.py ‹tag›` gathers the S3 readers' faults (section 5) and the S4 writers' (part (4)), with the triage, into `smelt/FAULTS-‹tag›.md`.
-  2. **The triage, Ezri's:** `smelt/FAULTS-TRIAGE-‹tag›.tsv`, each fault routed: **tool** (a fix in a tool, for every source), **line** (one source's lines), **editor** (not obvious; to the editor only if it blocks work, one at a time; else parked), **none** (no fault, or the same as another). A register proposal is routed «line» with the state «to the register», not «to do», so the fix reader does not get it; step 5 writes its row.
-  3. **The tool fixes**, each a change to a tool, made once, every source rebuilt.
-  4. **The fix reader** for the line faults. A fault is fixed from the source page, never from the line alone (a reader shown only the line rewrites it toward what smelt expected). `tools/smelt-fix.py --prep ‹tag›` writes pieces pooled across sources (built 2026-11-13; the editor asked for the step done by tool or made cheaper where it could be): **page pieces** (`FIX-BRIEF-‹tag›--p01.md` …, about 60 lines each, a fault never split), each page cut from the text by its «=== page N ===» mark (a typed text's paragraph by its block) and given once, the faulty lines beneath, and «La aliaj linioj de la sama paĝo», the page's other lines by person and fact only, up to 15, with the rule that no split or rewrite says again what one of them says; **line pieces** (`--l01.md` …, about 150 lines), for the faults the line alone settles (the kind, the voice mark, «far», the object, a group reference, «[ĝenerala]», our note), with no page, the part a lighter model could take. A source with no brief-config.json takes its title from facts-config.json's header and its texts from the cited items (`brief_config`). The returns are `FIX-RETURN-‹tag›--p01.md` …; `tools/smelt-fix.py --apply ‹tag›` waits until every piece's return is filed and sends each verdict to its line's source by FIX-KEYS, into the source's settings («replace_lines», «extra_lines» for a split, «drop_keys» for a line that is the sum of others); the assembler applies them and reports any that match no line. `--apply` removes a drop whose key a replacement shares, and strips the harvest's own additions the readers copy with the line («· stato: …», «⟦du kopioj de unu teksto: …⟧» and the like; `reader_form`); a line rewritten in the announcement's form of a plan pair (its plain date, the label «la anonco de plano, ☞ …») goes in as the plan's own facts line, the «☞» date taken from the label and the label dropped, since landed in the announcement's form it would lose the plan (`plan_form`, 2026-11-21; the earlier lines mended, `smelt/PLAN-FORM-MEND-2026-11-21.tsv`). In the same way `reader_form` moves a name qualifier the readers copy in its display form, in bold at the head of the fact, back into the line's head, the only place the harvest reads it, and drops the calendar's note the harvest adds to a congress date (2026-11-21; the earlier lines mended, `smelt/DISPLAY-FORM-MEND-2026-11-21.tsv`). Every round writes its lines left out to `FIX-LEFT-‹tag›.tsv` (round 1 too, since 2026-11-21), so that `--apply` marks such a fault «part done» and `--round N --hand` takes the hand-file lines of all rounds. Where two pieces give one line different verdicts, the page piece's comes after the line piece's and wins; a drop the page readers gave, against a line reader's rewrite, is settled by hand (`FIX-HAND-SETTLED-‹tag›.tsv`). It takes seconds; if it runs for minutes, something is wrong. **Then check what landed:** reassemble the sources it names side by side, never one at a time (`tools/reassemble-sources.py --list FILE`, half the cores, the biggest first, each source's line count before and after, flagged beyond 2%), and count the replacements whose new wording is in the profile before the harvest; a line a later reading has superseded («redowsed_pages») needs nothing; after a tool fix, `--apply ‹tag› --again` and reassemble again; what still does not land is listed for the next smelt, not looped. **The second round** (`--round 2`): the «line» faults still «to do» and the «tool» faults the triage sent to the line reader, each tool pattern told its fix; files carry «-r2». The lines of hand files and our own documents (no settings) go to `--round 2 --hand`, where the key is the file's own line and `--apply` rewrites it in place (git keeps the old; a file with uncommitted changes is refused; each change in FIX-HAND-APPLIED-‹tag›-r2h.tsv). The refused rows are applied later, once git status shows their file clean, by the same command with `--held` (2026-12-06): only the rows recorded as refused, their records rewritten in place; it does not check the file itself, so check it first. **A key must never be a locator piece** (it can match every line of its source), so each source's line count is checked after the reassembly; **a pair of lines one reader's line yields** (a plan: its announcement and «post …☞») is not a duplicate, and both stay (the editor's ruling; a drop key on one would take both).
-  5. **The register proposals:** `tools/smelt-register-proposals.py ‹tag›` draws them out of the faults document into one review document for the editor's signature (A name forms, signed as a block; B identities, one by one; C keep apart, one by one; D the register named with no proposal, Ezri's); the signed ones become «proposed» rows of the names register, with their lines; `tools/register-evidence.py` then attests those the corpus states.
-  6. **The rebuild,** the sources reassembled and the profiles harvested, then the fault rates (`profiles/build/FAULT-RATES-LATEST.md`, written by `harvest-facts.py` at every build, eleven types per dowse file; the baseline before the redowse, `ocr/method/FAULT-RATES-BASELINE-2026-10-16.md`): a type that stays high points at the reading brief, which is fixed first.
-  7. **The resmelt ledger:** `python3 tools/smelt-ledger.py TAG` (Fable's mechanism 2; built 2026-11-17, the editor asking that it be built at once), beside each smelted person's files, create-only: LINE-KEYS-‹tag›.tsv (each frozen line's L, a stable key and a key by place that survive a harvest), EPISODES-‹tag›.tsv (each episode with its lines by key, its groups and the sentences citing it), SENTENCES-‹tag›.tsv (the biography sentence by sentence with its lines' keys), PARTS-‹tag›.tsv, INPUTS-‹tag›.tsv (every file of the tag with its hash, the side readers' inputs among them) and RULINGS-‹tag›.tsv (the register proposals by episode). A person smelted without an S3 reader gets lines and sentences only. The next pass's resmelt reads it («The resmelt route»).
-  8. **The gate's close:** `smelt_s5_gate.py close TAG [--stems … --label …] --register "…"`.
+## A long life
 
-  One round per smelt; a fault that survives it is listed for the editor, never looped. **What the fixes change waits for the next pass** (a pass is one slice in time, ruled 2026-11-19: see «Holds in force»): no single batch is resmelted for them.
-- **Not built yet** (batch 5's S5, 2026-12-03, Bourlet's tool faults): (a) a row of profiles/CHRONOLOGY.tsv for a page range, not a whole item: the Leteroj de Zamenhof's introduction and notes are not in the order of its letters, nor Korĵenkov 2005's biographies in that of its history, and their page guesses stand (F137, B5, B29, F148); BUILT 2026-12-08 (build debt m10): profiles/CHRONOLOGY.tsv's column «pages» («PDF 119-130», «¶ 1-108, ¶ 4383-4401») limits a row to those pages, read by harvest-facts.py not_chronological_at(); rows for Korĵenkov 2005's Biografietoj (PDF 119-130) and the Leteroj's front matter and appendix (¶ 1-108, ¶ 4383-4401; Waringhien's notes between the letters stay in, being next to their letters); 100 page guesses go at the next harvest (34 and 66; Grabowski's presidency of the Polish society «≥ 1887, ≤ 1888 laŭ la paĝo 122» among them); (b) dedupe-rows across dowse runs: pairs on one anchor and page from two runs of one source were met one run at a time (B84, to round 2's reader meanwhile); BUILT 2026-12-08 (build debt m11): `harvest-facts.py --dedupe-brief` adds anchor_pairs() by itself where the source's facts-config.json holds returns of more than one tag, keeping only the pairs ACROSS two runs (a line's run: the run whose returns hold the opening of its fact; the two runs known and different); --no-anchor-pairs turns it off, --anchor-pairs still gives every anchor pair. Measured over the 87 sources with several runs: 1,479 such pairs (unrestricted, 6,858), L'Espérantiste 455, the Kongresaj Libroj 264, Esperanto (UEA) 190, Amerika Esperantisto 165; they reach a reader only with each source's next dedupe brief, its cost named then; (c) Boirac's side computed wrong: his own lines in Esperanto venues carry «malamika atestanto, komputita: Esperanto …» (the cause, read 13:3x: one line, «1910-07-13 · {aliĝo: Ido} · (refutita aserto) … Le Soir … citis Boirac inter la anoj de Ido», Belga Esperantisto 1910, a refuted claim kinded as his crossing, puts him on Ido's side from 1910; the Esperanto lines after it that would undo it are copies of others' list lines, which the harvest adds after the labels, so 1,911 of his lines carry the label; FIXED 13:4x: hostile_labels skips a crossing line marked «(refutita aserto)», 190 such lines, 39 persons, the side changing for 11 by a simulation over the profiles (Boirac, Grillon, Bréon, Smulders, Kock, Korman, Kürsteiner, Sepúlveda Cuadra, Antido, Bardorf, Van Melckebeke); the line's kind to «aserto» dropped (the editor), the mark being the convention of all 190; GENERALISED the same day (the editor: the fix made for part 1 to be generalised): harvest-facts.py refuted(), no refuted line feeds a side, a life (life_guess_drops), or the bingo card's † and joining year; copies no longer carry the label, harvest-facts.py copy_conf; STILL TO BUILD: side_at orders crossings by year alone, so two of one year fall in the alphabet's order, Ido after Esperanto, which put Boirac on Ido's side for 1910 although a line of 1910-07 has him for Esperanto: the month, where given, to order them); (d) one line, two items of one kind in smelt-compress's chronology (Bourlet's L3938 as U2167 and U2332, two objects of one «aserto»); BUILT 2026-12-08 (build debt m13): a second single of the same kind on a line already given is not repeated, its id and object written on the first's entry, «(ankaŭ **U2332**: objekto «…»)», read as that item by smelt-compress.py's item_ids() (a part's chronology, an episode's citations) and by smelt-ledger.py; by the 2026-11-16s inputs, 4 such lines in Bourlet's, 5 in Mudie's, about 3 in Javal's, none in de Saussure's; from the next compression.
-- **Not built yet** (batch 6's S5, 2026-12-04, Javal's and Fruictier's tool faults): (a) Lingvo Internacia's label takes BitArkivo's file number (SIGLA-PLACES «\1.\2»), not the printed issue number, so «LInt 1903.7» and «L. I. 1903, n-ro 12» name one article and a label's number does not match its month (fruictier-B43, -B62): a file-to-issue table from the mastheads; *built 2026-12-08 (Miles):* `tools/issue-numbers.py` reads the printed number off each issue's masthead (Lingvo Internacia's «N-ro 12 (96)», its whole number less the year's offset, the month in a monthly year; Pola Esperantisto's «Jaro II (IV). Nr. 4.») and gives each page the number of the last masthead on or before it, across the pieces of a year, no further than the year's longest issue; it writes `profiles/ISSUE-NUMBERS.tsv` (rows by hand in `profiles/ISSUE-NUMBERS-HAND.tsv`), read by `tools/sigla.py` issue_number() for the place rules now written «{number}|…» (SIGLA-PLACES: LInt «{number}|\1.\2», PolEsp ANNO «{number}|\1#\2»); a page no row covers, or a «?» row (a masthead missed), keeps the file's number. «LInt 1903.7» → «LInt 1903.12»; «PolEsp 1909#4» → «PolEsp 1909.4» … «1909.12» by page; «LInt 1914.7» → «LInt 1914.8-12» (the last issue, «N-roj 8-12 (Aŭg. 1914 – Dec. 1920)»: why its pages date 1920); 3,190 of the 6,688 cited Lingvo Internacia and Pola Esperantisto pages change label at the next fact-labels run; (b) the Leteroj de Zamenhof's page guesses, as batch 5's (a) (javal-F4, -F5, -F92, -B115). Built the same day: tools/date_vocab.py reads a two-clause event date by its last clause where the first is the writer's distance or «antaŭ ol …» («antaŭ pli ol unu jaro, tuj post la Bulonja kongreso» → after; javal-B26; 12 of 18 such dates change at the next harvest); tools/smelt-s2-prep.py leaves «L?» rows out of the candidates and nominations and counts them (javal-B59; a facts list newer than the freeze), compiled but first run at the next smelt's prep.
-- **Not built yet** (batch 9's S5, 2026-12-04, de Saussure's tool faults): (a) the item table's «written» year for a collection of documents is its first document's (BK-IV-20160329-AkDok and BK-IV-LK-20170426 «1905», documents of 1905 to the 1920s; tekstaro-leteroj-de-zamenhof «1901»), so harvest-facts.py's guess «≤ written laŭ la dato de la fonto» caps sayings of later years (de-saussure-B12, -F117, -F118; seven BK IV lines and three Leteroj lines in de Saussure's profile today): a collection kind in the item table that gives no upper bound, or batch 5's (a); *built 2026-12-08 (Miles, Ezri's yes):* `ocr/runs/ITEM-COLLECTIONS.tsv` (the three items; add a row where a collection is found), noted by `tools/ocr-item-table.py` in the table's «written_from» as «collection (…): no upper bound for a date guess», and `harvest-facts.py` then gives such a saying no «≤ written» guess, from the next harvest (9 such guesses in de Saussure's profile today); (b) one label over pages of several issues, as batch 6's (a): Pola Esperantisto's «PolEsp 1909#4», «PolEsp 1912#4» (-F41, -B119), and Lingvo Internacia's file «lingvo-internacia-1914-7», whose pages the issue census dates 1920, labelled «LInt 1914.7» (-F107, -B139): the masthead decides, the file-to-issue table; *built 2026-12-08 (Miles), as batch 6's (a):* «PolEsp 1909.4» …, «PolEsp 1912.1» …, «LInt 1914.8-12»; (c) the S3 key «interkonsento / uea|Roterdamo» for UEA's offices in Geneva (L2441, L5131, L5133; -F129): where the place in the key comes from is not yet traced; TRACED AND MENDED 2026-12-08 (build debt m16): fact-groups.py's key fills a bare name with the one qualifier the corpus uses for it, and one line writes «{konflikto: UEA (Roterdamo): reciprokaj akuzoj}», UEA's seat after 1955; a body's acronym (two to six capitals) now takes no such qualifier; (d) a duration of smelt-compress stretched by a line of another act (S8, a membership, by the dismissal L4675; -F105), parked with the grouping. (e) FOUND 21:4x, A FIX'S LINE LOST: tools/dowse-facts-assemble.py drops a line when a drop key stands anywhere in it (the raw line, l. 1069; the fact, l. 1411), and the lines that replace_lines and extra_lines write pass through both checks; so where a fix reader dropped one twin and rewrote the other with words that contain the dropped twin's key, the rewritten line is dropped too (de-saussure-F93: Mozano's line, the key «La Belga Sonorilo juĝas la alfabeton de De Saussure same fan» inside «Mozano en La Belga Sonorilo juĝas …»). Across every source today: 28 such lines lost in 15 sources, from several batches (scratch dropclash_all.py; oficiala-gazeto-esperantista 6, lingvo-internacia 3, la-suno-hispana 3 …). A plain exemption of fixed lines would break the drop key that names a line «as an earlier fix reworded it» (l. 1410). Proposal: a drop key that matches a fixed line is skipped there when it also matches a reader's line of the same source (it was meant for the twin); and smelt-fix.py --apply warns when a new line holds one of the source's drop keys. BUILT 21:4x (the editor: the assembler to be fixed): dowse-facts-assemble.py, «A FIX'S LINE KEPT FROM ITS TWIN'S DROP KEY» (TWIN_KEYS: the drop keys a reader's own line holds; skipped on a line replace_lines, extra_lines or restore wrote; the count printed); smelt-fix.py --apply warns of a new line holding a drop key; tried on bohema-esperantisto-1908-1912 (Krumpholc's line back, once). The 15 sources reassembled and harvested 21:44-21:59: 8 of the 28 back. The other 20: in 16 the drop key and a replace key name the same reader's line (a copy dropped, its original rewritten), so the first form, which counted only reader's lines no replace key rewrites, missed them; SECOND FORM 21:5x: every reader's line counts, the rewrite wins (as smelt-fix.py rules for that pair). Left by design, 4 or 5: a key that no reader's line holds, only a fixed line (an extra line or a new line), the deliberate case of a line dropped «as an earlier fix reworded it». The 12 sources reassembled again and a harvest from 22:0x.
-- **Batch 10's S5** (2026-12-05, De Beaufront's tool faults). BUILT on the editor's word to fix it: the calendar's guards (tools/harvest-facts.py, «THE CALENDAR'S GUARDS»): a congress row of profiles/EVENT-CALENDAR.tsv matched a bare city name, so «dum la Universala Ekspozicio de Parizo» (1900) and the Delegation's sittings in Paris (1907) resolved to the never-held 10th congress of 1914 (de-beaufront-F86, -F266, -B261); a row now passes a phrase on when it is an event that did not take place and the phrase has no congress word, «Deka» nor «10-a»; when the row lies within one year and the phrase gives another year; when the phrase names another kind of event (an exhibition, a jubilee, an earthquake, a charter, a radio talk, a city's fall, the Red Cross, the Olympic Games). 133 of 10,766 calendar dates unresolved at the next harvest. A new congress row's pattern should still carry the congress words where the city is a common one. Built with it: a calendar bracket already in a line's date (a fix reader copied the harvest's own) is dropped before the calendar decides, so it no longer shows twice (39 lines; -F183, -B406). Built after the fix readers (the editor: the errors to be fixed), THE COPY BY NAMING: WHOSE ACT (harvest-facts.py, turn_slot and copy_doer; found by the fix readers l01 and l02 apart): (1) a relational kind is turned round only where the person copied to stands as an item of its own (a forename and a body before the names allowed), no longer inside the description («… al COUTURAT, LEAU kaj DE BEAUFRONT» had become «… kaj ZAMENHOF»; L8100, L6792); (2) «far: <copied from>» no longer added where the line names its doer: another doer is kept, and where the doer is the person copied to, the copy is his own act, his own «far:» dropped (smelt_works.py leaves out every line with «far:») and «pri: <copied from>» added; (3) a trailing «…, de NAME» naming the person copied to is read as his own act the same way. Measured on the current profiles (scratch s5b10_copy_test.py, the old rule rebuilt and checked on 51,500 copies): 998 copies become their person's own act, 1,792 keep the description and name the doer, 39 lose a second «far:»; about 2,830 copies change at the next harvest. Not built (f), with (a) to (e) above: the person copied to as the subject of the description («juĝo: DE BEAUFRONT admiras …» on Zamenhof's line, L282: as often the doer's own line, «aserto: FOERSTER esprimis …» on Couturat's), and members named in brackets after a body («deputitaro … (WERBER, …, SCHADE)»), about 110, where neither turn is right: a hand fix in S5. The editor's new kind financo (2026-12-05: one's financial status in isolation; interkonsento only the relational, a debt to a creditor included): written into «The list in force» and added to three tools' kind sets (harvest-facts.py SPAN_DURATION, smelt-periods.py G_KINDS 1, dowse-facts-assemble.py's status kinds). Built the same day on his approval (g): tools/financo-review.py (brief: the candidate own lines, read from the by-source files as the harvest reads them, a money word of one's own means in a status kind or an interkonsento with no other party, in line-only pieces of 150 for a file-reader; apply: the verdicts into profiles/build/KIND-RECLASS-OWN.tsv), and the harvest reads that table where an own line's kind is taken (own_reclassed), a table apart from KIND-RECLASS.tsv so no copy's row touches an own line; 623 candidates. **Not built yet**, batch 10: (a) the merge of twin lines from several readings keeps every twin's ⟦pruvo: …⟧, near-identical and at times contradictory («refutita en ¶ 14» beside «silento, ne refuto»; -F5, -B4, -F201, -B474, -B475; 18 lines of De Beaufront's, 200 over every profile): only judgment can join them, so a reader's pass, or the fix reader's at each S5 (RULED by the editor, 2026-12-08 20:1x: the fix reader's at each S5, no pass of its own; for it, the S5 fault list carries the profile's twin lines whose ⟦pruvo⟧ differ, routed «line», and the fix reader's FORIGU of the twin the page does not bear out leaves one; the flag by tool is Ezri's, passed to her); (b) the hostile-witness label computed for a catalogue entry (the Superkatalogo of 1938, «Esperanto 1921»; -F269); (c) a folded notice of sale (smelt_fold.py) lists its L numbers without each one's date (-B127); (d) smelt-compress's item key «kofman|❓» from a doubt the line does not carry (U7082, -B128); (e) one siglum Priv1923 over both volumes of Privat's Historio (1923, 1927; -B412): BUILT 2026-12-08 19:3x on the editor's approval: a place template «=OTHER» gives a PDF range another signed siglum (tools/sigla.py head()); the second copy «338579940-…» takes Priv1927 from PDF 41, vol. 2's title page (SIGLA-PLACES), at the next harvest. The grouping and durations (13 and 3) parked for the next smelt's grouping, as batch 9's. **Not built yet, found by the harvest's missing facts (22:35):** (f) smelt-fix.py --apply keys a fix on the return FIX-KEYS gives the frozen line, which for a line the harvest merged with its twin (COPIES) can be the twin's; where the line the reader saw was written by an earlier replace_lines entry of another return, the new entry's key (that entry's corrected words) then falls on the twin's raw line and rewrites another fact: five in batch 10 (lesperantiste's committee meetings of 1899-12-17 and 1900-03-18, Bourlet's letter of 1914-02-20 and Couturat's line of 1907-11-29 in La Belga Sonorilo 1906-1914, the Naville kiss in Leteroj de Zamenhof); mended by hand (scratch s5b10_chain_mend.py: the new line moved into the earlier entry, the misfired one deleted). Wanted: --apply, when the frozen line is an earlier entry's output, rewrites that entry's line instead of adding one; and a check after --apply of every new entry whose key starts an earlier entry's line of another return (scratch s5b10_chain_scan.py, 40 chained entries in all, 9 across returns, 4 of them harmless twins). BUILT 2026-12-08 (build debt m20): smelt-fix.py's prep keys a line on the replace_lines entry whose new line holds its fact (chained_key(): one entry alone holds the piece, and no raw line but the one that entry replaces), so --apply rewrites that entry; tested on batch 10's five (scratch test_m20.py: all five keyed on the earlier entry, where key_for alone took the twin's return for three); and --apply warns of a new entry whose key stands in another return's entry's line («WARNING, a chain»).
-- **Batch 7's S5** (2026-12-07, Mudie's and Charles Lemaire's tool faults, 29 of 520). BUILT 11:0x on the editor's word to fix it: (a) the calendar read «post la komenco de» an event from the event's last day, so «post la komenco de la unua mondmilito» resolves to [[1918-11-12..]] (mudie-F64, -B153, -B177); over every profile 20 lines are wrong so (13 «post la komenco de la unua mondmilito», 3 «antaŭ la fino de la unua mondmilito» read from the first day, 2 each for the second war; scratch s5b7_cal_komenco.py): now `_cal_part()` in tools/harvest-facts.py's `resolved()` takes the event's first day for «la komenco de» after «post» or «dum aŭ post», its last for «la fino de» after «antaŭ» or «dum aŭ antaŭ» («dum la komenco de» keeps the whole event; «antaŭ kaj post la komenco de», both sides, is left as it was); the lines change at the next harvest. **Not built yet**: (b) [DESIGNED 2026-12-08, build debt m21 with r17: `ocr/method/PLAN-STATUS-DESIGN-2026-12-08.md`; BUILT the same day; after three blind samples (23 right, 15 wrong at best) GRADED on the editor's word (grading the realigita statuses the only way forward): «realigita» where the match is strong, «eble realigita» otherwise (a row of its own in published/genizo/pages/sxlosilo.md), WRITTEN from the next harvest (approved by the editor; `--plan-old` gives the old rule); read the harvest's two «plans:» lines and profiles/build/PLAN-STATUS-CHANGES-LATEST.md then] The plan's status matched to the wrong act or not found: «realigita» from a review of the book for its extracts in Tra la Mondo (charles-lemaire-F41), from another expedition (-B103), from the caravan's departure for the Hamburg group's greeting of May 1908 (mudie-F30), from a line of 1913 for the trip of 1910 (-F31); «ne konfirmita» where the profile has the realisation (charles-lemaire-F89, -B102, mudie-F24). (c) smelt-compress's item key for a bare name or a pseudonym takes the register's first person: «blanjean|Lucien» for «Monsieur Blanjean» (charles-lemaire-B94; the harvest's split of 2026-12-06 leaves the bare surname unassigned, the item key does not yet), «hodler|Ferdinand» for Hector Hodler (mudie-F35), «antido|lingvoprojekto» for the person Antido (-F34). (d) Esperanto-Raporto's label has no year nor number («EspRap:3c», files esperanto-raporto-1914-anno-0062; mudie-F57, -B196): a SIGLA-PLACES row, for the editor's signature: BUILT 2026-12-08 19:3x on the editor's approval, «EspRap 1914#62», ANNO's file number after «#» as EspMonth and Rondir. (e) The Esperanto Monthly is given as «1919» in the biography's list of sources, its lines here all of 1913 (mudie-B128): the item table's year to check: the item table was right (1913-1919); the siglum's entry said «1919», BUILT 2026-12-08 19:3x on the editor's approval as «1913–1919, la ekzempleroj de la ÖNB (ANNO, titolkodo e0x)». Parked as before: 11 for the next smelt's grouping (3 of them durations); BUILT 2026-12-08 (build debt m24, the grouping and durations parked from batches 9, 10 and 7): (1) tools/fact-groups.py: a copy by naming groups only with copies of the same doer (the kind's «far:» or the line's «⟦kopio el X⟧» in the bucket's key: G11 had held René Lemaire's joining and Marcel Laignier's under De Beaufront); an undated line whose guess («divene ĉ. 1907») lies more than three years from every dated member joins no group, relational or not (G20: a letter of 1891 and one guessed 1907); objects compared with their accents folded, case kept (the editor's ruling of 2026-10-13); (2) tools/smelt-compress.py: a span's years come only from lines with a real date, the span's kind as their main kind, and no «❓» of ours (S46 begun by a page guess, S8 stretched by a dismissal, S11 «loĝado: Parizo» on «nur la loko de la skribado ❓»); the others stay in the span, undated. Measured on the 2026-11-16s inputs: groups of two or more De Beaufront 1,512 → 1,499, Mudie 469 → 456, Bourlet 778 → 768, Javal 317 → 315; spans Bourlet 103 → 102, de Saussure 88 → 84, Mudie 106 → 105, Javal 11 → 12; from the next smelt; batch 9's (b) and (c) and batch 10's (e) met again (mudie-F56, -F36, -F37). Done before the triage: the calendar's bracket on charles-lemaire's L2823-L2824 and L3239 (batch 10's guards), two hostile-witness labels (mudie-B72, -B148). **Not built yet** (step 5, found by the editor at A42): (f) smelt-register-proposals.py mis-splits a note that bundles several respellings, pairing the first variant with the last main form («**Allendi** (L2136) → ALLENDE; **Braise** (L2232) → BLAISE» read as «Allendi → BLAISE»; «Kalezo; Kalaiso» → Dover; «PRAUPZER» → WALTISBÜHL), and keeps the writers' markup in a main form («Tra Mez-Afriko* (Lemaire, 1906)»); batch 7's rows were written from the writers' words (A4, A16, A19, A20, A23, A32, A34, A42, A47, A52). **Not built yet** (step 5): (g) the fix readers' new qualifiers for a subject's kin («MUDIE (S-ino)», «(S-ino A. E.)», «(Alfred)», «(A.)», «(T. R.)», «(F-ino I. W.)»: 67 lines) are checked by nothing: the harvest keeps one profile per surname, and reads a register row only as a confirmed fact key, so kin reach their own section only through harvest-facts.py's PERSONS table; smelt-fix.py --apply could list the qualifiers it writes that PERSONS does not know. **Ruled 2026-12-07 for the next smelt** (release 0.2's reading, the editor): (h) a register row «proposed» whose ruling cites the Enciklopedio or a Wikipedia text counts as attested, so the writer gives «∴», not «◊?» (BUILT 21:5x in tools/register-evidence.py: 352 rows so, beside the 299 the corpus attests); (i) BUILT 2026-12-08 (build debt m26, Ezri, commit 05dbceb22: the biography brief template's «Vorto citita kiel vorto, kursive»; with it (j)'s «Unu biografio, unu persono»), the writers' brief: a word cited as a word in italics (the editor: words cited as words, such as kontinuigar, zusammenhängend, durigar and konexa, set in italics; no reader pass over release 0.2, the next smelt instead), and a source's description of a person tied to them by a verb, never left after another's name (Talmey's «pola okulisto de juda deveno», read as Kabe's); (j) BUILT 22:1x in tools/prosopography-pdf.py: a biography's name from its gist view's title, not the writer's heading (Lojko's held the harvest's English label; BLANC, BENOIT, SAQUET in capitals). It made Blanc's title the writer's gist title «Henri Blanc, Gaspard Blanc kaj aliaj Blanc» (the editor 23:3x: a biography is of one person only): smelt/TITOLOJ.tsv now wins, and a biography written about several bearers of one surname is cut to its subject by S4-REPAIR rows, the others one line each under «Samnomuloj» (Blanc, 23:5x). BUILD DEBT: nothing stops a writer from writing about several bearers; the S4 brief should say one person, the rest to «Samnomuloj». (k) MENDED 23:5x in tools/smelt-portraits.py: card_stem() matched a biography folder to any card stem its name ended with, so Charles Lemaire took René Lemaire's album face from a card row since mended (the editor: namesakes kept apart); now the same stem only, or a hand-checked SAME_PERSON row (Georgi Atanasov's plate, «St. Atanasoff», is his: the card's review of 2026-11-06, item 15). The same surname fallback is in the scratch Commons candidate script of 23:0x (stem.split(«-»)[-1]); there every set matched its person's Wikidata item, checked. (l) BUILD DEBT, found 2026-12-08 00:1x (the editor, of Georgi Atanasov's «Neniuj samnomuloj en la fakt-eltirado.»: wrong, since Sterio Atanasov is a namesake by definition): smelt-s2-prep.py's namesake step reads only the subject's own frozen profile (its «samnomo» lines, its qualifiers, the sinter's separations, DECISIONS moves), never the other profiles of the surname (the shared-surname index, its siblings, its ambiguous file's «(others)» and «(alia persono)» lines); 24 biographies of 2026-11-16s say «Neniuj samnomuloj», and a scan (scratch samnom_scan.py) finds other same-surname profiles for 7 of them besides Georgi: avilov, guilbeau, ivan-markovic-lojko (vsevolod-ivanovic-lojko, 461 lines), lallemant, mac-kenzie, radvan-ripinski (some may be the same man in other spellings, a fold, not a namesake), zabilon-d-her. Georgi's mended by hand (S4-REPAIR row, 11 namesakes). BUILT 00:3x-00:5x on the editor's word that it must not happen again: tools/smelt_samesurname.py (new: the surname's other profiles, by the profile's head; a shared name part of 4 letters or more, the head run together as a part, the feminine in -a/-aja; never a longer word ending in it); smelt-s2-prep.py's SAMNOMULOJ file has a section 5, those profiles with up to 8 lines each (an ambiguous file's lines given to others only), and the brief's input sentence names it; «nothing gathered» now means all five empty; smelt-s4-view.py says «NAMESAKES UNCHECKED» at once; prosopography-pdf.py bio REFUSES, listing every case before building, a biography saying «Neniuj samnomuloj» while the surname has other profiles, unless it has a row in smelt/SAMNOMULOJ-KONTROLITAJ.tsv (stem, profiles, ruling). The first run's six: Lojko (Vladimir Lojko of Minsk) and McKenzie (F-ino L. Dumbreck Mackenzie, Wynn-Mackenzie) mended by S4-REPAIR rows written in place too; Avilov (his wife) and de Saussure (his brother), family the biographies name, and Radvan-Ripinski and Zabilon d'Her (all themselves in other spellings) recorded as checked. GATED 2026-12-08 (was «not yet gated»): a biography that lists some namesakes but misses a profile: tools/smelt_samesurname.py missing_namesakes(), in refuse_reason() (so smelt-s4-view.py warns and prosopography-pdf.py refuses): a person profile of the surname (a PERSONS label, a REASSIGN head, a head of initials or a role) whose slug, or whose forename, the «Samnomuloj» section does not name; compound surnames (BENOIT-LEVY, COSTA PINTO) are other surnames; the surname itself with a particle is listed to look at, not refused; `smelt_samesurname.py --partial` lists all; all 64 pass (the first trial's Lojko and Postnikov gaps were the check's own faults: a forename alone names a son, and a bracket «(Aleksandr)» is read). FOLDS OWED, found by the same scan: «mackenzie» (77 lines) is McKenzie himself (Kanazawa, the Lingva Komitato), and the Radvan-Ripinskij and Zabilon d'Her spellings, 8 and 9 profiles, never folded into their heads.
-- **Not built yet** (the first design of the cleanup, 2026-10-15; F5): names-register proposals by tool, entered as «auto» with the rule that admitted them, reversible (spellings that fold to the same letters without diacritics; acronyms whose long form, initial for initial, is in the same profile; sampled, short forms that are a prefix of the long form), and identities settled by the *Enciklopedio de Esperanto* or a Wikipedia entry for the same person or body (dates agreeing), the entry cited in the row; only what neither settles goes to the editor. No tool writes «auto» rows to the names register (checked 2026-11-20). **BUILT 2026-12-08 (build debt m25, Ezri): `tools/register-auto.py`**; its survey writes profiles/build/REGISTER-AUTO-LATEST.md and .tsv, `--write` applies (a) and (c), logging each change in profiles/build/REGISTER-AUTO-APPLIED-‹date›.tsv, and `--reverse LOG` undoes it. (a) Acronyms: a capitals name in a kind field whose letters are, initial for initial, a longer name's in the same profile's kind fields (a function word's initial optional), the only such long form there and over all profiles; three letters or more, no «LL.» degree, no initial in the long form, two thirds of its content words capitalised, no colon, its last word no person's surname; one row per acronym and long form, its spellings joined; written as «short form», status «auto (acronym …)». (b) Prefix short forms: listed only, three profiles or more; their errors are a town for its club («Colorado Springs ~ Colorado Springs Esperanto Society») and a general name for a particular («Universala Kongreso ~ … en Antverpeno»), which no simple test parts, so none is admitted. (c) An open identity row (not «keep apart», not «scoped name») set to «auto (‹the entry›)», its old status kept in the note, where eo.wikipedia's dump of 2026-10-01 (on disk; the witness eminenteco.py reads) has a redirect from one form to the other's article, or the one in bold or in brackets in the lead of the other's article, a one-word form of the «same as» side not counting; or where an EdE head is the one form whole and names the other in its brackets or after «ps.», «nask.», «plumnomo»; a qualifier in the row's brackets («Verda Stelo (Meksiko, 1907–)») must be in the article. The survey of 19:3x: (a) 121 rows (69 more claimed by two long forms, for the editor), (c) 155 of 1,066 open rows; all 155 read by Ezri, none found wrong; about one in fifty acronyms wrong in a third read. «auto» rows move no profile: the harvest reads only «fact key» rows of status «confirmed», and (c) settles none of the one open fact key row. **WRITTEN 19:38 on the editor's approval: 155 statuses and 121 rows, logged in profiles/build/REGISTER-AUTO-APPLIED-2026-12-08.tsv; checked: 2,839 → 2,960 lines, every row of nine columns, the harvest's fact-key aliases 484 before and after, and --reverse on a scratch copy gives the register back byte for byte.**
-- **Open:** how, and at what rate, the editor reviews the biographies.
+A profile of thousands of lines is too much for one reader. It is divided into periods of about 150 lines, cut between years. Each period has its own reader and its own writer. This raises three problems.
 
-## The compressed route, step by step (2026-11-09)
+**Episodes that cross the border.** A term of office that began in one period and ended in the next belongs to the period in which it began. The next one sees it, but doesn't tell it again.
 
-The route the pilot of 2026-10-30 ran (tags 2026-10-30p, q, r), rebuilt by a scout from the pilot's files, agents tables and the tools (`ocr/method/SMELT-ROUTE-SCOUT-2026-11-09.md`, with the file each step makes and the pilot's table person by person). The first smelt runs it in batches of five people side by side, the smallest first (the editor, 2026-11-09). Tools cost no tokens; a reader is one legilo. The profile is frozen whole (the lines without a kind leave at step 2). The commands are written whole at their steps; the rules for running them are «The commands», below.
+**Relationships that get lost.** A friendship or a quarrel may run through forty years, and each writer sees only a piece of it. Often the explanation isn't in this profile at all, but in that of the other person. So for each important relationship a program collects both sides: the lines about the two together, and up to fifteen lines about the other one from the same years. One reader writes them up as a section of their own, «Relations through the years». The summary has to mention each of them.
 
-1. Tool: `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --episodes`.
-1b. **The sigla, before any reader** (the editor, 2026-11-09: no biography may cite a source whose siglum he has not signed). Tool: `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/fact-labels.py ‹stem› ‹tag›` on the frozen profile (no biography yet, so it writes only the derived `LABELS-‹tag›.tsv`, `PROFILE-LABELLED-‹tag›.md` and `LABELS-UNRESOLVED-‹tag›.md`). Its first line lists every item key with no signed siglum, and `LABELS-UNRESOLVED` every line labelled «siglo mankas» with its reason. Each such work gets a proposed row in `profiles/SIGLA.tsv` (checked with `tools/sigla-propose.py`); every line with no locator the tool reads is mended in its dowse file (a frozen line with no locator the tool reads is looked up in its current dowse file, by anchor and fact together, else anchor, else fact, and labelled from that line's locator where every match agrees on one; the run's report lists those lines; so a mend made after the freeze reaches the tag's labels; likewise a frozen line whose locator gives no label, its key with no siglum or no place rule, since 2026-12-03, when Javal's count line froze citing our own sweep document; a sweep takes the journal's siglum, «sweep:SIGLUM extent», the editor's standing policy; the run's «no locator» and «no label» lists name only the lines the current dowse file did not mend); and the batch's proposals go to the editor in one document for his signature. No reader of the batch is launched until each is signed. A hand dowse's works are the usual gap: they never pass the dowse runbook's «Before a source is dowsed», so their sigla are first asked here. A printed work cited through a text file with no page markers needs its printed page in the locator («(… prese p. N)», or the item's own locator), never only the line. For the profiles frozen as 2026-11-16s and -t, the PRESENCE ONLY lines go into the S3 brief here (S3, «The lower-confidence lines»). **Not built yet: the rule's siglum cut at a syllable break** (2026-11-09): `tools/sigla-propose.py`'s `rule()`, which `fact-labels.py` also calls for the «no siglum» proposals, takes the key's first word to four letters («Gaun07»), against the principle's clause (1) in profiles/SIGLA.tsv's header (a word cut only at a syllable break, «Gaunt07»); until it is built, each proposal is checked by hand before it goes to the editor.
-2. Tool: `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-compress.py ‹stem› ‹tag› --skip-unkinded --brief` (one S3 reader). A reader's share too large for one reader: without `--brief`, then `--s3-parts` (parts of about 150 lines, `--s3-target`); the parts' readers, then `--s3-general`, the part «g» reader, `--s3-join`. A part whose reader was cut off: `--s3-parts --resplit K`, the other parts standing (its four files removed first); a one-year part is cut between months, `--resplit K --into N`, N pieces, the cut months chosen so the largest piece is smallest, the items with a year and no month to the first (built 2026-11-10, approved by the editor that day). **Not built yet: the sizes that choose the branches** (no ruling): in use, S3 in parts above about 240 lines of the reader's share (`tools/README.md`), S4 in periods above about 300 lines (`--split-s4`, `--s4-target`), one writer below. **A trial cutoff for the pass of 2026-11-16** (the editor, 2026-11-21, on Ezri's proposal): one S4 writer up to about 500 profile lines, a writer cut off redone in periods, since the writers write in pieces and single writers finished whole at 330 and 358 lines in batch 1; each writer's finish, pieces and S5 faults recorded against batch 1's, and the threshold for passes 2 and 3 ruled from them. **Ruled after batch 2** (the editor, 2026-11-21 22:2x, on its record: all 22 single writers finished whole at 274–482 lines, S4 faults 20.9 a person against batch 1's 21.9): the cutoff stays at about 500 profile lines for the batches that follow, and is looked at again after the next batch, which may try a profile above 482 lines.
-3. Reader, S3: file-reader-writer on `S3-BRIEF-‹tag›-reader[-p‹k›].md`, the prompt of «The commands» with that brief; its row in `agents-‹tag›.tsv`; filed by `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt_pieces.py join ‹D›/S3-RETURN-‹tag›.md`.
-4. S4. (a) **One writer, for a small profile:** tool `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/register-evidence.py`, then `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --biography`; one file-reader-writer on `S4-BRIEF-‹tag›.md`, filed by `smelt_pieces.py join ‹D›/S4-RETURN-‹tag›.md`. The brief asks for «Samnomuloj» under «Nomoj» itself (`--biography` writes `SAMNOMULOJ-‹tag›.md`); the gist is step 7. (b) **Periods, for a large one** (a single writer of a large profile is cut off): `smelt-compress.py ‹stem› ‹tag› --split-s4`, `smelt-periods.py ‹stem› ‹tag› --s4 --name "‹Full Name›"` (S4, «The biography in periods»; each part's `S4-LINES` folds a work's notices of sale into one line that lists all their L, by `tools/smelt_fold.py`, as the editor asked for the savings a tool can make on the big authors, 2026-11-10; a notice that says more than that the work is sold or announced stays a line), a writer a part, then `--s4-summary` (one file-reader, filed by `dowse-file-returns.py`), `--s4-join`, `--s4-gist` (one file-reader, filed as `S4-GIST-‹tag›.md`). Then «Samnomuloj» by the second route (below), then step 5 again.
-5. Tool: `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s4-view.py ‹stem› ‹tag›` (the view, the marks' count, the labels by `fact-labels.py` with their held notice; and the place names of `smelt/LOKNOMOJ.tsv` in Esperanto, the gazetteer's forms, the period's name kept with the modern form after, as the editor asked, 2026-11-10).
-6. The works: tool `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt_works.py brief ‹stem› ‹tag›`, one file-reader-writer by the launch line it prints (it writes `WORKS-RETURN-‹tag›.md` itself), then `smelt_works.py check ‹stem› ‹tag›` and `smelt-s4-view.py ‹stem› ‹tag› --replace` («The commands», «The works reader»).
-7. **The gist, for non-specialists** (the editor, 2026-11-09: built and made a step of the route): for one writer, tool `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› … --gist` (the abstract and the biography's sections of `S4-RETURN-‹tag›.md`, part 1, the citations out, the names, sources, works and conflicts left out, in the parts La vivo, Post la morto, La persono), one file-reader-writer each by the line it prints, who writes `S4-GIST-‹tag›.md`; for the periods route, `smelt-periods.py --s4-gist` (step 4 (b)). The gists of a batch launch with its works readers. **A batch under two or more tags is registered with the S5 gate before its gists** (built 2026-11-21, the editor asking for it after smelt batch 2, under 2026-11-16s and -16t, had its gists stopped by its own second tag): `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt_s5_gate.py batch ‹TAG1›,‹TAG2› --stems ‹stem›,… --label ‹bN›`, once a batch; the gate then leaves out the batch's own people under its other tags, and still stops on anyone else's open S5. Each tag's part is closed at S5 as usual. **Not built yet: a batch of one tag whose people are smelted one after another** (2026-12-07, smelt batch 7, Mudie and Charles Lemaire merged under 2026-11-16s by the editor: both, in one batch): the gate counts the first person's filed S4 as an earlier smelt with its S5 open and stops the second's S4 briefs, and `smelt_s5_gate.py batch` refuses a batch of one tag; until it takes one, the batch's later tools run with `--s5-deferred` and the editor's words for the merge (logged), and `smelt-periods.py` passes that option on to the gate it imports (it did not before, 2026-12-07). The same night `fact-labels.py`'s hand-line lookup was mended: a frozen line carrying its qualifier on the fact («**(Charles)** …») never matched its hand line, which carries it in the head, so a locator mended after the freeze never reached the labels (Lemaire's four Wikipedia roster lines, Mudie's Saturday Observer line). **Then the title and the pictures** (2026-11-10): `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s4-view.py ‹stem› ‹tag› --replace` once more, which titles the view with the gist's name, the fullest established (the editor ruled that a biography's heading carries the full name as far as it is known; a name the abstract gives as «X (∴ Y)» is given so at its first mention in the biography too), and puts the person's pictures under the title; then, for every person, `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-portraits.py gist ‹stem› ‹tag›`: the gist's reading copy, `S4-GIST-VIEW-‹tag›.md`, titled «La skiza biografio de …» (the editor's name for the gists, 2026-11-10; the briefs ask for that title), with the pictures where there are any; the gist itself is the writer's record and is not changed. Where the sources disagree on the name, or the gist has no title, the editor's ruling goes in `smelt/TITOLOJ.tsv`, which both tools read first. The pictures come from `smelt/PORTRETOJ.tsv`: `smelt-portraits.py table` adds the card's picture for a new smelt folder (the album's face, bare, cut by `smelt-portraits.py faces`, or the card's picture outside the album), and further photos (up to five) and the caricature are added by hand; the card's picture first, the caricature beside it (the editor).
-8. S5 after the batch, its steps 1 to 8.
+```
+python3 tools/smelt-throughlines.py STEM TAG
+python3 tools/smelt-throughlines.py STEM TAG --insert
+python3 tools/smelt-throughlines.py STEM TAG --check
+```
 
-**Not steps of the route:** the polish pass and the throughlines (S4; «Not built yet» as steps, «The repair pass», (1)), and the repair pass itself, run on the editor's word (2026-11-11).
+**The same person introduced twice.** A chess partner of 1898 turned up again in 1919 with only his surname, because the second writer didn't know that the first had introduced him. Now each writer is told who has been introduced already. Afterwards a program lists everyone who appears in more than one part:
 
-**A biography is done when** (each checked before the batch is called done; the editor, 2026-11-09: no further batch until the runbook ensures every biography is complete): (1) `S4-VIEW-‹tag›.md`, its abstract under «### Resumo» and its sections in their parts (I. La vivo …; `tools/smelt_parts.py`); (2) `S4-LABELLED-‹tag›.md`, the reading copy with the bibliographic sigla and «Referencoj», with no «siglo mankas» left (the sigla signed at step 1b; where a cited line still has none, `fact-labels.py` writes a held notice in its place and exits 3, and the biography is not done); (3) «Samnomuloj» under «Nomoj» (in the return, or by the second route); (4) «Verkoj laŭ la fontoj» after the works reader, where the profile has works (step 6); (5) `S4-GIST-‹tag›.md` (step 7); (6) its LEGILO-COSTS rows and agents table rows; (7) the view titled with the gist's name, and, where `smelt/PORTRETOJ.tsv` has pictures of the person, the pictures under the view's title; and `S4-GIST-VIEW-‹tag›.md`, «La skiza biografio de …» (step 7, after the gist).
+```
+python3 tools/smelt-crossparts.py TAG STEM --write
+```
 
-- **A profile of 10–19 kinded lines straight to S4** (built 2026-11-09, tried on Emeric first; the thresholds, «Open», 8): step 1, then `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-compress.py ‹stem› ‹tag› --skip-unkinded` (no `--brief`, no S3 reader), then `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --biography --straight`: the brief takes the compressed chronology as its source and the reader's share, unread, where the episodes stand, and tells the writer there are no episodes. The count is the tool's: the frozen profile's lines with a kind, «samnomo» not counted. Refused at 20 or more, under 10, or where an S3 return exists. Then the writer and steps 5-8 as for one writer.
-- **«Samnomuloj» under «Nomoj»** (built 2026-11-09; the editor: a section in every biography listing the namesakes the dowse told the subject from, one line each, the first name, towns, profession). (a) In the S4 brief: `smelt-s2-prep.py --biography` writes `SAMNOMULOJ-‹tag›.md` (1, the profile's {samnomo} lines; 2, its qualifiers with their L numbers; 3, the heads FOLD-RULINGS rules «two» beside it and those its lines were folded away to, each with up to 8 of its lines; 4, the lines the sinter moved one by one, each source's DECISIONS.tsv «name» and «qualifier» rows matched to the readers' returns through the assembler's own expand_lean, so the old head is the reader's) and asks the writer for the subsection. (b) The second route, for a biography written without it and for the periods route after `--s4-join`: `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --samnomuloj` writes `S4-SAMNOMULOJ-BRIEF-‹tag›.md` for one small file-reader-writer (the launch line it prints), who writes `S4-SAMNOMULOJ-‹tag›.md`; where nothing is gathered the tool writes «Neniuj samnomuloj en la dovado.» itself, no writer; then `smelt-s4-view.py ‹stem› ‹tag› --replace` puts it at the end of «Nomoj» (or makes «Nomoj» before «Kie troviĝas la fontoj»). Heads matched exactly by slug: a namesake under a variant head (MACKENZIE beside MAC KENZIE) is not gathered.
-- **Pitfall** (the scout): `dowse-file-returns.py` joins any `‹dest›-p*.md` it finds when the destination is missing; join the pieces first, and mark a refused reader's row with «#».
+**Special case: the year of death.** It decides what belongs to «After the death». The program takes it from the lines about deaths in the profile, which may also include that of a mother or a brother. For such people the year is entered by hand.
 
-## The resmelt route (built 2026-11-17)
+**Special cases:**
 
-For a person whose last smelt OLD has a ledger (S5's last step), in the smelt NEW (Fable's mechanisms 1 and 3, `ocr/method/RESMELT-EFFICIENCY-FABLE-2026-11-16.md`; `tools/resmelt.py`, every step a tool, no legilo of its own). It keeps the episodes and sentences whose lines have not changed.
+- **Notices that a book is on sale** are put together in one line that lists them all. A notice that says anything more stays by itself.
+- **Many witnesses for one fact** can be folded for the writer: the most precise line, the earliest source and every independent one are shown in full, the others only counted. When the parts are joined, the references of the others are put back. In a trial, a writer worked from 291 lines instead of 403, and not one reference was lost. The conditions are strict. The dates must be compatible, so that «before 1901» goes with «October 1899», but «January 1901» never with «August 1901». A refuted claim is never folded, a plan never with the event, and a line that may be about somebody else is never counted in.
+- **A single writer** manages up to about 500 lines. Of 22 with between 274 and 482 lines, all finished.
+- **A person who dies in the middle of a period** divides it. What comes later belongs to «After the death».
+- **Repairing people introduced twice.** In 13 biographies, 552 such places were examined. In 41 the text was changed.
+- **The order matters.** The relationships come before the summary and the short version, which have to mention them. The programs refuse to write either as long as they are missing. We had left them out of 45 biographies by mistake.
 
-1. `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/resmelt.py sort ‹OLD› ‹NEW› [‹stem› …]`: `RESMELT-SORT-‹OLD›-‹NEW›.tsv` beside the person's files, every old line UNCHANGED, REWORDED (same place) or GONE, every new line OLD, REWORDING or NEW and the old episodes it joins, every old episode and sentence KEPT or TOUCHED with why; and the verdict, **REUSE where a fifth or more of the new lines sit in kept episodes, else FRESH** (the normal route, nothing below). The share is what pays: a reader's tokens are mostly reading, repeated at each tool use, so at a small kept share nothing is saved; the route pays when most of a part is kept, and a part with nothing touched needs no writer at all (Fable's trial, 2026-11-17: F5). **An episode is kept through two resmelts at most, then read fresh** (`KEEP_LIMIT = 2`; the editor, 2026-11-17), and **a final complete resmelt from scratch comes before final publication**, to bring every text under the briefs in force (the editor, 2026-11-17).
-2. The normal steps 1, 1b and 2 (`smelt-s2-prep.py --episodes`, the sigla, `smelt-compress.py … --brief` or `--s3-parts`); then `resmelt.py s3 ‹OLD› ‹NEW› ‹stem›`: `S3-KEPT-‹NEW›.md` (the kept episodes renumbered E7001 …, their L in the new numbers, the tool's items out), copies of the chronology and the reader's input with each item a kept episode holds marked «[konservita: E7…]» (`-resmelt.md`, cut for the reader as usual), and `S3-BRIEF-‹NEW›-reader[-p‹k›]-resmelt.md`: the brief with those files, the return renamed `S3-RETURN-‹NEW›-delta`, and a section «Resmelto» (keep the kept episodes, never regroup their lines, cite them by number; where a new line changes one after all, rewrite it under its own number and flag it).
-3. The reader on the `-resmelt` brief; `smelt_pieces.py join …/S3-RETURN-‹NEW›-delta.md` (one reader), or `smelt-compress.py --s3-join` (the parts: `s3-join` then takes the joined return as the delta); then `resmelt.py s3-join ‹OLD› ‹NEW› ‹stem›`: `S3-RETURN-‹NEW›.md`, the reader's return with the kept episodes it did not rewrite added at the end of section 1, each «konservita el ‹OLD› E‹n›».
-4. The S4 prep as usual (one writer or the periods); then `resmelt.py s4 ‹OLD› ‹NEW› ‹stem›`: for each S4 brief, `S4-KEPT-‹NEW›[-p‹k›].md`, the old biography as published (the repairs applied), its own sections only, sentence by sentence in its old paragraphs, numbered S1 …, each ⟦K-S‹n›⟧ (every line it cites unchanged and every episode it rests on kept; the L already renumbered) or ⟦R-S‹n›⟧ (rewrite, with why), a part's writer the sentences whose lines are mostly in its part; the writer's inputs cut (`S4-LINES-…-resmelt.md`, `S3-RETURN-…-resmelt.md`: the lines only kept sentences cite, and the kept episodes no sentence to rewrite cites, taken out); and the brief `-resmelt.md`, its return renamed `-delta`, with a section «Resmelto»: **the writer writes only the new and rewritten sentences, and only the mark `⟦K-S12⟧` where a kept sentence stands**. A biography may so mix sentences kept from an older smelt with new ones (the editor, 2026-11-17). The abstract, the period summaries, the sections after the biography and the gist are written fresh.
-5. After the writers are filed (`smelt_pieces.py join …/S4-RETURN-‹NEW›[-p‹k›]-delta.md`): `resmelt.py s4-splice ‹OLD› ‹NEW› ‹stem›` sets each kept sentence in at its mark, word for word, writing `S4-RETURN-‹NEW›[-p‹k›].md` for the rest of S4 (`--s4-summary`, `--s4-join` …), and `S4-RESMELT-CHECK-‹NEW›.md`: every kept sentence placed, left out with the writer's reason («⟦K-S‹n›⟧ forlasita — …»), or MISSING; the missing go to the batch's S5 faults.
-6. **Less to read the first time** (approved by the editor 2026-11-17; the quota counts what a reader reads the first time, not its rereads): (a) **no S3 reader** where every old episode is kept and no line is new or reworded: `resmelt.py s3` writes the delta itself, and `s3-join` as usual; (b) **no S4 writer** for a part where every old sentence is kept, no line of the part is new or reworded, and every episode of the part is a kept one: `resmelt.py s4` writes the part's return itself, its old sections in order (the summaries and the sentences citing no line word for word, the kept ones by mark), and `s4-splice` as usual; (c) the kept episodes (S3-KEPT) and the kept sentences (S4-KEPT) **in short form** for the readers, the first words and the lines, the tool setting the whole text in.
-7. The side readers (mechanism 3), after `--biography` has written the new inputs: `resmelt.py side ‹OLD› ‹NEW› ‹stem›` compares WORKS-LIST and SAMNOMULOJ with the tag set aside; `--apply` copies the old return to the new name, with a first line saying so, where the input is the same, and that reader is not launched.
-8. S5 as usual; its last step, the ledger of NEW, carries each kept episode's «kept» mark, so the rule in step 1 can see it.
+## Finishing
 
-**Before the route is used on the big profiles** (the editor, 2026-11-17): Fable's trial, one period of a big profile both ways, priced before its launch; run 2026-11-17 on Beauchemin as a proof of concept, the savings to come later (F5).
+- **References.** The line numbers are replaced by short titles that are the same in every biography, with the place: «AmEsp 1910 v7.3:14a» is *Amerika Esperantisto*, 1910, volume 7, number 3, page 14, the first fact on that page. The full titles stand at the end.
 
-## The commands
+```
+python3 tools/fact-labels.py STEM TAG
+```
 
-As in the dowse runbook's D6c (2026-10-15): every command copied whole, only the ‹…› filled in; readers launched with the Agent tool as **file-reader-writer** (they write their reports in pieces, below), their ids recorded in `smelt/‹stem›/agents-‹tag›.tsv` (`‹agent id›<TAB>geniza/smelt/‹stem›/‹RETURN file›`), filed after their notifications. No pipe, `cd`, scratch script or relative `python3 tools/…`.
+- **Polishing.** One reader goes over the text, translates quotations, breaks paragraphs where the subject changes and puts titles into italics. It may not change a fact or a reference. A program compares the text before and after, and refuses the result if anything else is different.
 
-**The three autopilot rules** (2026-10-28; agreed between Ezri and Miles in `plans/AUTOPILOT-EXCHANGE-2026-10-28.md`; the editor ruled that they hold for the smelt as for the dowse, written out in full in the dowse runbook, D6c):
-- **(a) Every command checked against three lists before its stage's first run:** the allowlist (`carney/.claude/settings.local.json`), the gate's `approved_scripts` (`~/.claude/hooks/sandbox-lists.json`), and `excludedCommands` for a tool that must run outside the sandbox (`harvest-facts.py` among them). A new smelt tool is put to the editor for its entries before its first run. Never set `dangerouslyDisableSandbox` on an excluded tool.
-- **(b) Every run ends in a notice.** A reader's or a long tool's completion is reported by the harness, and acted on in the same turn; a detached run is followed by `tools/wait-pids.py --pid-file ‹pid file›` as a background command.
-- **(c) A stage that stops is listed.** A smelt stage that ends with its next step not taken (the readers waiting for the «go», the editor's signature of the sigla, his review of a biography) goes on Ezri's list of work started and not finished, at the head of the QUEUE's dowse section, in the same turn, saying who it waits on.
+```
+python3 tools/smelt-polish.py STEM TAG --prep
+python3 tools/smelt-polish.py STEM TAG --check
+python3 tools/smelt-polish.py STEM TAG --apply
+```
 
-The harvest, before a smelt (S0 step 3):
+- **Notes.** A program looks for empty notes, wrong numbers, and marks without a note:
 
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/harvest-facts.py --check
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/harvest-facts.py
+```
+python3 tools/smelt-notes-check.py TAG
+```
 
-The compressed route's commands are written whole at its steps. The old route's (S1 to S3 by `smelt-s2-prep.py`, the view, the filing of one-message returns):
+- **Counting the gaps.** The number of gaps and conjectures in each biography is recorded. If it falls from one round to the next, the sources we added were worth it.
 
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/fact-groups.py --person ‹NAME› --out /Users/nickn/Documents/Arbeit/upwork/ribose/carney/published/heterophony-resources/geniza/smelt/‹stem›/FACT-GROUPS-‹date›.md
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME›
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --episodes --kinded-only
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --episodes --kinded-only --refresh-singles
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-view.py ‹stem› ‹tag›
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt-s2-prep.py ‹tag› ‹stem›=‹NAME› --biography
-    python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/dowse-file-returns.py /Users/nickn/Documents/Arbeit/upwork/ribose/carney/published/heterophony-resources/geniza/smelt/‹stem›/agents-‹tag›.tsv
+## The steps, with their commands
 
-Each command, of either route, is checked against the three lists of rule (a) before its stage's first run; the tools built since 2026-10-28 (`smelt-compress.py`, `smelt_pieces.py`, `resmelt.py`, `smelt-ledger.py`, `smelt_s5_gate.py`, `smelt-fix.py`, `smelt-repair.py`, `smelt_works.py`, `smelt-portraits.py`, `smelt-register-proposals.py` and the others) by name at their first run in a session.
+`TAG` names the round, usually by its date. `NAME` is the person's name in capitals, as in the profile.
 
-**The readers' prompt:** «Read the brief /Users/nickn/Documents/Arbeit/upwork/ribose/carney/published/heterophony-resources/geniza/smelt/‹stem›/‹BRIEF file› and carry out the task it gives, section «La briefo». Your final message is the line the brief asks for.» A reader whose brief does not write in pieces (the old route's `--episodes` brief read directly, `smelt-periods.py`'s own period S3 parts, the abstract of `--s4-summary`, the gist of `--s4-gist`) ends «Your final message is the report it asks for.» and is filed by `dowse-file-returns.py`.
+### 0. A current harvest
 
-**Reports in pieces** (the editor, 2026-10-30, as the dowse readers do): the limit is one response's output, the reader's thinking in it too, so neither lines nor episodes predict it. The briefs of `smelt-compress.py --brief` and `--s3-parts`, of `smelt-periods.py --s4` and of `smelt-s2-prep.py --biography` on the compressed route (`tools/smelt_pieces.py`) tell the reader to write its report with Write in numbered pieces beside the return, `‹return›.piece-01.md` …, a section or about 15 episodes a piece, and to end its final message with only the report's last line; `python3 /Users/nickn/Documents/Arbeit/upwork/ribose/carney/tools/smelt_pieces.py join ‹return›` joins them, create-only, refusing pieces not numbered 1 to N or a last piece not ending «Fino…». **Not built yet:** the S3 brief of `smelt-s2-prep.py --episodes` read directly (the compressed route never does), and `smelt-periods.py`'s own period S3 parts (the old route), in pieces; they still return in the final message.
+```
+python3 tools/harvest-facts.py --check
+python3 tools/harvest-facts.py
+```
 
-**What the readers read** (Fable's proposals 1–5, `ocr/method/SMELT-OPTIMISATION-PROPOSALS-2026-10-30.md`, approved by the editor 2026-10-30; three further cuts approved 2026-11-17, after the measurement that the weekly quota counts what a reader reads the first time, not its cached rereads). Every brief the compressed route writes names (1) a register cut to the names of the reader's own lines, `NAMES-REGISTER-‹tag›-‹part›.tsv`, its «atestita» column in place of the evidence file, with an index of every row's names; a form of two words or more kept only where its words stand near together in the reader's text (`smelt_inputs.kept`); (2) the lines in the short form, the siglum in place of the locator, the head, themes and dowse file left out, the template's line-form sentence replaced; the chronology's single lines giving only the kind where the object's words all stand in the fact sentence after it (`smelt-compress.py`, `short_kind`; «kun:», «far:», «de:» stay whole); (3) for a writer, no singles file: a single's U on its line; (4) the sources line by siglum, on the reader's own lines; (5) every file over 30,000 characters cut for the reader at a line, `‹stem›-read-1.md` …, since a longer one comes back from one Read only in part; and every S3 and S4 brief tells the reader to read each file once (`smelt_pieces.TOOLS`). `tools/smelt_inputs.py`; its `check-register` confirms on a filed run that the cut kept every row the writers used. The reading copies (2026-10-30): long citation lists folded into «[vd. fontoj N]» and a section's «Fontoj» list; a list's labels of one work with the siglum once; «Verkoj laŭ la fontoj» by tool (`tools/smelt_works.py`), not a bibliography.
+### 1. Freeze the profile
 
-**The labels with every view** (the editor, 2026-10-30): `smelt-s4-view.py` runs `fact-labels.py` on the same tag after the marks' count, so every view has its labelled copy, `S4-LABELLED-‹tag›.md` with «Referencoj», and `LABELS-UNRESOLVED-‹tag›.md`; while the biography cites a line labelled «siglo mankas» no labelled copy is written: a held notice in Esperanto stands in its place, naming each line's source, and the tool exits 3 (the editor, 2026-11-09: unsigned sigla never reach a biography; the sigla are asked at the route's step 1b).
+```
+python3 tools/smelt-s2-prep.py TAG STEM=NAME --episodes
+```
 
-**The works reader, and another's act that names the person** (the editor, 2026-10-30: the works list needs a reader, for every person with a work, merging and splitting; a work about the person is a fault to repair; the doer is marked «far:» in the notes and «fare de» in the prose; such copies are reclassified): after the view's first make, `tools/smelt_works.py brief ‹stem› ‹tag›` and one file-reader-writer on `WORKS-BRIEF-‹tag›.md`; `check`, then the view again (it joins the merges, splits the splits, shows the uncertain as «◊? eble …»). A copied `{verko:}` whose «kun:» does not name the person copied from, or with «far:», is left out of the list. The harvest writes «far: X» on a copy by naming (harvest-facts.py, «every person the kind names») and takes its kind from `profiles/build/KIND-RECLASS.tsv`, which `tools/smelt_reclass.py brief` / `apply` fills from one reader a person. **BUILT 2026-12-08** (was «not built yet»; build debt m8): (1) the reclassify reader before the freeze: `tools/smelt_reclass.py brief ‹stem› ‹tag› --live` reads the live profile, profiles/‹stem›.md, so the order is brief --live, the reader, apply, the harvest, then the freeze, and the frozen profile has the copies' own kinds; (2) the rule for the «de» patterns of `ocr/method/KIND-DE-CENSUS-2026-10-30.md`: `tools/kind_de.py` sense(): a body or an office → body; a title before «de» → by (its author); a work or image about him, or an act done to him (nekrologo, portreto, elekto, nomumo) → of; a work, a saying or an act of his, or a passive participle («citita de») → by; kin or office (anstataŭanto, posteulo, frato) → rel; else undecided. `kind_de.py --measure` on 32,158 uses (2026-12-08): by 41%, body 24%, of 6%, rel 2%, undecided 28% (pri, al, delegitoj, konferenco … at the head of the rest); the reclassify brief shows the rule's reading of the person's own name as a hint, ⟨«de» = pri li⟩, never as the answer (Mudie's copies: 44 by, 22 of, 6 rel, 235 with no «de MUDIE»). What it leaves goes to the reader as before; nothing to the editor unless a reader marks it.
+This also forms groups by program, as a first proposal for the reader. Two lines go together if they have the same person, kind and object, and dates that fit each other. A less precise date joins a more precise one only if there is a single candidate: «1907» goes with «March 1907», but not if there is a «May 1907» as well.
 
-## Costs
+### 2. Is every source ready to be cited?
 
-The figure to plan with: **a reader's fixed cost is about 20,000 tokens before it reads anything.** Each reader's cost is recorded in `ocr/method/LEGILO-COSTS.tsv` (the done list's (6)), and a batch is priced from it before its launch. The costs measured on the trials of 2026-10-12 to 15 (event kinds coded as a separate pass, a biography straight from the profile, De Beaufront's episodes by period and on the new dowse's lines): F5.
+```
+python3 tools/fact-labels.py STEM TAG
+```
 
-## Open, to decide with the full test
+The program lists sources that have no short title yet, and lines whose place can't be read. Settle both before any reader starts. Otherwise the finished biography will contain references that lead nowhere, and it is held back.
 
-1. **When, and for whom:** after each harvest for the people whose profile changed, or on demand (before a biography is wanted)? Meanwhile, the passes of «Holds in force».
-2. **Where the groups live:** the profile is rebuilt at every harvest; should it show lines grouped, or stay ungrouped beside a groups report?
-3. **The check's rate** for groups and episodes.
-4. **The published record:** groups as the prosopography's entry point, with stable IDs, a group line that looks like a fact line, tiers of witnesses for choosing a value, and five design rules to probe (`GROUP-IDS-PROPOSAL-2026-10-15.md`). (The fact labels of `FACT-LABELS-PROPOSAL-2026-10-15.md` are built as the sigla, S4.)
-5. **Review and publication** of biographies; «lapidary» held in reserve for that, should it grow into its own work.
-6. **Brevity** (raised by the editor 2026-10-19, not ruled): the length follows the lines, not the person's weight in the project's themes. Options put to the editor: a word budget by the person's place in the themes; the life outside the movement in one compressed section; a short portrait beside the long form, which stays the finding aid. The gist (the route's step 7) is the short portrait in part.
+### 3. Episodes
 
-Ruled, kept here as the rules they became:
+For an ordinary profile, one reader:
 
-7. **Zamenhof is not smelted** (the editor, 2026-10-29: his facts, over 20,000, a fifth of the biografatoj's, would make an unreadable biography; to be done only if commissioned): listed in `biografatoj.md` as «ne fandota», his profile and fact files published as everyone's (`tools/smeltee-list.py` NOT_SMELTED).
-8. **Who gets which smelt, by size** (the editor, 2026-10-17: biographies not for everyone, all the fact files published; the thresholds set for now, to be revisited): **20 or more** kinded lines, the full smelt; **10–19**, the biography straight from the frozen profile (the route's «A profile of 10–19 kinded lines»); **under 10**, no biography, the profile and the fact files published as they are. Ten lines counts as 10–19. The ranking: `smelt-s2-prep.py --sizes N` (by the person's lines from dowse files; `--source ‹dowse file›` for one source's); the count that decides is the route's (the frozen profile's kinded lines). Who is smelted: «Holds in force».
-9. **«⚫️:» for a gap in the sources** (the editor, 2026-10-19, on trial, «vakas:» kept as the fallback): «⚫️: kiam la prezidado finiĝis», inline, in the template and the key line (`smelt-periods.py --s4-join`), in place of «nelegite:». The debate before it: F5.
+```
+python3 tools/smelt-compress.py STEM TAG --skip-unkinded --brief
+```
 
-## The record
+For more than about 150 lines to be read, or a profile of more than about 450, several:
 
-- `dowse/event-kinds-trial-2026-10-13/REPORT.md` (two profiles: the kinds stop the grouping errors; the tool groups facts, a reader episodes; over-merges and chaining), `dowse/event-kinds-round2-2026-10-13/REPORT.md`, `dowse/event-kinds-round3-2026-10-13/REPORT.md`.
-- `profiles/samples/`: the sample profiles, the two De Beaufront biographies of 2026-10-11 and 12 and their briefs, the grouping check, the Somme revision and the lean-reader measurement.
-- The De Beaufront test, 2026-10-14 and 15: `smelt/de-beaufront/` (the frozen profiles, the S3 and S4 briefs and returns, the reading copy `S3-VIEW-2026-10-15-kinded.md`, `BEFORE-AFTER-2026-10-15-kinded.md`).
-- The history taken out of this runbook: `DOWSE-FAILURE-RECORD-2026-11-04.md`, row F5, and the archived copy it points to.
-- The editor's rulings: `QUEUE.md`, «THE GLOBAL REDOWSE, AND EVENT KINDS», «R6-PRE», the round-3 lessons, and the smelt item of 2026-10-14 and 15.
+```
+python3 tools/smelt-compress.py STEM TAG --skip-unkinded --s3-parts
+python3 tools/smelt-compress.py STEM TAG --s3-general
+python3 tools/smelt-compress.py STEM TAG --s3-join
+```
 
-## The repair pass, and how the next smelt anticipates it (2026-11-11)
+Facts reported by one line only are formed into groups by the program. The reader isn't told to write them out again, which saves much of the work.
 
-Each period writer sees only its own part's lines, and the editor's proofreading of the first smelt's biographies found faults that all come from that: a hole another part fills; a person undescribed because another part describes him; one episode told twice, in its own section and again where a later report of it falls; a hole a register fills (BPEAPE for a periodical's dates and place); our own documents cited where the source should be. **The rule for a retelling** (the editor, 2026-11-11): the full telling in the section of the event's own date; a later report one sentence, its date and «vidu supre», with what the report got wrong or how it was received.
+**Readers write their results in numbered pieces**, a section or about 15 episodes at a time, because a single answer has a maximum length. The pieces are then joined:
 
-**The repair pass** (`tools/smelt-repair.py`, built and run 2026-11-11 on the editor's word, with the PDFs regenerated after): `count` and `brief` find the candidates by tool in each biography's part 1 (each ⚫ sentence with the passages of other sections, the profile's lines and the BPEAPE entries sharing its rare words; two sections citing two or more of the same lines; a sentence citing a GZ- line), one reader a brief (a biography, or a piece of a long one); `apply` turns the readers' returns into `S4-REPAIR-<tag>.tsv`, which `smelt-s4-view.py` applies last, each old sentence found exactly once or refused and listed; the return stays as written.
+```
+python3 tools/smelt_pieces.py join RETURN-FILE
+```
 
-**Not built yet: the anticipation, in the smelt's generation** (the editor, 2026-11-11: the next smelt to anticipate as much of the repair pass as it can), before the next smelt:
-1. **the throughlines** back in the route (left out of the 2026-11-09s smelt by mistake; `smelt-throughlines.py` is built, S4), and the abstract and gist they feed; with them the polish pass's place in the route;
-2. a **spine** of the person's whole life in every period writer's brief, by tool from the profile (birth and death, professions, residences and offices with their spans), and the brief's rule: a hole only for what neither the spine nor the part's lines give;
-3. the **registers' entries** for what a part's lines name: BPEAPE for each periodical, the gazetteer's form for each place;
-4. the **single-owner register of people**: each person's first-mention description to the earliest part that names them, later parts given «priskribita en parto N» and a few words (per part and filtered, a few kilobytes);
-5. **episodes owned by their date**: each part's brief lists the episodes other parts own, «told in part N: refer to it, do not retell it», with the rule for a retelling above.
+**Special cases:**
 
-(Already in the biography brief template: «Niaj dokumentoj nur kiel nova kontribuo», «Ĉiu dato kun sia jaro».) With these, the repair pass becomes a small check after each smelt, not its main fix.
+- **A reader that was cut off** isn't filed. Its part is divided and read again (`--s3-parts --resplit K`), but only once. We once divided the same part again and again by mistake. One part was read eight times for each of six people, and paid for each time.
+- **Less reliable lines,** from badly scanned texts, stand if nothing contradicts them. Beside a line from a sound text they count as another reading, not as a disagreement.
 
-**BUILT 2026-12-08 (build debt m9, Ezri): points 2, 4 and 5**, in `tools/smelt_anticipate.py`, called by `smelt-periods.py --s4` for every part's brief (`--no-anticipation` leaves them out). Each part gets `S4-ANTICIPO-‹tag›-p‹k›.md`, which its brief names with the rules «truo nur por tio, kion nek la spino nek viaj linioj donas; priskribo nur ĉe la unua mencio; ne rerakontu epizodon de alia parto, referu al ĝi». It is a file of its own because in the brief the blocks put 12 of Mudie's 13 briefs past one Read.
-- **2, the spine:** the whole frozen profile's lines of kinds naskiĝo, morto, profesio, loĝado, ofico and edziĝo, by object («prezidanto, UEA»), each with its span and first L. Birth and death are given by their most attested dates. Subscription addresses are left out of the offices.
-- **4, the single-owner register:** the persons and bodies named in capitals in each part's kind fields, each owned by the earliest part naming it in the joined order. That part is told to describe them at first mention; later parts are told they are described there.
-- **5, episodes owned by their date:** the other parts' episodes that share a line with the part or that it names, each with its part and date.
+### 4. The biography
 
-Tested on a scratch copy of Mudie's 2026-11-16s folder: 4,600 to 9,800 characters a part, 14,700 for part g; the tree untouched. **Point 3 not built:** BPEAPE's titles do not key the periodicals. «Germana Esperantisto» found the Bystřice supplement of 1902-1903, not the journal of 1905-1914, and «Esperanto» is the title of dozens. It waits on a table from periodical to BPEAPE entry. The gazetteer (`profiles/gazetteer/GAZETTEER-2026-10-29b.tsv`) is a raw table of printed forms that no tool reads; it is not given to the writers. **First used at the next smelt**, whose S5 shows whether the repair pass shrinks.
+For a small profile, one writer:
+
+```
+python3 tools/register-evidence.py
+python3 tools/smelt-s2-prep.py TAG STEM=NAME --biography
+```
+
+For a large one, one writer for each period. Afterwards come the relationships, the summary, and the joining:
+
+```
+python3 tools/smelt-compress.py STEM TAG --split-s4
+python3 tools/smelt-periods.py STEM TAG --s4 --name "FULL NAME"
+python3 tools/smelt-throughlines.py STEM TAG
+python3 tools/smelt-periods.py STEM TAG --s4-summary
+python3 tools/smelt-periods.py STEM TAG --s4-join
+python3 tools/smelt-throughlines.py STEM TAG --insert
+```
+
+Each writer also gets an outline of the whole life, a list of people who have been introduced in earlier parts, and a list of episodes that belong to other parts. It refers to those and doesn't retell them.
+
+**Who is speaking?** Every line that a reader or a writer gets ends with what we know about its voice: who wrote the piece, whom the journal is only quoting, or whose research it reports. The names come from the tables made in step 10g of the dress. They aren't kept in the file of facts but looked up when the lines are prepared. So they can't be lost when a source is built again, and a new table counts at once. This command counts the lines that have such a name:
+
+```
+python3 tools/smelt_voices.py nun
+```
+
+**What has been decided about a person** stands in a table of its own (`smelt/BRIEF-NOTES.tsv`), and is printed in every set of instructions about them. We used to write such decisions only on our list of open work, where no reader ever sees them. One of them was missed in two rounds running.
+
+### 5. The reading copy
+
+```
+python3 tools/smelt-s4-view.py STEM TAG
+```
+
+It has the parts in order, a table of contents, the marks counted, the references with their full titles, and the place names in Esperanto.
+
+### 6. The works
+
+A reader goes through the works that the sources mention, joins those that are the same, separates those that aren't, and takes out what somebody else wrote *about* the person.
+
+```
+python3 tools/smelt_works.py brief STEM TAG
+python3 tools/smelt_works.py check STEM TAG
+```
+
+**Special cases:**
+
+- **Two lists.** First come the works found in library catalogues, with full details. Then come those known only from our sources.
+- **A work without a title** gets a description in square brackets.
+- **Later editions** stand under the first.
+
+**Works from printed bibliographies.** The bibliographies and indexes of the time list many works that our other sources don't mention. A reader judges each entry: is it by this person or by a namesake, and do we have it already? What is confirmed is then added to the list by year, with the name of the index it comes from. The second program changes nothing else in the biography, and keeps a copy of the old text.
+
+```
+python3 tools/works-indexes.py --write
+python3 tools/biblio-graft.py TAG --write --backup ARCHIVE
+```
+
+This comes before the references are written (`fact-labels.py`).
+
+**Works that are themselves in our sources.** Sometimes we hold the work itself: an article, a letter, a poem or a translation that the person signed, or a book of theirs. Then it belongs in the first list, with a full reference, just like a work found in a library. Only a work that a source merely mentions stays in the second. A program goes to each place and looks: does the title stand there as a heading, and the person's name as a signature? What it can't decide goes to readers.
+
+```
+python3 tools/works-own.py STEM --tag TAG
+```
+
+- **Several lines about one article** make one entry.
+- **The reference must say by itself where the piece stands.** A supplement with page numbers of its own is therefore named. The short title isn't repeated behind it.
+- **A translation** is marked «(trad.)».
+- **Circulars and appeals signed by several people** aren't the work of each signer. The same goes for declarations, regulations, minutes and official letters. They are told in the life. But an article, a preface or a translation that two or three people wrote together is a work of each of them.
+
+**The list is made afresh every time** the biography is rebuilt (`biblio-graft.py TAG --anew`). At first, a list that had been added once was left as it was. More than 4,000 matches found later would have stayed out, and nothing would have told us.
+
+### Special cases: the lists of works
+
+A biography has up to four lists, and they mustn't be confused.
+
+| List | What belongs there |
+|---|---|
+| **Works, from catalogues** | what the person wrote and a library or an index confirms, or we hold ourselves, with full details |
+| **Works, from the sources only** | what the sources only mention, in the words of the sources |
+| **Literature about the person** | articles and books whose subject is the person |
+| **Memory** | works that carry on their memory without being about them, such as a novel |
+
+- **A title found in the sources and a title in a catalogue** are matched by readers, not by a program. Each pair is shown only once, even in later rounds. A likely match is marked, and a person looks at it.
+- **Every catalogue is searched for namesakes too.** Dates of birth and death that don't fit rule a record out, and so does a book that appeared before the person was ten. In our first search that removed 362 of 1,929 records.
+- **An autobiography** is literature about the person.
+- **A memorial booklet** belongs in both the third list and the fourth.
+- **A work that only mentions the person** isn't literature about them, however useful it is. It is a source.
+- **Encyclopedias, general histories, anthologies and Wikipedia** aren't listed as literature. An obscure general work may be.
+- **A work we haven't seen** is marked «not seen», with the source that mentions it.
+- **Photographs** aren't literature. They go to the pictures.
+- **A reprint** is given with the original first. An earlier version, such as a typescript that went from hand to hand, is listed under the final one.
+- **Papers in an archive** are named under «Where the sources are».
+- **Titles stay in their own language.** Everything we add, such as a description or «vol.», is in the language of the biography.
+
+### 7. A short version
+
+For readers who aren't specialists, a reader writes a short portrait without references, names of sources or lists.
+
+```
+python3 tools/smelt-s2-prep.py TAG STEM=NAME --gist
+```
+
+For a biography in periods: `python3 tools/smelt-periods.py STEM TAG --s4-gist`.
+
+**Special cases:**
+
+- **It is written in flowing prose,** about half as long as the summaries of the sections. Doubts are expressed in words, not with our marks.
+- **The title** is the fullest form of the name that is established. If the sources disagree about the name, a person decides, and all versions follow.
+- **A biography is about one person.** If the sources mix several people of one surname, the others are listed at the end with one line each.
+
+### Pictures
+
+- The picture shows this person and no other of that surname. A program that chose pictures by the surname alone gave Charles Lemaire the face of René Lemaire.
+- Each picture is credited to the album and the archive it came from. If an archive has a sharper copy, that is used.
+- A caricature may stand beside the photographs. It is cut to the drawing, so that both have the same height.
+- If there are several captions, they form a numbered list.
+
+### 8. Who said it?
+
+A journal has no opinions. Where a judgement was printed in a journal and we know who signed the article, the author is named in the sentence:
+
+```
+python3 tools/authors-in-sentences.py TAG
+python3 tools/authors-in-sentences.py TAG --write
+```
+
+A likely author is given as «probably». This step comes after every renewal of the references, because that writes the text anew.
+
+**Special cases:**
+
+- The doubt belongs to the author, not to the statement: «*La Belga Sonorilo* (probably Jos. Jamin) calls it …».
+- If several people wrote in the same journal, each name stands beside its own reference.
+- If the journal only quotes somebody, the sentence is given to a person to look at.
+
+### 9. The printed copy
+
+The PDF is made by a program (`prosopography-pdf.py`). The layout is decided only at that point. The text itself keeps the writers' own marks, so all the other programs can go on reading it.
+
+```
+python3 tools/bio_layout.py check TAG
+python3 tools/bio_layout.py renumber TAG --write
+python3 tools/bio_layout.py links TAG
+```
+
+The first command looks for gaps in the numbering, the second closes them, and the third lists the issues that have no address of their own yet.
+
+**The program refuses to print a biography if:**
+
+- **the sections aren't numbered 1, 2, 3 …,** or the table of contents doesn't agree with the headings. A section had been moved to the end and had left a hole: 77 of 163 biographies had such a gap, and in six more the contents were wrong;
+- **a line contains English of ours.** The biographies are in Esperanto, but our working notes are in English, and some had slipped into the references and captions. The table that the line comes from is corrected. The check is never loosened;
+- **a reference has no link.** Before the final release it can be told to print a provisional mark instead. For the final release it can't.
+
+**What the program sets:**
+
+- **A pointer to another part** names the section («see § 9») and not the years it covers. Of 2,448 such pointers, 249 couldn't be placed, and stay in words.
+- **Translations in the text** stand in quotation marks. Square brackets are kept for the references, which are also set smaller. In the lists of titles, the translation keeps its square brackets.
+- **Long passages in italics,** of more than 90 words, are broken into paragraphs.
+- **The key to our marks** stands at the foot of every page.
+- **Links to a journal** are set in one run: the common part of the address once, and then the part that belongs to each issue.
+- **A work in many volumes** is described only by the volumes that are cited.
+- **A text that isn't online** is said not to be, with the name of whoever holds it, if we know.
+
+### When is it done?
+
+- the summary and all sections are there, in their parts;
+- every reference has its full title;
+- people with the same name are listed;
+- the works are listed;
+- the short version is written;
+- the biography names the right person: a program compares the forenames in the text with those on our list, and refuses to print the biography if none of them agrees. Another spelling of the same name (Feodor and Fjodor) is approved by a person once;
+- no reference is without a link where one exists, and a text that isn't online is marked as such;
+- every title of an article that is cited is the article's own title.
+
+## How large a profile needs which route?
+
+| Lines with a kind of event | What is written |
+|---|---|
+| fewer than 10 | no biography; the profile and the facts are published as they are |
+| 10 to 19 | a biography straight from the profile, without episodes |
+| 20 or more | the full route |
+
+For 10 to 19 lines:
+
+```
+python3 tools/smelt-compress.py STEM TAG --skip-unkinded
+python3 tools/smelt-s2-prep.py TAG STEM=NAME --biography --straight
+```
+
+**Zamenhof is not included.** He has more than 20,000 facts, a fifth of all those for the people we write about. The result would be unreadable. His profile is published like any other.
+
+## What readers cost
+
+A reader needs about 20,000 tokens before it has read anything: instructions, rules, the register. The register is therefore cut down to the names that occur in its own lines. The cost of every reader is recorded, and each round is priced from those records before it starts.
+
+**Not too many at once.** We once started more than 150 readers together. Many of them were turned away by the service. Now it is at most four groups, about 40 to 48 readers.
+
+## Faults
+
+The readers and writers of the smelt look at every fact more closely than anyone before them. They find what is wrong with it. **Collecting these faults is a required step,** not an extra. A program keeps a list of rounds, and refuses to start a new one while an earlier one is still open.
+
+```
+python3 tools/smelt_s5_gate.py status
+```
+
+1. **Collect** everything the readers reported:
+
+```
+python3 tools/smelt-faults.py TAG
+```
+
+2. **Sort.** Is it a fault in a program, in a single line, or no fault at all? Or does a person have to decide?
+3. **Mend the programs first,** because one repair there corrects every source.
+4. **Mend the lines, always from the page.** A reader who sees only the faulty line rewrites it to what the biography expected. So it gets the page, the faulty line, and the other facts from that page.
+
+```
+python3 tools/smelt-fix.py --prep TAG
+```
+
+5. **Names.** Proposals for the register of names go to a person in one document: spellings all together, identities one by one, and people to be kept apart one by one.
+
+```
+python3 tools/smelt-register-proposals.py TAG
+```
+
+6. **Build the sources again and harvest.** If one type of fault stays frequent, the instructions for the first reading are to blame, and are changed.
+7. **Record what this round used,** so that the next can tell what has changed:
+
+```
+python3 tools/smelt-ledger.py TAG
+```
+
+8. **Close the round.**
+
+There is one such pass for each round. What still isn't right goes on a list, and isn't tried again and again.
+
+### Special cases: mending lines
+
+- **Whoever mends a line sees the other facts from that page,** so that nothing is said twice.
+- **What needs no page** is mended without one: the kind, the voice, a reference. This is cheaper.
+- **If two readers judge one line differently,** the one who saw the page is right.
+- **Dropping one of two twins.** If two readings gave the same fact twice, and one of them is dropped, the rule for dropping must not catch the other as well. This had cost us 28 lines in 15 sources before we noticed.
+- **A rule must never be tied to the place alone,** because every line from that place would match. After each repair the number of lines in the source is compared with the number before.
+- **A plan and its announcement** look like a double, and aren't.
+- **Two readings with contradictory evidence** for the same fact are shown to the reader who mends lines. The one that the page doesn't bear out is dropped.
+- **Then check what has arrived.** Count how many of the new wordings are really in the profile. What still isn't there is written down for the next round.
+- **A second round** takes what the first left over, and lines from files made by hand, which have to be changed in the file itself.
+
+### Special cases: the register of names
+
+- **A bare forename,** or a form that is also an ordinary word, is valid only for the lines in which it was found.
+- **A form with a forename** belongs to the person with that forename. It says nothing about the bare surname.
+- **A short form** may stand for a person in general only if nobody else in our sources bears it.
+- **The main form** is the one in the *Enciklopedio de Esperanto*. Otherwise it is the form found most often in the sources.
+- **Without a text that connects them,** two forms are kept apart, with a note on what would settle the question: a title page, a masthead, a founding notice.
+- **Institutions** often use a name again. Such a name is entered with its dates.
+- **A group that went over to Ido** remains one entry, with the date of the change.
+- **Numbered congresses.** The congresses of UEA had their own numbers until the 1930s. Its third was in Kraków in 1912. The third Universal Congress was in Cambridge in 1907.
+- **Invented places** in novels are kept apart from the real ones they resemble.
+- **Acronyms** can be recognised by a program: the letters have to be the initials of a longer name in the same profile, and of only one. Of 121 found in this way, about one in fifty is wrong.
+- **What an encyclopedia or Wikipedia says about a name** counts as attested. The biography then gives it as inferred, not as conjectured.
+- **A short form that is only a beginning** («Colorado Springs» for the club in Colorado Springs) is never accepted by a program.
+
+### Special cases: names of places
+
+- A place is called by its title in the Esperanto Wikipedia: *Kembriĝo*, not *Cambridge*.
+- **If it was renamed later, it keeps the name it had at the time:** *Kristianio*, not *Oslo*; *Königsberg*, not *Kaliningrado*.
+- If only the language or the spelling differs, the present Esperanto form is used: *Tbiliso* for *Tiflis*.
+- If the Wikipedia uses a modern name that would be out of place in our period, the older one is used. *Nov-Kaledonio* stays, although the article is called *Kanakujo*.
+- A national spelling in the Wikipedia is accepted, even where we might have chosen another. The alternatives had more problems than they solved.
+
+## Repairing a finished biography
+
+Some faults show only when the whole life is read: a gap that another section fills; a person introduced without a word of explanation; the same event told twice. A program looks for such places, and a reader mends them:
+
+```
+python3 tools/smelt-repair.py count TAG
+python3 tools/smelt-repair.py brief STEM TAG
+```
+
+**If a biography has been published** and only one point is wrong, that point is corrected. The biography isn't written again. Its references also stay as they were printed, even if the facts have been numbered differently since (`fact-labels.py STEM TAG --keep-labels`).
+
+**If something is told twice,** it is told fully at the time it happened. Where somebody reported it later, there is only a reference to that.
+
+### Rebuilding all of them at once
+
+New works, new links, better short titles or the names of authors may have to reach every biography of a release that isn't out yet. One command does this. By hand it easily goes wrong, because the program for the references writes the text anew, and whatever was put in after it has to be put in again.
+
+```
+python3 tools/rebuild-bios.py TAG --archive FOLDER
+python3 tools/rebuild-bios.py TAG --pdfs VERSION --archive FOLDER
+```
+
+The order is fixed: keep the old texts; the works; the references, links and lists of sources; a comparison with the old text; the names of the authors; the headings of the Wikipedia references; a check of the links. Then somebody reads a sample, and only after that come the PDFs.
+
+- **Try three people first** (`--people a,b,c`), and compare the old text with the new.
+- **Outside the references and the list of works, no word may change.** If one has, the program stops, and somebody reads the difference. `--from 5` then goes on. In our last run, 4 of 162 texts differed, all harmlessly.
+- **The old texts go into a permanent folder,** not a temporary one, which a restart may empty.
+- **How long it takes:** for 162 people, the references took 13 minutes on nine processors. Never run it beside a harvest or the main step of a cupel.
+- **A program that builds a table out of the texts** mustn't be run on finished ones. `wikip-titles.py` collects the names of Wikipedia articles from the references. In a finished text those names have already been replaced, so a table of 906 rows shrank to 82. For new articles, use `python3 tools/wikip-titles.py TAG --verify-wikidata`, which keeps the rows that are there.
+
+## The next round
+
+When new sources have been added, most of a life stays as it was. The program compares the old profile with the new, line by line, and marks which episodes and sentences are untouched:
+
+```
+python3 tools/resmelt.py sort OLD-TAG NEW-TAG STEM
+```
+
+If at least a fifth of the new lines lie in episodes that are unchanged, those are kept. The readers and writers then see only what is new or altered, and a program puts the kept sentences back, word for word. If it is less than a fifth, everything is written afresh, since a reader's cost lies mostly in the reading.
+
+```
+python3 tools/resmelt.py s3 OLD-TAG NEW-TAG STEM
+python3 tools/resmelt.py s3-join OLD-TAG NEW-TAG STEM
+python3 tools/resmelt.py s4 OLD-TAG NEW-TAG STEM
+python3 tools/resmelt.py s4-splice OLD-TAG NEW-TAG STEM
+```
+
+**Special cases:**
+
+- **Nothing is kept more than twice.** The third time it is read afresh, so that an old mistake doesn't live for ever.
+- **If a part is wholly unchanged,** it needs no reader at all.
+- **Every kept sentence is accounted for:** put back, left out with a reason, or missing. Missing ones are looked into.
+- **The summary, the short version and the introductions to the sections** are always written afresh.
+- **A sentence that has to be changed** is given to the writer with the new line numbers. If a line has gone, it says so. An old number must never be left, because by now it belongs to another line.
+
+## Special cases: the text of the references
+
+- **References in a row** from the same journal are shortened: «AmEsp 1910 v7.3:14a, v7.4:2b».
+- **They stand in order of time,** and within a year in alphabetical order.
+- **Volumes and issues are always repeated.** Only the title is left out in a row.
+- **One article cited several times** is named once: «¶1, ¶15, ¶16».
+- **Articles from Wikipedia** begin with the title, then the languages. The person's own article is «~». Articles about one person in several languages stand under one heading, that of the Esperanto article if there is one. If a page was saved as text and as code, only the text is cited.
+- **Which issue?** In a bound volume, the heading of the issue decides, not the name of the file. A volume of *Lingvo Internacia* called 1914.7 holds numbers 8 to 12, the last of which appeared in 1920. About half of the references to two of our journals changed when we took this into account.
+- **Two works bound in one volume** have two short titles, divided by page.
+- **The cover pages** of a year are told apart by the page of the scan.
+- **Long lists of references** are moved to a note, so that the sentence stays readable.
+- **An encyclopedia with a wrong year.** The *Enciklopedio de Esperanto* bears the year 1933, but came out in 1934 and mentions a death in October of that year. What it says about «now» is dated 1934.
+- **A name must never be distorted.** The files for Þorsteinn Þorsteinsson were called *orsteinn-orsteinsson*, because file names had been limited to the plain alphabet, and that was printed. What is printed now comes from the title of the page, not from the name of the file.
+- **A doubtful spelling caused by the scanner** isn't listed among the forms of a name. The register has it.
+- **Relatives and namesakes** are listed at the end with a line each: forename, town and profession.
+- **People known only by initials** are never credited with anything. If the initials might be theirs, that is mentioned as a possibility.
+
+## What readers are given
+
+Most of the cost is in what a reader has to read. We cut it as follows, without losing anything the writers used:
+
+- the register of names, cut down to the names that occur in this reader's lines;
+- the lines in a short form, with the short title in place of the full reference;
+- for the reader who builds the episodes, without the quotations, which only the writer needs;
+- files of at most 30,000 characters, because a longer one is returned incomplete. One writer had seen only 372 of 644 rows without noticing;
+- the instruction to read each file only once.
+
+Other ideas brought too little. Leaving out tertiary sources would have saved 2%, and shortening the lists of references 1%.
+
+## What remains open
+
+- The length of a biography follows the number of facts, not the importance of the person.
+- Gaps are marked, but nobody yet goes through all the sources once more to fill them.
+- Articles that people wrote for ordinary newspapers in their own languages are still largely missing from the lists of works.

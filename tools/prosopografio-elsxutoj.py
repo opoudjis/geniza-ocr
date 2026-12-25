@@ -23,8 +23,15 @@ GZ = os.path.join(ROOT, "published", "genizo")
 PAGE = os.path.join(GZ, "pages", "prosopografio.md")
 TSV = os.path.join(GZ, "DOWNLOADS.tsv")
 TITLE = "Prosopografio (personmenciaro) de pioniraj esperantistoj, de la projekto La Genizo de Esperanto"   # the editor, 2026-11-11
-SURNAME = {"anselmo-morin": "morin", "georgi-atanasov": "atanasov"}   # a stem whose first word is not the surname
-TABLES = [("facts.csv", "la faktoj"), ("groups.csv", "la grupoj de faktoj"), ("episodes.csv", "la epizodoj"), ("sources.csv", "la cititaj fontoj")]
+SURNAME = {"anselmo-morin": "morin", "georgi-atanasov": "atanasov",   # a stem whose first word is not the surname
+           # release 0.3 (Miles, 2026-12-24)
+           "adolf-schmidt": "schmidt-adolf", "aleksandr-a-postnikov": "postnikov-a", "charles-lambert": "lambert", "charles-lemaire": "lemaire-charles",
+           "christian-schmidt": "schmidt-christian", "eduard-kuhnl": "kuhnl", "f-v-lorenz": "lorenz", "felicien-de-menil": "menil",
+           "fjodor-a-postnikov": "postnikov-f", "ivan-markovic-lojko": "lojko", "lucien-blanjean": "blanjean", "ludwig-emil-meier": "meier",
+           "otto-simon": "simon", "rene-lemaire": "lemaire-rene", "w-h-trompeter": "trompeter"}
+TABLES = [("facts.csv", "la faktoj"), ("groups.csv", "la grupoj de faktoj"), ("episodes.csv", "la epizodoj"), ("sources.csv", "la cititaj fontoj"),
+          # the registers of the publishing runbook's step 3 (Ezri's tools/prosopography-registers.py, from release 0.2; Miles, 2026-12-09)
+          ("people.csv", "la personoj"), ("names.csv", "la nomoj"), ("offices.csv", "la oficoj"), ("relations.csv", "la rilatoj"), ("works.csv", "la verkoj")]
 
 
 def size(path):
@@ -45,7 +52,7 @@ def block(version, date):
     gist = [r for r in rows if r["path"].endswith("-skizaj-biografioj.pdf")]
     card = [r for r in rows if re.search(r"/bingo-karto-v[\d.]+\.pdf$", r["path"])]
     bios = [r for r in rows if re.search(r"/biografioj/[^/]*-biografio-[^/]+\.pdf$", r["path"])]
-    csvs = [r for r in rows if r["path"].endswith(".csv")]
+    csvs = [r for r in rows if re.search(r"\.csv(\.zip)?$", r["path"])]   # a table over 20 MB is compressed (tools/release-downloads.py)
     notes = [r for r in rows if r["path"].endswith("/NOTOJ.md")]
     other = [r for r in rows if r not in gist + card + bios + csvs + notes]
     def stem(r): return re.search(r"-biografio-([^/]+)\.pdf$", r["path"]).group(1)
@@ -62,15 +69,18 @@ def block(version, date):
     for r in card:
         v = re.search(r"bingo-karto-v([\d.]+)\.pdf$", r["path"]).group(1)
         pg = re.search(r"\((\d+) paĝoj\)", r["description"])
-        out.append(f"  * [la bingo-karto de la eminentaj esperantistoj, versio {v}]({url(r)}): la portretoj kun iliaj signoj, la nombroj"
-                   f" kaj la kreditoj (PDF, {pg.group(1) + ' paĝoj, ' if pg else ''}{size(src(r))});")
+        what = re.search(r"versio [\d.]+: (.*?) \(\d+ paĝoj\)", r["description"])   # what the row says the card holds (Miles, 2026-12-24)
+        out.append(f"  * [la bingo-karto de la eminentaj esperantistoj, versio {v}]({url(r)}): "
+                   f"{what.group(1) if what else 'la portretoj kun iliaj signoj, la nombroj kaj la kreditoj'}"
+                   f" (PDF, {pg.group(1) + ' paĝoj, ' if pg else ''}{size(src(r))});")
     if bios:
         out.append("  * la plenaj biografioj, kun iliaj referencoj, unu PDF por ĉiu: "
                    + ", ".join(f"[{name(r)}]({url(r)})" for r in sorted(bios, key=key)) + ";")
     if csvs:
-        by = {os.path.basename(r["path"]): r for r in csvs}
-        parts = [f"[{label}]({url(by[f])}) ({size(src(by[f]))})" for f, label in TABLES if f in by]
-        parts += [f"[{f}]({url(r)}) ({size(src(r))})" for f, r in sorted(by.items()) if f not in dict(TABLES)]
+        by = {re.sub(r"\.zip$", "", os.path.basename(r["path"])): r for r in csvs}
+        packed = lambda r: "ZIP, " if r["path"].endswith(".zip") else ""
+        parts = [f"[{label}]({url(by[f])}) ({packed(by[f])}{size(src(by[f]))})" for f, label in TABLES if f in by]
+        parts += [f"[{f}]({url(r)}) ({packed(r)}{size(src(r))})" for f, r in sorted(by.items()) if f not in dict(TABLES)]
         out.append("  * la maŝinaj tabeloj (CSV, UTF-8): " + ", ".join(parts) + ";")
     for r in notes: out.append(f"  * [la notoj de la eldono]({url(r)}): kio estas en ĝi, la aŭtorrajto, kio ankoraŭ mankas;")
     out.append(f"  * ĉiuj dosieroj de la eldono: [elsxutoj/prosopografio/{version}/](/elsxutoj/prosopografio/{version}/).")

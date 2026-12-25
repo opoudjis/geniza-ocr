@@ -33,6 +33,9 @@ tool that walks the pages finds it; its section of `<item>.txt` keeps its «=== 
 does its section of `sources/ocr-preferred/<item>.txt` where the item has one (the text the dowse, the word counts and the
 harvest read: the first whole-corpus withdrawal, 2026-10-30, left 50 pages, 21,883 words, there). The PDF page numbers hold
 throughout; a PDF/A built later gives a withdrawn page its readings from the store, or none (run sheet C6.4.1, not built).
+A SIGNED item about to lose a page of its preferred text (CU15, 2026-12-17) first has that whole text copied to
+`sources/ocr-preferred/_superseded/<item>@withdrawn-<stamp>.txt`, and gets one row in `geniza/ocr/RECUPEL-NOTICES.tsv`,
+kind «page withdrawn», after the run (--dry names such items and writes nothing).
 Run again after any re-read of a listed item: the chain does (`tools/ocr-chain.sh`, its step «withdrawn», before the
 rebuild). Pages already withdrawn are left as they are. The G1 ink test, the gate, the G1 sort and the G5 sample skip
 the listed pages (`tools/ocr_withdrawn.py`), so an empty page with ink is not taken for a page we failed to read.
@@ -142,12 +145,51 @@ def blank_combined(stem, n, root, dry, preferred=False):
     return changed
 
 
+def _notice_tool():
+    sp = importlib.util.spec_from_file_location("ocr_recupel_notice", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                                   "ocr-recupel-notice.py"))
+    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+    return m
+
+
+def _filled_sections(stem, pages):
+    """The pages among `pages` whose section of the PREFERRED text still holds text."""
+    p = os.path.join(PREF, f"{stem}.txt")
+    if not os.path.exists(p): return []
+    parts = re.split(r"(?m)^=== page (\d+) ===$", open(p, encoding="utf-8", errors="replace").read())
+    return sorted(int(parts[k]) for k in range(1, len(parts) - 1, 2) if int(parts[k]) in pages and parts[k + 1].strip())
+
+
 def withdraw(a):
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     moved = blanked = pblanked = 0
+    # A PAGE WITHDRAWN FROM A SIGNED ITEM (CU15, 2026-12-17; failure map R83; the cupel runbook's C6.4.1 «not built yet»):
+    # the preferred text the dowse cites is emptied here, before any chain, so the chain's snapshot never saw it and the
+    # dowse heard of it only by a To-Ezri block. Now, before a signed item's preferred text loses a page: the whole text
+    # copied once to `sources/ocr-preferred/_superseded/<item>@withdrawn-<stamp>.txt`, and after the run one notice row
+    # per item in `ocr/RECUPEL-NOTICES.tsv`, kind «page withdrawn», its pages, its rulings in «why».
+    NT = _notice_tool()
+    signed = NT.signed()
+    ruling = {}
+    for lst in ([a.list] if a.list else WD.LISTS):
+        for r in WD.rows(lst):
+            if (r.get("status") or "").strip() == "withdrawn" and (r.get("page") or "").strip().isdigit():
+                ruling[(r["item"].strip(), int(r["page"]))] = (os.path.basename(lst), (r.get("ruling") or "").strip())
+    notes = []
     for stem, pages in sorted(WD.table(a.list).items()):
         d = os.path.join(a.root, stem)
         if not os.path.isdir(d): print(f"no reading folder: {stem}"); continue
+        if stem in signed:
+            filled = _filled_sections(stem, set(pages))
+            if filled and a.dry:
+                print(f"(dry) {stem} is signed: PDF {','.join(map(str, filled))} would leave its preferred text; a notice «page withdrawn»")
+            elif filled:
+                sup = os.path.join(NT.SUP, f"{stem}@withdrawn-{stamp}.txt")
+                os.makedirs(NT.SUP, exist_ok=True)
+                if os.path.exists(sup): sys.exit(f"refusing: {sup} exists")
+                shutil.copy2(os.path.join(PREF, f"{stem}.txt"), sup)
+                why = "; ".join(sorted({f"{ruling.get((stem, p), ('?', ''))[0]}: {ruling.get((stem, p), ('', '?'))[1]}" for p in filled}))
+                notes.append((stem, ",".join(map(str, filled)), os.path.relpath(sup, G), why))
         for n in sorted(pages):
             pre = f"page-{n:04d}."; stubs = {pre + "txt", pre + "psm4.txt"}
             files = sorted(f for f in os.listdir(d) if f.startswith(pre))
@@ -165,6 +207,16 @@ def withdraw(a):
             if blank_combined(stem, n, a.root, a.dry, preferred=True): pblanked += 1
     print(f"{'(dry) ' if a.dry else ''}{moved} page(s) withdrawn now, {blanked} section(s) of the combined texts emptied, "
           f"{pblanked} of the PREFERRED texts")
+    if notes:
+        today = datetime.date.today().isoformat()
+        n0 = sum(1 for l in open(NT.NOTICES, encoding="utf-8") if l.startswith(f"RN-{today}-")) if os.path.exists(NT.NOTICES) else 0
+        new = not os.path.exists(NT.NOTICES)
+        with open(NT.NOTICES, "a", encoding="utf-8") as fh:
+            if new: fh.write(NT.HEAD)
+            for i, (stem, pp, sup, why) in enumerate(notes, n0 + 1):
+                fh.write(f"RN-{today}-{i}\t{today}\t{stem}\t{pp}\tpage withdrawn\t{sup}\t{why}; withdraw {stamp}\t\n")
+        print(f"{len(notes)} signed item(s) lost a page: notices «page withdrawn» → {os.path.relpath(NT.NOTICES, G)}")
+        for stem, pp, sup, _w in notes: print(f"  {stem}: PDF {pp}; superseded {sup}")
 
 
 def check(a):

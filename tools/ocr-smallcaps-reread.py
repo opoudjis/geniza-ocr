@@ -27,6 +27,9 @@ import cupel_progress as CP   # run sheet rule 0 (2026-10-23): each page written
                               # have their .sc3x.txt are skipped, so a run started again (with a NEW --out) resumes
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
+# The temp folder by its real path (2026-12-11): inside the sandbox TMPDIR is a link (/tmp/claude-505), and Tesseract handed
+# a file under it reads nothing, so every page came back «empty». As in tools/ocr-reocr-best.py.
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from ocr_page_images import page_images
 # WIDENED 2026-10-08 (approved by the editor; proposal (a) of an internal record, 2026-10-08, not published; failure map R17): the second

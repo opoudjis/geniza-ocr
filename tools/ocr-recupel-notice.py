@@ -13,10 +13,12 @@ snapshot  For every SIGNED item (`tools/ocr-dowse.py` signed_lines()) with a rea
           newer than its `sources/ocr-preferred/<item>.txt` (the rebuild rewrites that file at every chain, so a newer
           reading came after the last chain): the preferred text copied to
           `sources/ocr-preferred/_superseded/<item>@<suffix>.txt` (refused where it exists), and the reading files
-          listed in `_superseded/<item>@<suffix>.new` (the search-only notice reads it).
+          listed in `_superseded/<item>@<suffix>.new` (the search-only notice reads it). Since 2026-12-17 (CU11) also an item
+          a page's chosen reading of which (its PREFERRED.tsv `files`) is no longer on disk: a reading SET ASIDE, as cupel
+          32's faulted gutter readings, changes the text as surely as a new one; listed as «<file> (set aside)».
 notice    For each snapshot of the suffix: page by page against the preferred text the chain wrote. Pages whose text
           changed: one row in `geniza/ocr/RECUPEL-NOTICES.tsv` (append-only), its kind from the page's new preferred
-          file (`PREFERRED.tsv`): «vision page», «columns re-cut» (.cols / .blocks / .frk), «page added, dropped or split»
+          file (`PREFERRED.tsv`): «vision page», «columns re-cut» (.cols / .blocks / .frk / .gutter), «page added, dropped or split»
           (the page count changed: every PDF N after it shifts), else «re-read». No page changed: the snapshot (this
           tool's own copy, the same text) is removed; and if the new readings were search-only ones (`.names`, `.sc3x`,
           `.layout`, `.cols-add`, `.frk-add`), one row of kind «search-only reading added», no superseded path.
@@ -68,6 +70,18 @@ def snapshot(a):
         # ANNO_e1k_19080062 PDF 8 and was not seen here, so the chain wrote no notice)
         new = [f for g in ("page-*.txt", "page-*.setoff", "page-*.blank") for f in glob.glob(os.path.join(d, g))
                if os.path.getmtime(f) > t]
+        # and the readings SET ASIDE since the last rebuild (the cupel runbook's C7 «Not built yet», found 2026-12-15 on
+        # cupel 32's chain -3: 117 faulted gutter readings moved out of 14 signed yearbooks, no snapshot, no notice; built
+        # 2026-12-17, Miles, the editor to the debt review's step 2, CU11): a file the item's PREFERRED.tsv names as
+        # a page's chosen reading that is no longer on disk; listed in the .new file as «<file> (set aside)»
+        gone = []
+        pt = os.path.join(d, "PREFERRED.tsv")
+        if os.path.exists(pt):
+            for l in list(open(pt, encoding="utf-8"))[1:]:
+                f = l.rstrip("\n").split("\t")
+                if len(f) > 2:
+                    gone += [x.strip() for x in f[2].split(" + ") if x.strip() and not os.path.exists(os.path.join(d, x.strip()))]
+        new += [os.path.join(d, x + " (set aside)") for x in sorted(set(gone))]
         if not new:
             continue
         dst = os.path.join(SUP, f"{it}@{a.suffix}.txt")
@@ -90,7 +104,8 @@ def kind_of(it, changed):
     ks = set()
     for p in changed:
         x = pref.get(p, "")
-        ks.add("vision page" if "vision" in x else "columns re-cut" if re.search(r"\.(cols|blocks|frk)\b", x) else "re-read")
+        # .gutter added 2026-12-11 (the re-run runbook's check): the gutter cut, C7c's main change, was noticed as «re-read»
+        ks.add("vision page" if "vision" in x else "columns re-cut" if re.search(r"\.(cols|blocks|frk|gutter)\b", x) else "re-read")
     return ", ".join(sorted(ks))
 
 
@@ -205,6 +220,30 @@ def accepted(path):
     return out
 
 
+WIDENED_KIND = "signed again: search widened"
+
+
+def line_pages(field):
+    """The PDF pages a line's page field covers: «N pp» = 1..N, «pp. a–b of N» = a..b; None for any other form."""
+    m = re.fullmatch(r"(\d+) pp", field.strip())
+    if m:
+        return set(range(1, int(m.group(1)) + 1))
+    m = re.fullmatch(r"pp\. (\d+)[–-](\d+) of \d+", field.strip())
+    if m:
+        return set(range(int(m.group(1)), int(m.group(2)) + 1))
+    return None
+
+
+def _ranges(ps):
+    ps, out = sorted(ps), []
+    for p in ps:
+        if out and p == out[-1][1] + 1:
+            out[-1][1] = p
+        else:
+            out.append([p, p])
+    return ",".join(f"{x}" if x == y else f"{x}-{y}" for x, y in out)
+
+
 def signed_rows(a):
     """«signed» (2026-11-02; Ezri by relay: a signed batch reached her only when someone sent word, and cupel20a's 25
     items had not; the editor 11:1x: built, and run once for cupel20a): after the editor signs a batch (run sheet C12),
@@ -216,23 +255,41 @@ def signed_rows(a):
     me = os.path.basename(a.lines)
     files = glob.glob(os.path.join(G, "ocr", "lines", "*SIGNED*")) + glob.glob(os.path.join(G, "*SIGNED*"))
     if not os.path.exists(a.lines) or "SIGNED" not in me: sys.exit(f"not a signed file: {a.lines}")
-    before = set()
+    before = set(); before_pp = {}
     for f in files:
         if os.path.basename(f) < me:
-            before |= set(accepted(f))
-    had = set()
+            for it, pps in accepted(f).items():
+                before.add(it); before_pp.setdefault(it, []).extend(pps)
+    had = set(); had_wide = set()
     if os.path.exists(NOTICES):
         for l in open(NOTICES, encoding="utf-8"):
             f = l.rstrip("\n").split("\t")
             if len(f) > 4 and f[4] == SIGNED_KIND:
                 had.add(f[2])
+            if len(f) > 6 and f[4] == WIDENED_KIND and me in f[6]:
+                had_wide.add(f[2])
     keys = {}
     for l in open(os.path.join(G, "OCR-ITEM-KEYS.tsv"), encoding="utf-8"):
         f = l.rstrip("\n").split("\t")
         if len(f) > 1 and not l.startswith("#") and f[0] != "item":
             keys[f[0]] = f[1]
-    rows, skipped = [], 0
+    rows, skipped, wide, unread = [], 0, [], []
     for it, pp in accepted(a.lines).items():
+        # AN ITEM SIGNED BEFORE WHOSE NEW LINES WIDEN ITS SEARCH (CU15, 2026-12-17; the cupel runbook's C12 «not built
+        # yet»; a To-Ezri block till now): the PDF pages its lines here cover that no earlier signed line covered get a
+        # row of their own kind, «signed again: search widened», those pages only; a narrowing needs none (the dowse's
+        # lines on the dropped pages stand as read). A page field of another form is listed on the console, not guessed.
+        if it in before and it not in had_wide:
+            new_p = [line_pages(x) for x in pp]; old_p = [line_pages(x) for x in before_pp.get(it, [])]
+            if any(x is None for x in new_p + old_p):
+                unread.append(it)
+            else:
+                added = set().union(*new_p) - set().union(*old_p)
+                if added:
+                    pref = os.path.join(P, it + ".txt")
+                    wide.append((it, _ranges(added), f"{a.suffix} signed again, {me}: «{'; '.join(pp)}» after «"
+                                 f"{'; '.join(before_pp[it])}»; key {keys.get(it, '(none yet)')}; preferred text "
+                                 + (os.path.relpath(pref, G) if os.path.exists(pref) else "(none yet)")))
         if it in before or it in had:
             skipped += 1; continue
         pref = os.path.join(P, it + ".txt")
@@ -242,15 +299,19 @@ def signed_rows(a):
     today = datetime.date.today().isoformat()
     n0 = sum(1 for l in open(NOTICES, encoding="utf-8") if l.startswith(f"RN-{today}-")) if os.path.exists(NOTICES) else 0
     out = [f"RN-{today}-{i}\t{today}\t{it}\t{pp}\t{SIGNED_KIND}\t-\t{why}\t\n" for i, (it, pp, why) in enumerate(rows, n0 + 1)]
+    out += [f"RN-{today}-{i}\t{today}\t{it}\t{pp}\t{WIDENED_KIND}\t-\t{why}\t\n"
+            for i, (it, pp, why) in enumerate(wide, n0 + 1 + len(rows))]
+    for it in unread:
+        print(f"  {it}: a page field of another form; widening not judged (a To-Ezri block if it widens)")
     if a.dry_run:
         sys.stdout.write("".join(out))
-        print(f"signed {a.suffix} (dry run): {len(rows)} rows; {skipped} items accepted before or noticed already"); return
+        print(f"signed {a.suffix} (dry run): {len(rows)} rows, {len(wide)} widened; {skipped} items accepted before or noticed already"); return
     new = not os.path.exists(NOTICES)
     with open(NOTICES, "a", encoding="utf-8") as fh:
         if new:
             fh.write(HEAD)
         fh.write("".join(out))
-    print(f"signed {a.suffix}: {len(rows)} rows → {NOTICES}; {skipped} items accepted before or noticed already")
+    print(f"signed {a.suffix}: {len(rows)} rows, {len(wide)} widened → {NOTICES}; {skipped} items accepted before or noticed already")
 
 
 if __name__ == "__main__":

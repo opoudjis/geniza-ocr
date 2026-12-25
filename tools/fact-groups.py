@@ -106,6 +106,7 @@ def date_of(field):
     return None if d.kind in ("none", "general") else d
 
 
+VIA_MAIN = set()   # (bucket, id(row)) where the row stands in the bucket by its main kind (build debt (d), 2026-12-17)
 def groups(rows):
     """rows: [(person, file, date field, kind field, line)] -> [(person, kind, object, [rows])], groups of every size."""
     buckets = defaultdict(list)
@@ -212,16 +213,19 @@ def groups_entity(rows, corpus=None):
     for r in rows:
         if "diferenco inter la kopioj" in FL.ours(r[4]): continue      # about the editions, not the person (round 2); our words only (audit 37)
         parts = [r[3].split(";")[0]] + [x.strip()[1:] for x in r[3].split(";")[1:] if x.strip().startswith("+") and ":" in x]
-        for part in parts:
+        for pi_, part in enumerate(parts):
             kind, _, obj = part.partition(":"); kind = kind.strip()
             if kind and kind not in ("alia", "samnomo"):
                 # a refuted claim is never a witness for the fact it denies (round 2 of the check, all three readers:
                 # «refutita aserto» grouped with its refutation): it groups only with refuted lines of its object
                 ref = " [refutita]" if "(refutita aserto)" in FL.ours(r[4]) else ""
                 fr = far_of(r)
-                buckets[(r[0], kind, key_of(r[0], kind, obj) + ref + (f" [far: {fr}]" if fr else ""))].append((r, norm_object(obj)))
+                bk = (r[0], kind, key_of(r[0], kind, obj) + ref + (f" [far: {fr}]" if fr else ""))
+                buckets[bk].append((r, norm_object(obj)))
+                if pi_ == 0: VIA_MAIN.add((bk, id(r)))
     out, noms = [], []
-    for (who, kind, key), rs in buckets.items():
+    for bkey, rs in buckets.items():
+        who, kind, key = bkey
         if kind in RELATIONAL:
             gs, cs = rel_clusters(rs)
             out += [(who, kind, key, c) for c in gs]
@@ -255,8 +259,15 @@ def groups_entity(rows, corpus=None):
         cl = [[x[0] for x in c] for c in clusters]
         fulls = [{x[1] for x in c} for c in clusters]
         rest = defaultdict(list)
+        # BY A MAIN KIND ONLY (2026-12-17, the smelt's build debt (d); b1 chettiar-B8, -B11, b2 bagnulo-B13): an undated
+        # line joined a dated cluster through a member's «+second» kind, so the Enciklopedio's undated «propagando: Napoli»
+        # (a pioneer «dum la fruaj tagoj») joined a lecture of 1908-02 that carried «+propagando: Napoli», and a «[ĝenerala]»
+        # «profesio: advokato, Napoli» joined a membership of 1908-04-15 with «+profesio»; now an undated line joins only
+        # where it and a member with its whole object both stand in the bucket by their main kind
         for r, full in undated:
-            hit = [i for i, f in enumerate(fulls) if full in f and near_guess({y for x in clusters[i] for y in years_of(x[2])}, r[2])]
+            hit = [i for i, f in enumerate(fulls) if full in f and near_guess({y for x in clusters[i] for y in years_of(x[2])}, r[2])
+                   and (bkey, id(r)) in VIA_MAIN
+                   and any((bkey, id(x[0])) in VIA_MAIN and x[1] == full for x in clusters[i])]
             if len(hit) == 1: cl[hit[0]].append(r)
             else: rest[full].append(r)
         cl += list(rest.values())
