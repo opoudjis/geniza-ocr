@@ -453,6 +453,17 @@ The runbooks published so far were the project's own working files: complete, bu
 
 As before, the code is as run, and only comments, docstrings and the text the tools write into their own reports were edited. The editor's words are given as paraphrases: about 130 in this release, found by blind readers among 2,474 quotations and settled by script and by hand. A check of each tool's syntax tree against the working copy, with every string that differs listed, passed for all 132.
 
+### Release v1.11: the yearbook scripts (26 December 2026)
+
+The yearbooks and address lists of the Esperanto movement, 1904 to 1974, were read by script, with a script for each kind of list: delegates, groups, boards, committees, members, patrons, correspondents, periodicals. The tables they made are published on the Geniza's website, on the page of the yearbooks. This release adds the 18 scripts that were still missing.
+
+- **None of them runs alone.** They read the OCR texts of the yearbooks, the profiles of the people, the gazetteer's tables and the results of the name search, none of which is in this repository. Most also load `tools/oficiala-jarlibro-extract.py`, which joins a printed name to a person.
+- **Two belong beside their data.** `tools/held_triage_2026_12_15.py` and `tools/grupoj_held_triage_2026_12_15.py` judge the uncertain joins of 1920–1946. They look for their tables in their own folder, so move them to the folder that holds the tables.
+- **Names inside the scripts** are names the yearbooks print: entries read by hand where the OCR had lost them, and joins held back, each with its reason.
+- **Three published tools are brought up to date.** `tools/directory-extract.py` now finds the surname after hyphenated initials («C.-H. Maxwell») and a surname of three letters («G. Lee»). `tools/oficiala-jarlibro-extract.py` now applies the rulings made by hand to the lists of enterprises (*entreprenoj*) too. `tools/jarlibro-members.py` now gives the right country in the lists of correspondents of 1908–1910, and finds town headings it used to miss: a country's heading runs across both columns of the page and the OCR text cuts it in half, so the pages with several countries are written down in the script, each read on its scan.
+
+As before, the code is as run, and only comments, docstrings and the text the tools write into their own reports were edited. A check of each tool's syntax tree against the working copy, with every string that differs listed, passed for all 21.
+
 ## 7. Vision, only where a check shows a problem
 
 "Vision" here means transcription of a page image by an AI vision model rather than by OCR. It is used only where a check has shown a quality problem, never as the default, and the quota is finite (`tools/ocr-vision-batch.py`, header; RUNBOOK.md § 2, rule 10). At intake, new items are converted by OCR (C4), and vision on their pages comes only after the image sort, on the editor's word (RUNBOOK.md § 1a, "Where each test runs").

@@ -1146,7 +1146,7 @@ def tidy32(s):
     if t != s and townline32(t) and (country32(t) or re.search(r"[)\]]\W*\d[\d .,]{2,}", t) or re.search(r"[(\[]\W?[A-ZÀ-Ž][a-zà-ž]{2,}", t) or t in s and not re.match(r"\W{0,4}(?:\d|[a-zĉĝĥĵŝŭ]{1,2})\s", s)): return t
     u = re.sub(r"^\W+", "", t)   # «[ Camden (Usono, New Jersey). 116000. |»
     return u if u != t and country32(u) else s
-# A STRAY LETTER OR FIGURE BEFORE A ROLE (Ezri, 2026-12-20: de Beus 1923, Soeters 1927 and Kenngott 1934 noted on 2026-12-20 that the entries of de Beus 1923, Soeters 1927 and Kenngott 1934 had the following entry’s text left in them)
+# A STRAY LETTER OR FIGURE BEFORE A ROLE (Ezri, 2026-12-20: the entries of de Beus 1923, Soeters 1927 and Kenngott 1934 had the following entry’s text left in them)
 STRAY32 = re.compile(r"^\W{0,3}(?:(?!(?:la|al|de|ĉe|ce|aŭ|au|kaj|el|en|por|kun|aux?|s-?r?o)\b)[^\s:;()]{1,4}\W{0,2}\s+){1,2}(?=(?:V[ĈC]D|[ĈC]D|VD|SD|FD|D|EG|EO)\s*(?:\([^)]{1,40}\)\s*)?[:;]\s*\W{0,2}[A-ZÀ-Ž(\d])")
 def stray32(s):
     """the line without the mark, only where no role is read in it as it stands: an entry read today keeps its role"""
@@ -1571,8 +1571,8 @@ def given(text, sur):
         if g: out.append(g)
     return out
 def by_initials(label, name, w, tw, head):
-    """INITIALS ON A PROSE LINE THAT GIVES THE TOWN (Ezri, 2026-12-20): Ezri ruled that a name with two or more initials is joined when every initial matches; «A single initial: it
-    joins only if no other bearer of that surname in that town has a forename with the same letter. Otherwise hold it with «?»»; Ezri ruled that initials alone are no ground for a join where the town is not given"""
+    """INITIALS ON A PROSE LINE THAT GIVES THE TOWN (Ezri, 2026-12-20): Ezri ruled that a name with two or more initials is joined when every initial matches, and one with a
+    single initial only when nobody else of that surname in that town has a forename with the same letter (else it is held with «?»); Ezri ruled that initials alone are no ground for a join where the town is not given"""
     import forename_evidence as FE
     toks = re.findall(r"[^\W\d_]+", "".join(c for c in unicodedata.normalize("NFD", head) if unicodedata.category(c) != "Mn"))
     if not toks: return ""
@@ -1913,7 +1913,7 @@ def entreprenoj(a, gz, years):
     if not (a.hits and a.tag): sys.exit("--hits and --tag are needed")
     outs = {k: os.path.join(D, f) for k, f in (("ret", f"facts-return-{a.tag}-entreprenoj.md"), ("tsv", f"entreprenoj-{a.tag}.tsv"), ("rev", f"ENTREPRENOJ-REVIEW-{a.tag}.md"))}
     if a.write and any(os.path.exists(p) for p in outs.values()): sys.exit("refusing to overwrite: " + ", ".join(p for p in outs.values() if os.path.exists(p)))
-    hits = load_hits(a.hits, [VOLS[y][0] for y in years])
+    hits = load_hits(a.hits, [VOLS[y][0] for y in years]); held_rulings()   # fills HAND, for by_hand below
     rows, lines, noofficer, notread, cnt = [], [], [], [], collections.Counter()
     for y in years:
         item = VOLS[y][0]
@@ -1962,7 +1962,7 @@ def entreprenoj(a, gz, years):
                 # far below his group's heading (the text's lines, blank ones too): a heading the parse missed between
                 elif n - hl_ > 12: verdict, label, how, cands = "held: malproksime de la grupo", "", "", ""
                 elif len(name.split()) > 6: verdict, label, how, cands = "held: la nomo ne legebla", "", "", ""
-                else: label, verdict, how, cands = join(hits, item, p, name, town)
+                else: label, verdict, how, cands = join(hits, item, p, name, town); label, verdict, how = by_hand((y, p, name), label, verdict, how)   # the rulings by hand, here too (Garak, 2026-12-26, Ezri's yes 01:11: F. Rov of Montélimar is F. Roy)
                 cnt[verdict.split(" («")[0]] += 1
                 rows.append([y, p, n, kind, country, gname, town, role, name, " | ".join(rest), cands, verdict])
                 if not label: continue

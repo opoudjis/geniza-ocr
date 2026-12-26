@@ -15,6 +15,7 @@ This is a **frozen release**: the version the methods document describes. It is 
 - `v1.8` (11 November 2026): the sinter and publishing runbooks, and the runbooks and tools brought up to date (`METHOD.md`, section 6, «Release v1.8»): two new runbooks, `runbooks/SINTER-RUNBOOK.md` and `runbooks/PROSOPOGRAPHY-PUBLISHING-RUNBOOK.md`; the cupel, dowse, dress and smelt runbooks in new dated copies of 11 November; 72 published tools brought up to their code as run and 46 added, so that every tool the six runbooks name is here; five patterns the publication scrub had broken restored.
 - `v1.9` (8 December 2026): the runbooks and tools brought up to date (`METHOD.md`, section 6, «Release v1.9»): the six runbooks in new dated copies of 8 December, 91 published tools brought up to their code as run, and 47 added.
 - `v1.10` (25 December 2026): the runbooks rewritten and the tools brought up to date (`METHOD.md`, section 6, «Release v1.10»): the cupel, dowse, dress, sinter and smelt runbooks in plain language, much shorter, for readers who don't know the project. The cupel's run sheet is now two runbooks, one for new items and one for items read again. 98 published tools brought up to their code as run, and 34 added.
+- `v1.11` (26 December 2026): the scripts that read the Esperanto yearbooks and address lists (`METHOD.md`, section 6, «Release v1.11»): 18 added and 3 brought up to date, so that every script behind the published yearbook tables of 1904 to 1974 is here.
 
 ## What is here
 
@@ -45,7 +46,7 @@ Tesseract 5.5.3 with the 4.1.0 language models and the `orus` model (see `tools/
 
 ## Citing
 
-The Geniza of Esperanto, *geniza-ocr: the OCR quality-assurance method*, release `v1.10` (2026), https://github.com/opoudjis/geniza-ocr.
+The Geniza of Esperanto, *geniza-ocr: the OCR quality-assurance method*, release `v1.11` (2026), https://github.com/opoudjis/geniza-ocr.
 
 ## Licence
 

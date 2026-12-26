@@ -1888,13 +1888,149 @@ def entries_rus(path):
 # Noël, terkulturisto, 18, r. Lagoy.», the next entries of the town without it). The reprinted Adresaro runs before them
 # («ADRESARO DE LA ESPERANTISTOJ», the forenames in full) are not read, as settled for 1904–1907.
 GRUP_RUNS = {1907: (111, 348)}
-KOR_RUNS = {1908: (181, 192), 1909: (198, 221), 1910: (218, 249)}
+# (1909's PDF 221 and 1910's 247–249 left out, Garak, 2026-12-26: another list begins there, «Esperantistaj komercistoj», by trade, its key of abbreviations read as people;
+# two joined from it, Degon of Douai and Suire of La Rochelle, 1910 PDF 249, stand in the facts: a rerun keeps them by hand)
+KOR_RUNS = {1908: (181, 192), 1909: (198, 220), 1910: (218, 246)}
+# THE KORESPONDADO'S BANDS (Garak, 2026-12-26; the editor asked for the countries to be put right, 02:15). A country's heading stands in the middle of the page, over both
+# columns, so each column has half of it («GERM» | «ANUJO»), and the text gives the left column down to its foot, then the right one from the top: a left
+# half the reader missed left the country before standing (688 entries of 1909 under Danio, Paris and Lyon among them), and the right column went on
+# with the page's last country. So the pages of more than one country are written down here, each read on its scan: (year, PDF page) → the countries in
+# the printed order, and in the text's order (how a line begins, which of them begins or goes on there, True where the line is itself an entry, its
+# heading lost). A band gone back to takes up the town its left half ended on. The pages not named are of one country, the one in force
+KOR_BANDS = {
+    (1908, 181): (['Brazilo', 'Ĉilio', 'Kanado', 'Kolombio', 'Kubo'],
+        [('| BRAZIL', 0), ('CI', 1), ('KAN', 2), ('KOLO', 3), ('Bousquet', 0, True), ('LO', 1), ('ADO', 2), (')MBIO', 3), ('| KUBA', 4)]),
+    (1908, 182): (['Meksiko', 'Peruo', 'Porto-Riko', 'Argentino', 'Novlando', 'Usono', 'Urugvajo', 'Venezuelo', 'Gvatemalo'],
+        [('ITI LLIN', 0), ('PE', 1), ('PORTO RI', 2), ('RESPUBLI', 3), ('TERRE', 4), ('1 Mexico', 0, True), ('RUO', 1), ('CO (Puer', 2), ('O ARGENT', 3), ('| FMI IN', 4), ('UNUIGITA', 5), ('au Notar', 4), ('J ŜTATOJ', 5), ('E IDIICG', 6), ('( VENE', 7), ('OVAT', 8), ('UV NY', 6), ('ZUELAO', 7), ('"EMALAO', 8)]),
+    (1908, 183): (['Vjetnamio', 'Hindio', 'Ĉinio', 'Japanio', 'Vjetnamio', 'Rusio', 'Turkio', 'Aŭstrio'],
+        [('HINDO-ĤI', 0), ('HINI', 1), ('HIN', 2), ('JAPA', 3), ('TONI', 4), ('AZIAR', 5), ('AZLA-FL', 6), ('EUR', 7), ('JJO FRAN', 0), ('JUJO', 1), ('UJO', 2), ('NUJO', 3), ('XINO', 4), ('USUJO', 5), ('JRKUJO', 6), ('| AUDI', 7), ('KRIU', 7)]),
+    (1908, 184): (['Aŭstrio', 'Belgio', 'Britio', 'Bulgario'],
+        [('BELEC', 1), ('| BRIT', 2), ('ORESPOND', 0), ('UJO', 1), ('UJO', 2), ('DEFTTA', 3)]),
+    (1908, 185): (['Danio', 'Francio'],
+        [('DAN', 0), ('4 FRAN', 1), ('UJO', 0), ('CUJO', 1)]),
+    (1908, 189): (['Francio', 'Germanio', 'Grekio', 'Hispanio', 'Nederlando'],
+        [('k-. GERM', 1), ('b GRE', 2), ('HISP', 3), ('HOLA', 4), ('= HOLAND', 0), ('ANUJO', 1), ('KUJO', 2), ('ANUJO', 3), ('NDUJO', 4)]),
+    (1908, 190): (['Hungario', 'Italio', 'Norvegio', 'Portugalio', 'Rumanio', 'Rusio', 'Serbio', 'Svedio'],
+        [('Debreeze', 0, True), ('HUNGARUJ', 0), ('ITALUJO', 1), ('NORVEGUJ', 2), ('PORTUGAL', 3), ('RUMANUJO', 4), ('RUSUJO', 5), ('SERBUJO', 6), ('SVEDUJO', 7)]),
+    (1908, 191): (['Svislando', 'Turkio', 'Aŭstralio', 'Aŭstralio', 'Nov-Zelando'],
+        [('SVISTIIO', 0), ('AUTRE', 1), ('EROJ', 0), ('CUJO', 1), ('AUST', 2), ('TASN', 3), ('RALIO', 2), ('TANIA', 3), ('NOVA 2', 4), ('‘ELANDO', 4)]),
+    (1908, 192): (['Brazilo', 'Ĉilio', 'Gvatemalo', 'Kubo', 'Meksiko', 'Argentino', 'Usono'],
+        [('BRAZILO', 0), ('ĈILO ]', 1), ('h GVATEM', 2), (') KUBO (', 3), ('1 MEKSIK', 4), ('fi ; RES', 5), ('| UNUIGI', 6)]),
+    (1909, 198): (['Portugalio', 'Maroko', 'Ganao', 'Senegalo', 'Sud-Afriko', 'Tunizio', 'Brazilo'],
+        [('MAI', 0), ('MAR', 1), ('OKCIDENT', 2), ('DEIRA', 0), ('OKUJO', 1), ('li SENEG', 3), ('TRANS', 4), ('TUN', 5), ('VAALO ;', 4), ('«ISTO', 5), ('| BRAZIL', 6)]),
+    (1909, 199): (['Brazilo', 'Ĉilio', 'Gvatemalo', 'Kanado', 'Kolombio', 'Indonezio'],
+        [('9192 ad ', 1, True), ('GVAT', 2), ('KAN', 3), ('KOL(', 4), ('JA', 5), ('Rodrique', 0, True), ('ILO.', 1), ('EMALAO', 2), ('IADO', 3), ('2JMBIO', 4), ('VA', 5)]),
+    (1909, 200): (['Kubo', 'Meksiko', 'Peruo', 'Porto-Riko', 'Argentino', 'Novlando', 'Usono'],
+        [('KUBA', 0), ('MEKSI', 1), ('PER', 2), ('PORTO RI', 3), ('RESPUBLI', 4), ('TERRE-~I', 5), ('4 UNUIGI', 6), ('(Cuba).', 0), ('KUJO', 1), ('UO', 2), ('2 (Puert', 3), ('ARGENTIN', 4), ('NEUVE', 5), ('ESTFATOJ', 6)]),
+    (1909, 201): (['Usono', 'Urugvajo', 'Venezuelo'],
+        [('URUG', 1), ('VENEZ', 2), ('- VENEZU', 0), ('VAJO', 1), ('UELAO', 2)]),
+    (1909, 202): (['Vjetnamio', 'Hindio', 'Ĉinio', 'Japanio', 'Irano', 'Vjetnamio', 'Rusio', 'Turkio'],
+        [('LE HINDO', 0), ('HINDUJO', 1), ('o ĤINUJO', 2), ('Hi JAPAN', 3), ('L PERSUJ', 4), ('TONKINO', 5), ('MI AZIA ', 6), ('3 AZIA T', 7)]),
+    (1909, 203): (['Aŭstrio', 'Belgio'],
+        [('à AUSTRI', 0), ('BELG', 1), ('Pel: Boh', 0, True), ('UJO', 1)]),
+    (1909, 204): (['Belgio', 'Britio'],
+        [('BRI', 1), ('KORESPON', 0), ('TUJO', 1)]),
+    (1909, 205): (['Britio', 'Bulgario', 'Danio', 'Francio'],
+        [('LTÉE', 1), ('DANI', 2), ('FRANCUJO', 0), ('RUJO', 1), ('JJO', 2), (': FPANCI', 3), ('IVUY NL', 3)]),
+    (1909, 214): (['Francio', 'Germanio'],
+        [('GERM', 1), ('KORESPON', 0), ('ANUJO', 1)]),
+    (1909, 215): (['Germanio', 'Grekio'],
+        [('GREK', 1), ('GREKUJO ', 0), ('UJO', 1)]),
+    (1909, 216): (['Grekio', 'Hispanio'],
+        [('| HISPAN', 1)]),
+    (1909, 217): (['Hispanio', 'Nederlando', 'Hungario', 'Italio'],
+        [('HOLA', 1), ('HUNG', 2), ('ITAI', 3), ('— ITALUJ', 0), ('NDUJO |', 1), ('ARUJO', 2), ('16711)', 3)]),
+    (1909, 218): (['Italio', 'Luksemburgio', 'Norvegio', 'Portugalio', 'Rumanio', 'Rusio'],
+        [('LUXEM', 1), ('ORESPOND', 0), ('BOURG', 1), ('Schio (V', 0, True), ('vi „Luxe', 1, True), ('NORV', 2), ('PORTU', 3), ('RUMA', 4), (': RUS', 5), ('EGUJO', 2), ('GALUJO', 3), ('NUJO', 4), ('UJO', 5)]),
+    (1909, 219): (['Rusio', 'Serbio', 'Svedio', 'Svislando'],
+        [('= SVISUJ', 0), ('SERBUJO ', 1), ('SVE', 2), ('SVI', 3), ('DUJO', 2), ('SUJO', 3)]),
+    (1909, 220): (['Svislando', 'Turkio', 'Aŭstralio', 'Aŭstralio', 'Nov-Zelando'],
+        [('Saloniqu', 1, True), ('SPINON E', 0), ('KUJO', 1), ('AUST', 2), ('TASM', 3), ('RALIO', 2), ('ANIA', 3), ('# NOVA Z', 4)]),
+    (1910, 218): (['Portugalio', 'Maroko', 'Ganao', 'Senegalo', 'Sud-Afriko', 'Tunizio', 'Brazilo'],
+        [('MAD', 0), ('MARC', 1), ('OKCIDENT', 2), ('SENE', 3), ('(ORESPON', 0), (') KUJO', 1), ('GALO', 3), ('IMAIND', 4), ('TUN', 5), ('VAALU', 4), ('ISIO', 5), ('À BRAZIL', 6)]),
+    (1910, 219): (['Brazilo', 'Ĉilio', 'Gvatemalo'],
+        [('ĜI', 1), ('OVAT', 2), ('GVATEMAL', 0), ('LO', 1), ('EMALAO', 2)]),
+    (1910, 220): (['Kanado', 'Kolombio', 'Indonezio', 'Kubo', 'Meksiko'],
+        [('KA', 0), ('KORESPON', 0), ('AMDION', 1), ('JA', 2), ('KUBC', 3), ('- MEKS', 4), ('La Mesa.', 1, True), ('VA', 2), (') (Cuba)', 3), ('IKUJO', 4)]),
+    (1910, 221): (['Meksiko', 'Peruo', 'Porto-Riko', 'Argentino', 'Novlando', 'Usono'],
+        [('PER', 1), ('PORTO “R', 2), ('RESPUBLI', 3), ('| TERRE-', 4), ('UNUIGITA', 5), ('UIGITAJ ', 0), ('UO', 1), ('O (Puert', 2), ('ARĜENTIN', 3), ('NEUVE', 4), ('J ŜTATOJ', 5)]),
+    (1910, 222): (['Usono', 'Urugvajo', 'Venezuelo', 'Kipro', 'Vjetnamio'],
+        [('URUG', 1), ('VENEZ', 2), ('(ORESPON', 0), ('VAJO', 1), ('UELAO', 2), ('ĈIPRO (', 3), ('HINDO-ĤI', 4), ('JO FRANC', 4)]),
+    (1910, 223): (['Hindio', 'Ĉinio', 'Filipinoj', 'Japanio', 'Irano', 'Vjetnamio', 'Rusio', 'Turkio'],
+        [('HIN', 0), ('HIR', 1), ('FILIPINA', 2), ('JAPA', 3), ('PER', 4), ('TON', 5), ('DUJO', 0), ('xUJO', 1), ('J INSULO', 2), ('„NUJO', 3), ('SUJO', 4), ('KINO', 5), ('ASZPEA “', 6), ('AZIA T', 7), ('gorij Ti', 6, True), ('URKUJO', 7)]),
+    (1910, 224): (['Aŭstrio'],
+        [('| ATSTRI', 0)]),
+    (1910, 225): (['Aŭstrio', 'Belgio'],
+        [('BELO', 1), ('BELGUJO ', 0), ('UJO', 1)]),
+    (1910, 226): (['Belgio', 'Britio'],
+        [('BRIT', 1), ('KORESPON', 0), ('TUJO', 1)]),
+    (1910, 227): (['Bulgario', 'Danio', 'Francio'],
+        [('DIINO', 0), ('E DAN', 1), ('FRAN', 2), ('Pirdorf ', 0, True), ('UJO', 1), ('CUJO', 2)]),
+    (1910, 239): (['Francio', 'Germanio'],
+        [('CERM/Z', 1), ('GERMANUJ', 0), ('LINUJO', 1)]),
+    (1910, 240): (['Germanio', 'Grekio', 'Hispanio'],
+        [('GREK', 1), ('HISPA', 2), ('2JRESPON', 0), ('UJO j', 1), ('NUJO', 2)]),
+    (1910, 242): (['Hispanio', 'Nederlando', 'Hungario', 'Italio'],
+        [('HOLA', 1), ('HUNG', 2), ('ITAL', 3), ('KORESPON', 0), ('NDUJO 4', 1), ('ARUJO', 2), ('-UJO', 3)]),
+    (1910, 243): (['Italio', 'Islando', 'Norvegio', 'Portugalio', 'Rumanio'],
+        [('jn ISLAI', 1), ('l NORVE', 2), ('| ; PORT', 3), ('RUMA', 4), ('RUMANUJO', 0), ('NDO ĝ LA', 1), ('GUJO', 2), ('/ALUJO', 3), ('Piatra N', 4, True)]),
+    (1910, 244): (['Rusio'],
+        [('RU', 0), ('SUJO', 0)]),
+    (1910, 245): (['Rusio', 'Serbio', 'Svedio', 'Svislando'],
+        [('— SVISUJ', 0), ('SFRRUIO', 1), ('SVE', 2), ('SVI', 3), ('DUJO', 2), ('SU10', 3)]),
+    (1910, 246): (['Svislando', 'Turkio', 'Aŭstralio', 'Aŭstralio', 'Nov-Zelando'],
+        [('TURI', 1), (':ORESPON', 0), ('KUJO', 1), ('AUDI', 2), ('KALIO', 2), ('RUE LASM', 3), ('NOVA Z', 4), ('ELANDO', 4)]),
+}
 GRUPANOJ = re.compile(r"Grupanoj", re.I)
 # a group's own heading and officers end its members («fondita en Februaro 1903. — S. s., …», «— Pr., …»)
 GROUPEND = re.compile(r"\bfondita\b|—\s*(?:Pr|Sek|Kas|S\.\s*s|J\.\s*k)\b|\bPrezidanto\b|\bSekretario\b")
 CAPTOWN = re.compile(r"^\W{0,3}(?P<town>[A-ZÀ-ŽĈĜĤĴŜŬ][A-ZÀ-ŽĈĜĤĴŜŬ'’ -]{2,40}?)\s*(?:\((?P<reg>[^()]{1,40})\))?\s*[.,]?\W{0,3}$")
 KORTOWN = re.compile(r"^\W{0,3}(?P<town>[A-ZÀ-Ž][\wÀ-ž'’-]*(?:[ -][\wÀ-ž'’-]+){0,4}?)\s*(?:\((?P<reg>[^()]{1,40})\))?\.\s+(?P<rest>[A-ZÀ-Ž].*)$")
 KORHEAD = re.compile(r"INTERNACIA|KORESPONDADO")
+# THE TOWNS OF THIS LIST (2026-12-26, Garak): some 380 headings were missed, the entries after them left under the town before: the full stop read as a comma or lost
+# («Limoges (Hte-Vienne), Elie»), the line above without its own, or print from the back of the page before the name («TimoA Remiremont (Vosges).»). A name with
+# a region in brackets is a heading whatever stands before it; one without needs the gazetteer and the alphabet. A person's name with a full stop
+# («Lallier.», Paris) is no town (KOR_NOT_TOWN); the few headings the OCR broke are written down (KOR_TOWN_AT)
+KORPAR = re.compile(r"^(?P<pre>(?:.{0,12}?[^\w'’-])??)(?P<town>[A-ZÀ-ŽĈĜĤĴŜŬ][\wÀ-ž'’-]*(?:[ -]+[\wÀ-ž'’/-]+){0,5}?(?:, (?:par|apud) [A-Z][\wÀ-ž'’ -]+?)?)\s*[({\[]\s*(?P<reg>[^()\[\]{}]{1,30}?)\s*[)}\]](?:\s*\((?:Gal[a-z]*|[Pp]o[sŝ]to [^)]*)\))?(?P<rest>.*)$")
+KORBARE = re.compile(r"^(?P<pre>(?:.{0,10}?[^\w'’-])??)(?P<town>[A-ZÀ-ŽĈĜĤĴŜŬ][\wÀ-ž'’-]+(?:[ -][\wÀ-ž'’-]+){0,3}?)\.\s+(?P<rest>[A-ZÀ-ŽÆŒ/][^\s,.]+\.?,? +[(A-ZÀ-Ž].*)$")
+KORPERSON = re.compile(r"^(?!(?:New|Nord|Sud|West|Kap|Bad|Kent|Kiev|Kure|Perm|Penn|Bern|Fife|Pisa|[NSW]\.\s?(?:Virginia|Dakota|Jersey|York|Carolina|Mexico))\b)(?:[FKSBWDP][^\s.-]{0,3}(?:[\s.]+[A-ZÀ-Ž].*)?$|[a-zà-ÿ]|.*\b(?:de|von|van|d['’]|du)$|\W|(?:Vidv|Hermano|Fino|Fire|Sino|Diamantoj|Mercado)|[A-ZÀ-Ž]\.(?:\s?[A-ZÀ-Ž][a-z]{2,})?$)")
+KORSCRAP = {"Kiongikaj", "Hot", "Tia", "LAS", "Lao"}
+KORLINK = {"de", "du", "des", "la", "le", "les", "sur", "sous", "en", "au", "aux", "y", "i", "u", "a", "par", "apud", "près", "pres", "bei", "nad", "upon", "on", "the", "am", "im", "lez", "near", "ob", "der"}
+KORREG = re.compile(r"^(?:via\b|pr\.|prov|ĉe\b|poŝto|l[ow]*[ov]a$|lll|le[sz][ -])")
+KOR_NOT_TOWN = {(1908, 186): ["Desombrie.", "Richard.", "Guyard."], (1909, 200): ["Herrera."], (1909, 218): ["Demelre"], (1910, 233): ["Paul."], (1910, 219): ["Linia."], (1910, 220): ["Agramonte. "], (1910, 222): ["Long. Av"], (1910, 229): ["Bassin."], (1910, 226): ["Harding."],
+                (1910, 231): ["Lelarge.", "de Nolay (", "Nolay."], (1910, 234): ["Lallier."], (1910, 235): ["Pontoise."], (1908, 184): ["Venise (Ix"], (1909, 204): ["Venise (Ix"], (1910, 225): ["Venise (Ix", "Meyel."],
+                (1908, 191): ["Maraichers"], (1909, 220): ["Maraichers"], (1910, 245): ["Maraîchers"], (1909, 198): ["FRIKO"]}
+KOR_TOWN_AT = {(1908, 186): [("Mŝcon eg à ", "Mâcon"), ("Grenoble (Isère. ", "Grenoble")], (1909, 208): [("Grenoble (Isère. ", "Grenoble")], (1909, 205): [("Margate. ", "Margate")],
+               (1908, 192): [("Santiago de C. ", "Santiago de C.")], (1909, 200): [("Santiago de C. ", "Santiago de C.")], (1910, 242): [("Budapest. ", "Budapest")], (1910, 232): [("Mâcon Seti ", "Mâcon")], (1910, 230): [("Grenoble (Isère. ", "Grenoble")], (1910, 226): [("London, ", "London")]}
+KORLEAD = {"le", "la", "les", "los", "las", "el", "st", "ste", "san", "saint", "sainte", "santa", "bad", "new", "de", "rio", "den", "des", "ned", "port", "red"}
+
+def kor_trim(t, country):
+    """A town without the scraps read before it: first words that are no words («TimoA», «Hus2», «TE»), a short one only where the gazetteer knows the rest."""
+    t = re.sub(r"(?:\s*-)+\s*", "-", re.sub(r"\s+", " ", t.strip(" .,-'’"))); w = t.split(" ")
+    for i, x in enumerate(w[1:3], 1):
+        if x in ("'", "À", "©", "|", "=") and len(w) > i + 1: w = w[i + 1:]; break
+    while len(w) > 1 and (w[0].lower() not in KORLEAD or w[0] in KORSCRAP) and not gz_known(" ".join(w), country) and (len(w[0]) <= 2 or w[0] in KORSCRAP or re.search(r"\d|^.{1,4}[a-z][A-Z]$|^[A-Z]{2,4}$", w[0]) or w[0][0].islower() \
+            or len(w[0]) == 3 and gz_known(" ".join(w[1:]), country)): w = w[1:]
+    return " ".join(w)
+
+def kor_town(y, p, t, s, cur, town, country, was_gap):
+    """(town, region, the entry's text) of a heading in this list, or None."""
+    if any(x in s[:24] for x in KOR_NOT_TOWN.get((y, p), ())): return None
+    for x, name in KOR_TOWN_AT.get((y, p), ()):
+        if x in s[:28] and s.index(x) < 5: return name, "", s[s.index(x) + len(x):]
+    ended = cur is None or _ended(cur["text"]) or was_gap
+    m = KORPAR.match(s)
+    if m and not re.search(r"(?:^|\W)(?:r|av|bd|pl|str)\.\s*$", m["pre"]) and (KORREG.match(m["reg"]) or not KORPERSON.match(m["reg"]) and not re.match(r"\d", m["reg"])) \
+            and "," not in m["pre"].strip()[1:]:
+        name = kor_trim(m["town"], country)
+        if len(re.sub(r"\W", "", name)) >= 3 and all(w[:1].isupper() or w.lower() in KORLINK or "'" in w or "/" in w for w in re.split(r"[ ,]+", name)) and name[0].isupper():
+            return name, m["reg"].strip(), m["rest"].lstrip(" .,;:-|=»").rstrip()
+    m = KORTOWN.match(t)
+    if m and ended and is_town(m["town"].strip(), m["reg"], country) and not re.match(r"[SFKP][^\s.-]{0,3}(?:\s+[A-Z]|$)", m["reg"] or ""): return kor_trim(m["town"], country), (m["reg"] or "").strip(), m["rest"]
+    m = KORBARE.match(s)   # (the alphabet: never back to an earlier letter)
+    if m and "," not in m["pre"] and gz_known(m["town"], country) and len(m["town"]) >= 4 and (not town or GZ.fold(m["town"])[:1] >= GZ.fold(town)[:1]) \
+            and not re.search(r"(?:^|\W)(?:r|av|b|bd|pl|str|de|la|du|des|St|Ste)\.?\s*$", m["pre"]) and not (cur and re.search(r"(?:\b(?:r|av|b|bd|pl|str|de|la|du|des|St|Ste)\.?|-)\s*$", cur["text"])): return m["town"], "", m["rest"]
+    return None
 
 def _ended(t):
     return bool(re.search(r"[.)!?]$", MARGIN.sub("", t.rstrip(" ;|]'’\"”"))))
@@ -1962,25 +2098,32 @@ def entries_grup(item, a, b):
 def entries_kor(item, a, b):
     """[{pdf, line, country, town, region, text, section}] of the «Internacia Korespondado» list; the headings read."""
     pages = DX.page_lines(item)
-    out, heads, country, town, region, cur, gap = [], [], "", "", "", None, True
+    out, heads, country, town, region, cur, gap, y = [], [], "", "", "", None, True, int(re.search(r"_(19\d\d)", item).group(1))
     for p in range(a, b + 1):
+        lands, rows = KOR_BANDS.get((y, p), ([], [])); rows, band, ends = list(rows), 0, {}
+        if lands and lands[0] != country: country, town, region, cur = lands[0], "", "", None; heads.append((p, 0, "country", country))
         for n, l in pages.get(p, []):
             s = l.strip()
             if not s: gap = True; continue
             t = DX.lead(s); was_gap, gap = gap, False
+            if rows and s.startswith(rows[0][0]):   # a band begins, or its right half
+                _w, to, *entry = rows.pop(0); ends[band] = (town, region); band, country, cur = to, lands[to], None; town, region = ends.get(to, ("", ""))
+                heads.append((p, n, "country", country))
+                if not entry: continue
             if RUNHEAD.search(t) or KORHEAD.search(t) or OJ.junk(t): continue
             c = re.sub(r"[^A-ZÀ-ŽĈĜĤĴŜŬ -]", "", t).strip()
             if t.upper() == t and len(c.replace(" ", "")) >= 3 and not re.search(r"\d", t):
-                new = country_of(c, country)
+                new = country_of(c, country) if not lands else None   # (the page's bands are written down)
                 if new and new != country: country, town, region = new, "", ""; heads.append((p, n, "country", new))
                 cur = None; continue
-            m = KORTOWN.match(t)
-            if m and (cur is None or _ended(cur["text"]) or was_gap) and is_town(m.group("town").strip(), m.group("reg"), country):
-                town, region = m.group("town").strip(), (m.group("reg") or "").strip()
+            k = kor_town(y, p, t, s, cur, town, country, was_gap)
+            if k:
+                town, region = k[:2]
                 heads.append((p, n, "town", town + (f" ({region})" if region else "")))
-                cur = _add(out, None, p, n, m.group("rest"), True, {"country": country, "town": town, "region": region, "section": "en la Internacia Korespondado"})
+                cur = None if not re.search(r"\w{2}", k[2]) else _add(out, None, p, n, k[2], True, {"country": country, "town": town, "region": region, "section": "en la Internacia Korespondado"})
                 continue
             cur = _add(out, cur, p, n, t, was_gap, {"country": country, "town": town, "region": region, "section": "en la Internacia Korespondado"})
+        for r in rows: print(f"  a band not found: {y} PDF {p} {r!r}", file=sys.stderr)
     return out, heads
 
 def roster_hits(item, roster="ROSTER-FULL-CROSS-ARC-2026-10-29.txt"):

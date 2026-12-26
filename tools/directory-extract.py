@@ -324,16 +324,26 @@ def clean_name(name):
 
 PARTICLES = {"de", "van", "von", "le", "la", "del", "du", "der", "den", "ten", "ter", "di", "da", "des", "dos"}
 
+# never a surname of three letters («Joh», «Dro»): Miles's limit on the second mend below, 2026-12-25 20:27
+ABBR = {"adv", "aug", "chr", "doc", "dro", "drs", "esp", "ĝen", "ing", "joh", "jos", "rev", "sro"}
+
 def surname_tokens(name):
     """The words of a printed name that may be the surname: those in capitals («Gabriel CHAVET»); else the first of
     «SURNAME (Forename)» and «Surname, A. B.»; else the last, with a particle before it («J. de Haan»). The forename is
-    never matched: «Gabriel» joined Chavet to GARIEL (2026-10-27, the first run)."""
-    toks = [t.strip(".,;:()") for t in re.sub(r"[(),]", " ", name).split()]
-    toks = [t for t in toks if t]
+    never matched: «Gabriel» joined Chavet to GARIEL (2026-10-27, the first run).
+    Two mends (Garak, 2026-12-25, on Miles's and Ezri's word; dowse/MATCHES-LOST-2026-12-25.md): (1) «C.-H. Maxwell» gave
+    «C.-H» for a surname in capitals; (2) «G. Lee» gave nothing, a surname of three letters taken for an abbreviation:
+    where nothing else can be the surname it is the last word, with no full stop after it, not in brackets, not in ABBR."""
+    name = re.sub(r"(?<=\b[A-ZÀ-ŽĈĜĤĴŜŬ])\.-\s?(?=[A-ZÀ-ŽĈĜĤĴŜŬ])", ". ", name)          # (1)
+    raw = [t for t in re.sub(r"[(),]", " ", name).split() if t.strip(".,;:()")]
+    toks = [t.strip(".,;:()") for t in raw]
     caps = [t for t in toks if len(t) >= 3 and t.isupper()]
     if caps: return caps
     if "(" in name or "," in name: return toks[:1]
     words = [t for t in toks if not re.fullmatch(r"[A-ZÀ-Ž][a-zà-ž]{0,2}\.?|[A-ZÀ-Ž]{1,2}", t)]
+    if (not [t for t in words if t.lower() not in PARTICLES] and len(toks) > 1 and not raw[-1].endswith(".")
+            and re.fullmatch(r"[A-ZÀ-ŽĈĜĤĴŜŬ][a-zà-žĉĝĥĵŝŭ]{2}", toks[-1]) and toks[-1].lower() not in ABBR):   # (2)
+        return toks[-2:] if toks[-2].lower() in PARTICLES else toks[-1:]
     if not words: return []
     out = words[-1:]
     if len(words) > 1 and words[-2].lower() in PARTICLES: out = words[-2:]
